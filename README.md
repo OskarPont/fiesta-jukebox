@@ -30,6 +30,8 @@ Todo se actualiza al instante en todos los móviles, en la tele y en tu panel.
 
 ## Capturas
 
+> Las capturas son de la versión anterior al rediseño.
+
 ### En el móvil de los invitados
 
 <table>
@@ -87,6 +89,7 @@ Todo se actualiza al instante en todos los móviles, en la tele y en tu panel.
 
 ```bash
 npm ci
+npm run build
 SPOTIFY_MOCK=1 ADMIN_KEY=una-clave-local COOKIE_SECRET=un-secreto-local-de-32-caracteres npm start
 ```
 
@@ -179,19 +182,12 @@ Para avisar de un fallo de seguridad, mira [SECURITY.md](SECURITY.md).
 
 ```bash
 npm test                          # unitarios (sin red)
-npm i --no-save playwright && npx playwright install chromium
-node test/e2e.mjs                 # e2e con navegador y Spotify simulado
-node test/e2e-likes.mjs
+npm run typecheck && npm run build
+npx playwright install chromium
+npm run e2e                       # navegador, accesibilidad (axe) y Spotify simulado
 ```
 
-Los e2e usan el Chromium de Playwright. Con `PW_CHANNEL=chrome` (o `msedge`) usan el navegador instalado, y con `PW_EXECUTABLE=/ruta/a/chromium`, el que indiques.
-
-Las capturas de este README se generan solas con una fiesta de ejemplo y Spotify simulado:
-
-```bash
-npm i --no-save playwright-core
-node scripts/capturas.mjs         # escribe en docs/capturas/
-```
+También puedes ver la interfaz con una fiesta de ejemplo (`npm run demo`) o las piezas sueltas (`npm run storybook`).
 
 ## Licencia
 

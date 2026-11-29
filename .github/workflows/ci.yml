@@ -21,6 +21,7 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: npm test
-      - run: npm i --no-save playwright@1.64.1 && npx playwright install --with-deps chromium
-      - run: node test/e2e.mjs
-      - run: node test/e2e-likes.mjs
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e

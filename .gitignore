@@ -14,3 +14,6 @@ docker-compose.override.yml
 .impeccable/mocks/
 .impeccable/build/
 .impeccable/config.local.json
+storybook-static
+dist
+test/shots/

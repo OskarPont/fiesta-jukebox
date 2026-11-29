@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@fontsource-variable/bricolage-grotesque/standard.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Todo el color sale de dos números que pone la carátula: tono (--h) e intensidad (--k). */
+@property --h { syntax: "<number>"; inherits: true; initial-value: 35; }
+@property --k { syntax: "<number>"; inherits: true; initial-value: 1; }
+
+:root {
+  color-scheme: dark;
+  --u: min(1vh, 0.9vw); /* unidad de la TV: vale en horizontal y en vertical */
+  transition: --h 1.2s ease, --k 1.2s ease;
+  --background: oklch(0.165 calc(0.032 * var(--k)) var(--h));
+  --card: oklch(0.21 calc(0.04 * var(--k)) var(--h));
+  --raised: oklch(0.265 calc(0.045 * var(--k)) var(--h));
+  --raised-2: oklch(0.34 calc(0.05 * var(--k)) var(--h));
+  --border: oklch(0.36 calc(0.045 * var(--k)) var(--h));
+  --line: oklch(0.58 calc(0.05 * var(--k)) var(--h));
+  --foreground: oklch(0.97 calc(0.012 * var(--k)) var(--h));
+  --soft: oklch(0.79 calc(0.03 * var(--k)) var(--h));
+  --song: oklch(0.76 calc(0.17 * var(--k)) var(--h));
+  --song-ink: oklch(0.17 calc(0.05 * var(--k)) var(--h));
+  --song-text: oklch(0.86 calc(0.12 * var(--k)) var(--h));
+  --danger: oklch(0.78 0.14 22);
+  --ok: oklch(0.83 0.17 152);
+  --warn: oklch(0.85 0.14 82);
+  --radius: 1rem;
+  /* nombres que esperan los componentes de shadcn */
+  --popover: var(--raised); --popover-foreground: var(--foreground); --card-foreground: var(--foreground);
+  --primary: var(--foreground); --primary-foreground: var(--background);
+  --secondary: var(--raised); --secondary-foreground: var(--foreground);
+  --muted: var(--raised); --muted-foreground: var(--soft);
+  --accent: var(--raised-2); --accent-foreground: var(--foreground);
+  --destructive: var(--danger); --input: var(--raised-2); --ring: var(--song-text);
+}
+
+@theme inline {
+  --font-sans: "Bricolage Grotesque Variable", "Segoe UI", system-ui, sans-serif;
+  --color-background: var(--background); --color-foreground: var(--foreground);
+  --color-card: var(--card); --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover); --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary); --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive); --color-border: var(--border); --color-line: var(--line); --color-input: var(--input); --color-ring: var(--ring);
+  --color-raised: var(--raised); --color-raised-2: var(--raised-2); --color-soft: var(--soft);
+  --color-song: var(--song); --color-song-ink: var(--song-ink); --color-song-text: var(--song-text);
+  --color-danger: var(--danger); --color-ok: var(--ok); --color-warn: var(--warn);
+  --radius-sm: 0.5rem; --radius-md: 0.75rem; --radius-lg: 1rem; --radius-xl: 1.5rem;
+  --animate-marquee: marquee var(--duration) infinite linear;
+  --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
+  @keyframes marquee { from { transform: translateX(0); } to { transform: translateX(calc(-100% - var(--gap))); } }
+  @keyframes marquee-vertical { from { transform: translateY(0); } to { transform: translateY(calc(-100% - var(--gap))); } }
+}
+
+@layer base {
+  * { @apply border-border; }
+  html { scroll-padding-block: 1rem 8.5rem; background: var(--background); -webkit-tap-highlight-color: transparent; }
+  body { @apply min-h-dvh bg-background font-sans text-base text-foreground antialiased; }
+  button, a, [role="button"] { touch-action: manipulation; }
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+  ::selection { background: var(--song); color: var(--song-ink); }
+}
+
+/* Titular de cartel: estrecho, pesado y apretado. */
+@utility poster { font-weight: 800; font-stretch: 75%; letter-spacing: -0.008em; line-height: 0.95; text-wrap: balance; }
+@utility narrow { font-stretch: 75%; }
+/* «artistas · de X»: se recortan los artistas y la persona se ve siempre. */
+@utility art-by { display: flex; white-space: pre; & > :first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; } & > :last-child { flex-shrink: 0; } }
+/* Bloque del color de la canción; el foco dentro va en tinta para que se vea. */
+@utility slab { background: var(--song); color: var(--song-ink); --ring: var(--song-ink); }
+
+.eq { display: inline-flex; gap: 3px; align-items: flex-end; height: 1em; }
+.eq i { width: 4px; height: 100%; background: currentColor; transform-origin: bottom; animation: eq 900ms ease-in-out infinite alternate; }
+.eq i:nth-child(2) { animation-duration: 620ms; }
+.eq i:nth-child(3) { animation-duration: 760ms; }
+.eq[data-paused="true"] i { animation: none; transform: scaleY(0.3); }
+@keyframes eq { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}

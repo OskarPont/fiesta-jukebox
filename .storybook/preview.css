@@ -1,0 +1,2 @@
+/* recalcula el color dentro de cada muestra */
+.tono { background: oklch(0.76 calc(0.17 * var(--k)) var(--h)); color: oklch(0.17 calc(0.05 * var(--k)) var(--h)); }
