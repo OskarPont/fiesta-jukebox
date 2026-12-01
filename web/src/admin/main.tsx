@@ -58,7 +58,7 @@ function Login({ msg, onIn }: { msg: string; onIn: () => void }) {
   );
 }
 
-const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable], [role=slider], [role=combobox], [role=menu], [data-grip]');
+const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable], [role=slider], [role=combobox], [role=menu], [role=radio], [role=radiogroup], [data-grip]');
 
 function Dash({ onOut }: { onOut: (m: string) => void }) {
   const [view, setView] = useState<View>('live');

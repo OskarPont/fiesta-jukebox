@@ -66,6 +66,23 @@ try {
   await step('vaciar y deshacer', async () => { const n = (await titles()).length; await a.getByRole('button', { name: 'Vaciar' }).click(); await a.getByText('Cola vaciada').waitFor({ timeout: 4000 }); await a.locator('li', { hasText: 'Cola vaciada' }).getByRole('button', { name: 'Deshacer' }).click(); await a.waitForTimeout(800); if ((await titles()).length !== n) throw new Error(`${(await titles()).length} de ${n}`); });
   await step('orden de llegada desde ajustes', async () => { await a.getByRole('button', { name: 'Ajustes' }).first().click(); await a.getByRole('radio', { name: 'Orden de llegada' }).click(); await a.getByText('Ajustes guardados').first().waitFor({ timeout: 4000 }); });
   await axe(a, 'ajustes'); await shot(a, '13-ajustes', { fullPage: true });
+  await step('flecha en altavoces: solo cambia el foco', async () => {
+    const group = a.getByRole('radiogroup', { name: 'Altavoz de la fiesta' });
+    const tab = group.locator('[role=radio][tabindex="0"]'); await tab.waitFor({ timeout: 5000 });
+    const radios = group.getByRole('radio'); const n = await radios.count();
+    const i = await radios.evaluateAll((rs) => rs.findIndex((r) => r.tabIndex === 0));
+    const song = async () => (await d.admin('GET', '_mock/state')).mock.current;
+    const device = async () => (await d.admin('GET', 'admin/status')).chosenDeviceId;
+    const before = await song(); const chosen = await device();
+    if (!before || !chosen) throw new Error('Falta la canción o el altavoz de la demo');
+    await tab.focus(); await a.keyboard.press('ArrowRight');
+    if (!await radios.nth((i + 1) % n).evaluate((r) => r === document.activeElement)) throw new Error('Foco incorrecto');
+    const end = Date.now() + 2000;
+    do {
+      if (await song() !== before || await device() !== chosen) throw new Error('Cambió la canción o el altavoz');
+      await a.waitForTimeout(200);
+    } while (Date.now() < end);
+  });
   await step('deslizador con teclado', async () => { const s = a.getByRole('slider', { name: 'Canciones por invitado' }); await s.focus(); await a.keyboard.press('ArrowRight'); await a.waitForTimeout(1200); const r = await d.admin('GET', 'admin/status'); if (r.settings.maxQueuedPerGuest !== 9) throw new Error(`quedó en ${r.settings.maxQueuedPerGuest}`); });
   await a.getByRole('button', { name: 'En directo' }).first().click();
   await step('arrastrar con ratón (dnd kit)', async () => {
@@ -86,6 +103,35 @@ try {
   await step('crear playlist (simulada)', async () => { await a.getByRole('button', { name: 'Crear playlist en Spotify' }).click(); await a.getByRole('link', { name: 'Abrir en Spotify' }).waitFor({ timeout: 6000 }); });
   const m = await ctx('mobile', true); await m.goto(`${d.base}/admin/`); await m.getByTestId('pin').waitFor();
   await axe(m, 'panel móvil'); await shot(m, '16-panel-movil');
+  await step('cola móvil con votos en ambos órdenes', async () => {
+    await m.getByRole('navigation', { name: 'Secciones' }).getByRole('button', { name: 'Cola' }).click();
+    const original = (await d.admin('GET', 'admin/status')).settings.ordering;
+    const order = async (ordering) => {
+      await d.admin('PUT', 'admin/settings', { ordering });
+      await m.locator('#sec-queue').getByText(ordering === 'fifo' ? /^Por orden de llegada/ : /^Ordenada por votos/).waitFor({ timeout: 5000 });
+    };
+    try {
+      for (const ordering of ['votes', 'fifo']) {
+        await order(ordering);
+        const row = m.locator('#sec-queue li').filter({ has: m.getByRole('button', { name: /^Más acciones/ }) }).filter({ hasText: /\d+ votos/ }).first();
+        await row.waitFor({ timeout: 5000 });
+        const size = await row.evaluate((li) => {
+          const title = li.querySelector('p.truncate'); const artist = li.querySelector('.art-by > :first-child');
+          const oldTitle = title.textContent; const oldArtist = artist.textContent;
+          title.textContent = 'Domingo con toda la gente de la fiesta'; artist.textContent = 'Un artista con un nombre muy largo para esta fila';
+          const box = (el) => el.getBoundingClientRect();
+          const target = (el) => el && Math.min(box(el).width, box(el).height);
+          const votes = li.querySelector('.sr-only').parentElement;
+          const by = artist.nextElementSibling;
+          const result = { title: box(title).width, artist: box(artist).width, by: box(by).right <= box(by.parentElement).right + 0.5,
+            grip: target(li.querySelector('[data-grip]')), menu: target(li.querySelector('[aria-label^="Más acciones"]')), votes: target(votes), overflow: document.documentElement.scrollWidth - innerWidth };
+          title.textContent = oldTitle; artist.textContent = oldArtist;
+          return result;
+        });
+        if (size.title < 160 || size.artist < 40 || !size.by || size.menu < 44 || (ordering === 'fifo' && size.grip < 44) || !size.votes || size.overflow > 0) throw new Error(`${ordering}: ${JSON.stringify(size)}`);
+      }
+    } finally { await order(original).catch(() => {}); }
+  });
   for (const [v, id] of [['Cola', 'cola'], ['Gente', 'gente'], ['La noche', 'noche'], ['Ajustes', 'ajustes']]) { await m.getByRole('navigation', { name: 'Secciones' }).getByRole('button', { name: v }).click(); await axe(m, `móvil ${id}`); await shot(m, `17-movil-${id}`); }
   await m.context().close();
 

@@ -82,14 +82,23 @@ function Device({ st }: { st: any }) {
   const load = async () => { if (!on) return; try { setList((await api('admin/devices')).devices); setError(''); } catch (e: any) { setList([]); setError(e.message); } };
   useEffect(() => { load(); }, [on, st.admin.chosenDeviceId]);
   const chosen = st.admin.chosenDeviceId || list?.find((d) => d.active)?.id;
+  const [focused, setFocused] = useState<string | null>(null);
+  const tabIndex = Math.max(0, list?.findIndex((d) => d.id === (focused ?? chosen)) ?? -1);
   return (
     <Panel title="Altavoz" actions={on && <Button variant="ghost" onClick={load}><RefreshCw aria-hidden="true" />Actualizar</Button>}>
       {!on && <p className="text-soft">Conecta Spotify para ver los dispositivos.</p>}
       {error && <p className="text-danger">{error}</p>}
       {on && list && !list.length && !error && <p className="text-soft">No hay dispositivos disponibles ahora mismo.</p>}
-      <div role="radiogroup" aria-label="Altavoz de la fiesta" className="flex flex-col gap-2">
-        {(on && list || []).map((d) => (
-          <button key={d.id} type="button" role="radio" aria-checked={d.id === chosen} onClick={async () => { await act('device', 'POST', { deviceId: d.id }, `Dispositivo: ${d.name}`); load(); }}
+      <div role="radiogroup" aria-label="Altavoz de la fiesta" className="flex flex-col gap-2" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocused(null); }} onKeyDown={(e) => {
+        const dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+        if (!dir) return;
+        e.preventDefault();
+        const radios = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role=radio]'));
+        const i = radios.indexOf(e.target as HTMLButtonElement);
+        radios[(i + dir + radios.length) % radios.length].focus();
+      }}>
+        {(on && list || []).map((d, i) => (
+          <button key={d.id} type="button" role="radio" aria-checked={d.id === chosen} tabIndex={i === tabIndex ? 0 : -1} onFocus={() => setFocused(d.id)} onClick={async () => { await act('device', 'POST', { deviceId: d.id }, `Dispositivo: ${d.name}`); load(); }}
             className={cn('flex min-h-16 cursor-pointer items-center gap-4 rounded-lg border-2 px-4 py-2 text-left', d.id === chosen ? 'border-song bg-raised' : 'hover:bg-raised')}>
             <Speaker className="size-6 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1"><b className="block truncate text-lg leading-tight">{d.name}</b><span className="text-soft">{d.isIphone ? `${d.type} · sin volumen, pausa solo tuya` : `${d.type}${d.volume != null ? ` · volumen ${d.volume}%` : ''}`}</span></span>{d.active && <span className="font-bold text-ok">Activo</span>}
           </button>

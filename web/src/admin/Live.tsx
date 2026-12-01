@@ -104,11 +104,11 @@ function Row({ q, i, n, fifo, onMove }: { q: any; i: number; n: number; fifo: bo
   const id = encodeURIComponent(q.qid);
   const del = async () => { if (await act(`queue/${id}`, 'DELETE')) undo(`Quitada: ${q.name}`, `queue/${id}/restore`, 'Restaurada'); };
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={cn('flex items-center gap-3 border-b bg-card py-2.5 last:border-0', isDragging && 'relative z-10 rounded-lg bg-raised')}>
+    <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={cn('flex items-center gap-3 border-b bg-card py-2.5 last:border-0 max-sm:gap-1', isDragging && 'relative z-10 rounded-lg bg-raised')}>
       {fifo && !q.fed
-        ? <button type="button" data-grip ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Mover ${q.name}`} className="grid h-11 w-8 shrink-0 cursor-grab touch-none place-items-center text-soft"><GripVertical className="size-6" aria-hidden="true" /></button>
+        ? <button type="button" data-grip ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Mover ${q.name}`} className="grid h-11 w-8 shrink-0 cursor-grab touch-none place-items-center text-soft max-sm:w-11"><GripVertical className="size-6" aria-hidden="true" /></button>
         : <span className={cn('poster w-8 shrink-0 text-center text-3xl tabular-nums', q.fed ? 'text-song' : 'text-soft')} aria-hidden="true">{i + 1}</span>}
-      <Cover src={q.thumb || q.image} className="w-12 rounded-sm" />
+      <Cover src={q.thumb || q.image} className="w-12 rounded-sm max-sm:hidden" />
       <div className="min-w-0 flex-1"><p className="truncate text-lg leading-tight font-bold">{q.name}</p><ArtBy art={q.fed ? 'Ya va a sonar' : artists(q.artists)} by={q.addedBy.name} /></div>
       {q.votes > 0 && <span className="flex items-center gap-0.5 font-bold text-song-text tabular-nums"><ArrowUp className="size-5" strokeWidth={2.75} aria-hidden="true" />{q.votes}<span className="sr-only"> votos</span></span>}
       {!q.fed && <>
