@@ -308,7 +308,7 @@ async function main() {
     expect(/^\d+ likes? · \d+ votos?$/.test((await tv.textContent('#sbSongMeta')).trim()), 'meta de la canción en TV: ' + (await tv.textContent('#sbSongMeta')));
     expect((await tv.locator('#sbTop li').count()) <= 3, 'top 3 como mucho');
     expect((await tv.locator('#sumActive').count()) === 0, 'sin bloque sumActive');
-    expect((await admin.textContent('#card-history')).includes('Quitar resumen de la pantalla'), 'el botón del admin pasa a «Quitar resumen de la pantalla»');
+    await waitFor(async () => (await admin.textContent('#card-history')).includes('Quitar resumen de la pantalla'), { msg: 'el botón del admin pasa a «Quitar resumen de la pantalla»' });
     await sleep(1200);
     for (const [w, h] of [[1920, 1080], [1280, 720]]) {
       await tv.setViewportSize({ width: w, height: h }); await sleep(500);
