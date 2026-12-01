@@ -8,7 +8,7 @@ COPY vite.config.ts tsconfig.json ./
 COPY web ./web
 RUN npm run build
 
-# 2) Servidor: solo las dependencias de producción
+# 2) Servidor: solo las dependencias de producciÃ³n
 FROM node:26-alpine
 ENV NODE_ENV=production
 WORKDIR /app
