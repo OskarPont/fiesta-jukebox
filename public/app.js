@@ -210,8 +210,8 @@ function renderNow(st) {
     if (np.image) { setSrc(cover, np.image); cover.hidden = false; } else cover.hidden = true;
     setBg(np.image || null);
     const by = $('npBy'); by.hidden = false;
-    if (own) { by.className = 'chip accent'; setText(by, 'La has pedido tú'); }
-    else if (np.fromQueue) { by.className = 'chip accent'; setText(by, `Pedida por ${np.fromQueue.addedBy.name}`); }
+    if (own) { by.className = 'chip pink'; setText(by, 'La has pedido tú'); }
+    else if (np.fromQueue) { by.className = 'chip'; setText(by, `Pedida por ${np.fromQueue.addedBy.name}`); }
     else { by.className = 'chip'; setText(by, 'Relleno: playlist del anfitrión'); }
     setText($('tTotal'), fmtTime(np.durationMs));
   } else {
@@ -635,6 +635,7 @@ function updateResultButtons() {
     else if (s.kind === 'done') btn.replaceChildren(icon('check'));
     else if (s.kind === 'wait') btn.replaceChildren(el('span', { class: 'cd', text: `${s.cd}s` }));
     else btn.replaceChildren(icon('lock', 'sm'));
+    li._note.classList.toggle('done', s.kind === 'done');
     setText(li._note, s.note);
   }
 }

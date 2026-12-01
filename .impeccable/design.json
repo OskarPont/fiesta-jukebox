@@ -252,7 +252,7 @@
       "name": "Chip de estado",
       "kind": "chip",
       "refersTo": "chip",
-      "description": "Línea de estado del panel; variantes ok, warn, danger, accent.",
+      "description": "Línea de estado del panel; variantes pink, warn, ok y danger.",
       "html": "<span class=\"ds-chip ds-chip-ok\">Spotify conectado</span> <span class=\"ds-chip\">3 en cola</span>",
       "css": ".ds-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:#1f1f23;color:#a1a1aa;font:600 13px -apple-system,\"Segoe UI\",Roboto,sans-serif}.ds-chip-ok{background:rgba(53,208,127,.13);color:#35d07f}"
     },

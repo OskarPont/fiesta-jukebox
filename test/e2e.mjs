@@ -1506,6 +1506,51 @@ async function main() {
     expect(await g[1].locator('#joinForm').isHidden(), 'sin formulario de entrada');
     await waitFor(async () => (await admin.locator('#card-guests .ag-item', { hasText: 'Baneado' }).count()) === 1);
   });
+  await step('colores de estado y voto propio, menú y rótulos de invitados (#57)', async () => {
+    const colorEs = (loc, prop, token) => loc.evaluate((n, [prop, token]) => {
+      const muestra = document.createElement('span');
+      muestra.style.color = `var(${token})`;
+      document.body.append(muestra);
+      try { return getComputedStyle(n)[prop] === getComputedStyle(muestra).color; }
+      finally { muestra.remove(); }
+    }, [prop, token]);
+    const fiesta = admin.locator('#topChips .chip', { hasText: 'Fiesta en marcha' });
+    await waitFor(() => colorEs(fiesta, 'color', '--ok'), { msg: 'el chip de fiesta debe ser verde' });
+    const interruptor = admin.locator('#card-queue .switch input:checked + i').first();
+    await waitFor(() => colorEs(interruptor, 'backgroundColor', '--ok'), { msg: 'el interruptor encendido debe ser verde' });
+    await waitFor(() => admin.evaluate(() => {
+      const menu = document.querySelector('.row-menu > summary');
+      const sep = document.querySelector('.ag-sep');
+      return menu?.querySelector('svg') && !menu.textContent.includes('⋯') && sep && getComputedStyle(sep).textTransform === 'none';
+    }), { msg: 'el menú debe usar SVG y el separador conservar las minúsculas' });
+
+    // Tras los saltos y el baneo puede faltar una canción ajena disponible para votar.
+    const tema = T(35);
+    await api(gctx[2], 'GET', `search?q=${encodeURIComponent(tema.name.toLowerCase())}`);
+    const alta = await api(gctx[2], 'POST', 'queue', { uri: tema.uri });
+    expect(alta.status === 200, 'añadir canción para el voto');
+    const qid = alta.body.item.qid;
+    try {
+      const voto = await api(gctx[0], 'POST', `queue/${qid}/vote`, {});
+      expect(voto.status === 200, 'registrar el voto propio');
+      const boton = g[0].locator(`#queue [data-key="${qid}"] .vote.on`);
+      await waitFor(() => colorEs(boton, 'color', '--pink'), { msg: 'el voto propio debe ser rosa' });
+      // La reproducción está en pausa. Una copia entra ya en reposo con el estilo de la siguiente.
+      for (const [page, lista, token] of [[admin, '.aq', '--surface-3'], [g[0], '#queue', '--surface-2']]) {
+        await waitFor(() => page.locator(`${lista} [data-key="${qid}"]`).evaluate((fila, token) => {
+          const copia = fila.cloneNode(false);
+          copia.classList.add('fed');
+          copia.style.color = `var(${token})`;
+          fila.after(copia);
+          try { return getComputedStyle(copia).backgroundColor === getComputedStyle(copia).color; }
+          finally { copia.remove(); }
+        }, token), { msg: `la fila siguiente de ${lista} debe usar ${token}` });
+      }
+    } finally {
+      await api(adminCtx, 'DELETE', `admin/queue/${qid}`).catch(() => {});
+    }
+    await waitFor(async () => (await admin.locator(`.aq [data-key="${qid}"]`).count()) === 0, { msg: 'quitar la canción de prueba' });
+  });
   await step('admin: invitados con menú por fila, buscador y orden (#11)', async () => {
     const guestsApi = async () => (await api(adminCtx, 'GET', 'admin/status')).body.guests;
     const search = admin.locator('#card-guests input[type=search]');

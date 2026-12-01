@@ -35,6 +35,16 @@ typography:
     fontWeight: 750
     lineHeight: 1.15
     letterSpacing: "-0.022em"
+  logo:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Display, Segoe UI Variable Display, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: "24px"
+    fontWeight: 800
+    letterSpacing: "-0.035em"
+  pin:
+    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Display, Segoe UI Variable Display, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+    fontSize: "36px"
+    fontWeight: 700
+    letterSpacing: "0.42em"
   headline:
     fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Display, Segoe UI Variable Display, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
     fontSize: "19px"
@@ -154,7 +164,7 @@ Neutros fríos casi sin croma, un rosa saturado y tres colores de estado. El col
 - **Blanco jukebox** (`#f5f5f7`): acción principal (Entrar, Añadir, Seguir) y texto. Sobre él, tinta casi negra (`#0c0c0e`).
 
 ### Secondary
-- **Rosa fiesta** (`#ff4d85`): marca (el punto de «fiesta.»), likes, votos propios, ecualizador, cursor, selección de texto y foco de teclado. Tinta `#1f0410` sobre rosa lleno.
+- **Rosa fiesta** (`#ff4d85`): marca (el punto de «fiesta.»), likes, votos propios, ecualizador, cursor, selección de texto, subrayado de enlaces y foco de teclado o de campo. Tinta `#1f0410` sobre rosa lleno.
 
 ### Tertiary
 - **Verde conectado** (`#35d07f`): Spotify conectado, reproductor listo, activo.
@@ -183,15 +193,15 @@ Neutros fríos casi sin croma, un rosa saturado y tres colores de estado. El col
 
 ### Hierarchy
 - **Display TV** (800, `clamp(28px, 7.4vh, 100px)`, 1.04, -0.035em): título de la canción en la pantalla.
-- **Display móvil** (750, `clamp(22px, 6.4vw, 28px)`, 1.15, -0.022em): título de lo que suena; el logo va en 800 con -0.035em.
-- **Headline** (700, 19px, -0.018em): título de tarjeta del panel y valores grandes del resumen.
+- **Display móvil** (750, `clamp(22px, 6.4vw, 28px)`, 1.15, -0.022em): título de lo que suena; el logo va en 800 con -0.035em. Los valores grandes del resumen del panel usan 28 px.
+- **Headline** (700, 19px, -0.018em): título de tarjeta del panel y de sección en el móvil.
 - **Title** (600, 16px, 1.3): título de resultado y de canción en cola.
 - **Body** (400-500, 16-17px, 1.45): cuerpo; subtítulos de canción en 14-15px apagado.
-- **Label** (600, 13px): etiquetas de campo, chips y rótulos como «¡Suena tu canción!»; siempre en minúscula normal.
+- **Label** (600, 13px): etiquetas de campo, chips y rótulos como «¡Suena tu canción!»; con mayúscula inicial y sin espaciado extra.
 - **PIN** (700, 36px, tracking 0.42em, tabulares): campo del PIN de entrada; en la TV 6.4vh.
 
 ### Named Rules
-**The Whole Pixel Rule.** La escala de móvil y panel usa tamaños enteros: 13, 14, 15, 16, 17, 19, 24 px. Nada de medios píxeles.
+**The Whole Pixel Rule.** La escala de móvil y panel usa tamaños enteros: 13, 14, 15, 16, 17, 19, 24, 28 y 36 px. El PIN del panel usa 60 px. El logo de entrada usa 64 px en el panel y `clamp(56px, 17vw, 80px)` en el móvil. En la TV, los `clamp` del título y del artista se ajustan a la altura de la pantalla.
 
 **The Tabular Numbers Rule.** Tiempos, votos, cupos y PIN llevan `font-variant-numeric: tabular-nums` para no bailar.
 
@@ -226,7 +236,7 @@ Todo lo accionable es cápsula (999px): botones, chips, votos y toasts; los cont
 - **Disabled:** 40 % de opacidad y cursor `not-allowed`. **Foco:** anillo rosa de 2 px con 3 px de separación.
 
 ### Chips
-- **Style:** cápsula `surface-2`, texto apagado de 13px; variantes accent, pink, warn, ok y danger con fondo del color al 13-14 %. Forman la línea de estado de la cabecera del panel.
+- **Style:** cápsula `surface-2`, texto apagado de 13px; variantes pink, warn, ok y danger con fondo del color al 13-14 %. Forman la línea de estado de la cabecera del panel. En la TV, «Pedida por…» usa la variante blanca `solid`.
 
 ### Cards / Containers
 - **Corner Style:** 16 px; tarjetas del panel con 22 px de padding y cabecera título + subtítulo.
@@ -236,7 +246,7 @@ Todo lo accionable es cápsula (999px): botones, chips, votos y toasts; los cont
 ### Inputs / Fields
 - **Style:** 50 px, `surface-2`, borde de línea, radio 12 px, texto de 17px (evita el zoom de iOS).
 - **Focus:** borde rosa al 70 % más halo de 4 px. **Placeholder:** `faint`; el del PIN, `pin-placeholder` en 36 px.
-- **Selects, rangos e interruptores:** select con chevron SVG; rango con salida numérica asociada; interruptor de 50×30 px que se pone rosa al activarse.
+- **Selects, rangos e interruptores:** select con chevron SVG; rango con salida numérica asociada; interruptor de 50×30 px que se pone verde al activarse.
 
 ### Navigation
 - No hay navegación entre pantallas: cada superficie es una sola vista. El panel usa cabecera fija (logo, chips de estado, PIN, pantalla, salir) y secciones plegables (`details.fold`) con chevron.
@@ -244,7 +254,7 @@ Todo lo accionable es cápsula (999px): botones, chips, votos y toasts; los cont
 ### Cola (invitados y panel)
 - **Fila:** carátula de 48-56 px, título, artista y «de [nombre]» en `faint`, o «Tu canción · n.º 2» en blanco; a la derecha el control de voto.
 - **Voto:** cápsula de 44 px con flecha y recuento; gris en reposo, rosa con trazo grueso y pequeña animación al votar; al 55 % si está deshabilitado.
-- **Panel:** fila arrastrable con asa enfocable, «Subir arriba» y quitar con deshacer en un toast.
+- **Panel:** «Poner la siguiente» y quitar con deshacer en un toast. Solo en orden de llegada aparece el asa enfocable para arrastrar.
 
 ### Ahora suena (signature)
 - Carátula grande sobre el tinte de fondo, corazón de like flotando abajo a la derecha (cápsula de 46 px), título en display, barra de progreso de 4 px y la pareja Pausa (secundario) / Saltar n/m (blanco). En la TV es la misma composición a escala `vh`, con el QR y el PIN en un bloque de cristal que se desplaza muy despacio contra el quemado de pantalla.

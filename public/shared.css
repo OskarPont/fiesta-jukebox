@@ -129,14 +129,13 @@ select.input { appearance: none; -webkit-appearance: none; padding-right: 40px; 
   background: var(--surface-2); color: var(--muted); font-size: 13px; font-weight: 600;
   max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.chip.accent { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
 .chip.pink { background: color-mix(in srgb, var(--pink) 14%, transparent); color: var(--pink); }
 .chip.warn { background: color-mix(in srgb, var(--warn) 13%, transparent); color: var(--warn); }
 .chip.ok { background: color-mix(in srgb, var(--ok) 13%, transparent); color: var(--ok); }
 .chip.danger { background: color-mix(in srgb, var(--danger) 13%, transparent); color: var(--danger); }
 .tag-e {
-  display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 3px;
-  background: var(--surface-4); color: var(--text-2); font-size: 11px; font-weight: 800; vertical-align: 1px; margin-right: 6px;
+  display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 3px;
+  background: var(--surface-4); color: var(--text-2); font-size: 13px; font-weight: 800; vertical-align: 1px; margin-right: 6px;
 }
 .muted { color: var(--muted); }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

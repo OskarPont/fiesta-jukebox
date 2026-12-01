@@ -617,7 +617,7 @@ cards.queue = (() => {
     g.setAttribute('aria-label', `Mover ${q.name}. Flechas arriba y abajo para cambiar el puesto`);
     li.querySelector('.top').hidden = q.fed;
     li.querySelector('.del').hidden = q.fed;
-    if (q.fed && !li.querySelector('.fed-chip')) li.querySelector('.aq-btns').prepend(el('span', { class: 'chip accent fed-chip', text: 'A continuación' }));
+    if (q.fed && !li.querySelector('.fed-chip')) li.querySelector('.aq-btns').prepend(el('span', { class: 'chip fed-chip', text: 'A continuación' }));
     if (!q.fed) li.querySelector('.fed-chip')?.remove();
   }
   return {
@@ -763,7 +763,7 @@ cards.guests = (() => {
       : [confirmButton('Expulsar', { cls: 'btn-sm', ico: 'logout', ask: '¿Seguro?', onclick: act('kick', 'Invitado expulsado') }),
         confirmButton('Banear', { cls: 'btn-sm btn-danger', ico: 'ban', ask: '¿Banear?', onclick: act('ban', 'Invitado baneado') })];
     for (const b of items) b.setAttribute('role', 'menuitem');
-    const sum = el('summary', { class: 'btn btn-sm btn-ghost icon-only', 'aria-label': `Acciones para ${g.name}`, text: '⋯' });
+    const sum = el('summary', { class: 'btn btn-sm btn-ghost icon-only', 'aria-label': `Acciones para ${g.name}` }, icon('more'));
     const d = el('details', { class: 'row-menu' }, sum, el('div', { class: 'menu', role: 'menu' }, ...items));
     d.addEventListener('toggle', () => {
       if (!d.open) return;
@@ -1081,7 +1081,7 @@ function renderTop(s) {
     chips.append(c);
   }
   if (on) {
-    chips.append(chip(`Fiesta en marcha · ${s.activeGuests} ${s.activeGuests === 1 ? 'activo' : 'activos'}`, 'accent'));
+    chips.append(chip(`Fiesta en marcha · ${s.activeGuests} ${s.activeGuests === 1 ? 'activo' : 'activos'}`, 'ok'));
   } else chips.append(chip('Sin fiesta'));
   const pj = $('pinJump');
   const showPin = !!(on && s.admin.pin);

@@ -63,7 +63,7 @@ function render(st) {
     if (np.image) { setSrc(cover, np.image); cover.hidden = false; } else cover.hidden = true;
     setBg(np.image || null);
     const by = $('npBy'); by.hidden = false;
-    if (np.fromQueue) { by.className = 'chip big accent'; setText(by, `Pedida por ${np.fromQueue.addedBy.name}`); }
+    if (np.fromQueue) { by.className = 'chip big solid'; setText(by, `Pedida por ${np.fromQueue.addedBy.name}`); }
     else { by.className = 'chip big'; setText(by, 'Relleno: playlist del anfitrión'); }
     const lk = $('npLikes'); lk.hidden = !np.likes;
     if (lk.dataset.k !== String(np.likes)) { lk.dataset.k = String(np.likes); lk.replaceChildren(icon('heart'), String(np.likes || 0)); }
@@ -181,7 +181,7 @@ function renderSumNow(np) {
   $('sumNowEq').classList.toggle('paused', !np.isPlaying);
   const by = $('sumNowBy');
   by.hidden = !np.fromQueue;
-  if (np.fromQueue) { by.className = 'chip big accent'; setText(by, `Pedida por ${np.fromQueue.addedBy.name}`); }
+  if (np.fromQueue) { by.className = 'chip big solid'; setText(by, `Pedida por ${np.fromQueue.addedBy.name}`); }
 }
 
 function createItem() {
