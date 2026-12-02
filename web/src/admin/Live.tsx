@@ -68,22 +68,10 @@ export function Player({ st, onToggle, onSkip }: { st: any; onToggle: () => void
 }
 
 // ---------- Fiesta ----------
-export function StartParty({ st }: { st: any }) {
-  const [name, setName] = useState(st.party.name || 'Fiesta');
-  return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); act('party/start', 'POST', { name }, '¡Fiesta en marcha!'); }}>
-      <label><span className="mb-2 block font-semibold">Nombre de la fiesta</span><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} className="h-13 rounded-lg px-4 text-lg md:text-lg" /></label>
-      <Button type="submit" variant="song" size="lg"><Play className="fill-current" aria-hidden="true" />Empezar fiesta</Button>
-      <p className="text-soft">Se generan un PIN y un QR para que los invitados entren desde el móvil.</p>
-    </form>
-  );
-}
-
-export function PartyCard({ st }: { st: any }) {
+export function PartyCard({ st, onEnded }: { st: any; onEnded: () => void }) {
   const [kick, setKick] = useState(false);
   const n = st.activeGuests;
   const leaving = n === 0 ? 'No hay invitados activos.' : n === 1 ? 'Sale el único invitado activo.' : `Salen los ${n} invitados activos.`;
-  if (!st.party.active) return <Panel id="sec-party" title="Empieza la fiesta"><StartParty st={st} /></Panel>;
   return (
     <Panel id="sec-party" title="Entrada" sub={st.party.name}>
       <div className="flex items-center gap-5">
@@ -95,7 +83,7 @@ export function PartyCard({ st }: { st: any }) {
         <Button variant="secondary" onClick={() => act('party/pin', 'POST', { kickAll: kick }, 'PIN nuevo')}><RefreshCw aria-hidden="true" />Nuevo PIN</Button>
       </div>
       <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3"><Checkbox checked={kick} onCheckedChange={(v) => setKick(v === true)} className="size-6 border-line" />Al cambiar el PIN, expulsar a todos</label>
-      <Confirm trigger={<Button variant="destructive" className="mt-3 w-full">Terminar fiesta</Button>} title="¿Terminar la fiesta?" text={`${leaving} La cola se vacía. El historial se guarda. No se puede deshacer.`} ok="Terminar fiesta" onOk={() => act('party/stop', 'POST', { kickAll: true }, 'Fiesta terminada')} />
+      <Confirm trigger={<Button variant="destructive" className="mt-3 w-full">Terminar fiesta</Button>} title="¿Terminar la fiesta?" text={`${leaving} La cola se vacía. El historial se guarda. No se puede deshacer.`} ok="Terminar fiesta" onOk={async () => { if (await act('party/stop', 'POST', { kickAll: true }, 'Fiesta terminada')) onEnded(); }} />
     </Panel>
   );
 }

@@ -35,34 +35,43 @@ export function Settings({ st }: { st: any }) {
     clearTimeout(timer.current);
     timer.current = setTimeout(async () => { const body = pending.current; pending.current = {}; const r = await act('settings', 'PUT', body, 'Ajustes guardados'); if (!r) setDraft({}); }, 500);
   };
+  const [queue, guests] = rulePanels({ v, set, ios: !!st.player.isIphone, active: st.activeGuests });
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-2">
+      <div className="flex flex-col gap-5">
+        <Device st={st} />
+        <Spotify st={st} />
+        {queue}
+      </div>
+      {guests}
+    </div>
+  );
+}
+
+/** Los dos paneles de reglas, por separado para que cada pantalla los coloque (Ajustes e inicio de fiesta). */
+export function rulePanels({ v, set, ios, active }: { v: Record<string, any>; set: (k: string, val: any) => void; ios: boolean; active: number }) {
   const range = (k: string, label: string, desc: string | undefined, min: number, max: number, step: number, fmt: (n: number) => string) => (
     <Row key={k} label={label} desc={desc} out={fmt(v[k])}><Slider value={[v[k]]} min={min} max={max} step={step} onValueChange={(x) => set(k, x[0])} aria-label={label} aria-valuetext={fmt(v[k])} /></Row>
   );
   const sw = (k: string, label: string, desc?: string) => (
     <label key={k} className="flex min-h-14 cursor-pointer items-center justify-between gap-4 border-b py-3 last:border-0"><span><b className="font-semibold">{label}</b>{desc && <span className="block text-soft">{desc}</span>}</span><Switch checked={!!v[k]} onCheckedChange={(x) => set(k, x)} aria-label={label} /></label>
   );
-  const ios = !!st.player.isIphone; const vote = v.skipMode === 'vote'; const direct = v.pauseMode === 'direct' || v.skipMode === 'direct';
-  const active = st.activeGuests;
+  const vote = v.skipMode === 'vote'; const direct = v.pauseMode === 'direct' || v.skipMode === 'direct';
   const needed = v.skipVoteMode === 'fixed' ? Math.max(1, Math.min(v.skipVoteFixed, active)) : Math.max(1, Math.ceil((active * v.skipVotePct) / 100));
   const liveText = active === 0 ? 'Ahora no hay invitados activos: con 1 voto se saltaría.' : active === 1 ? 'Ahora: basta con el voto del único invitado activo.'
     : needed >= active ? `Ahora: tienen que votar los ${active} invitados activos${v.skipVoteMode === 'fixed' && v.skipVoteFixed > active ? ` (pides ${v.skipVoteFixed}, pero solo hay ${active})` : ''}.` : `Ahora: ${needed} ${needed === 1 ? 'voto' : 'votos'} de ${active} invitados activos.`;
 
-  return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-2">
-      <div className="flex flex-col gap-5">
-        <Device st={st} />
-        <Spotify st={st} />
-        <Panel title="Reglas de la cola">
-          {sw('allowAdd', 'Cola abierta', 'Si la cierras, nadie puede añadir canciones.')}
-          <Row label="Orden de la cola"><Seg label="Orden de la cola" value={v.ordering} onChange={(x) => set('ordering', x)} options={[['votes', 'Por votos'], ['fifo', 'Orden de llegada']]} /></Row>
-          {range('maxQueuedPerGuest', 'Canciones por invitado', 'Cuántas puede tener pendientes a la vez.', 1, 20, 1, (n) => `${n}`)}
-          {range('addCooldownSec', 'Espera entre canciones añadidas', 'Por invitado.', 0, 300, 5, sec)}
-          {range('maxDurationMin', 'Duración máxima', undefined, 1, 60, 1, (n) => `${n} min`)}
-          {range('noRepeatMin', 'No repetir canciones', 'No se puede añadir algo que sonó hace menos de:', 0, 240, 5, (n) => (n === 0 ? 'se puede repetir' : `${n} min`))}
-          {sw('allowExplicit', 'Permitir canciones explícitas')}
-        </Panel>
-      </div>
-      <Panel title="Qué pueden hacer los invitados">
+  return [
+      <Panel key="queue" title="Reglas de la cola">
+        {sw('allowAdd', 'Cola abierta', 'Si la cierras, nadie puede añadir canciones.')}
+        <Row label="Orden de la cola"><Seg label="Orden de la cola" value={v.ordering} onChange={(x) => set('ordering', x)} options={[['votes', 'Por votos'], ['fifo', 'Orden de llegada']]} /></Row>
+        {range('maxQueuedPerGuest', 'Canciones por invitado', 'Cuántas puede tener pendientes a la vez.', 1, 20, 1, (n) => `${n}`)}
+        {range('addCooldownSec', 'Espera entre canciones añadidas', 'Por invitado.', 0, 300, 5, sec)}
+        {range('maxDurationMin', 'Duración máxima', undefined, 1, 60, 1, (n) => `${n} min`)}
+        {range('noRepeatMin', 'No repetir canciones', 'No se puede añadir algo que sonó hace menos de:', 0, 240, 5, (n) => (n === 0 ? 'se puede repetir' : `${n} min`))}
+        {sw('allowExplicit', 'Permitir canciones explícitas')}
+      </Panel>,
+      <Panel key="guests" title="Qué pueden hacer los invitados">
         <Row label="Pausar y reanudar" desc={ios ? 'Bloqueado con iPhone: iOS duerme Spotify al pausar y no se podría reanudar.' : 'Quién puede pausar la música.'}><Seg label="Pausar y reanudar" value={v.pauseMode} disabled={ios} onChange={(x) => set('pauseMode', x)} options={[['direct', 'Cualquiera'], ['admin', 'Solo yo']]} /></Row>
         <Row label="Saltar canción"><Seg label="Saltar canción" value={v.skipMode} onChange={(x) => set('skipMode', x)} options={[['direct', 'Directo'], ['vote', 'Por votos'], ['admin', 'Solo yo']]} /></Row>
         {vote && <Row label="¿Cuántos votos hacen falta?" desc="Cuentan quienes tienen la app abierta o la han usado en los últimos 10 min."><Seg label="Cuántos votos hacen falta" value={v.skipVoteMode} onChange={(x) => set('skipVoteMode', x)} options={[['pct', 'Parte de la gente'], ['fixed', 'Número fijo']]} /></Row>}
@@ -71,9 +80,8 @@ export function Settings({ st }: { st: any }) {
         {vote && <p role="status" className="my-4 rounded-lg bg-raised px-4 py-3">{liveText}</p>}
         {direct && range('controlCooldownSec', 'Espera para pausar o saltar', 'Por invitado, en modo directo.', 0, 600, 5, sec)}
         {direct && range('globalControlCooldownSec', 'Espera global', 'Evita guerras de pausa entre invitados.', 0, 300, 1, sec)}
-      </Panel>
-    </div>
-  );
+      </Panel>,
+  ];
 }
 
 function Device({ st }: { st: any }) {

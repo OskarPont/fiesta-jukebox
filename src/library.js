@@ -96,16 +96,17 @@ export function summarize(history, { name = null, startedAt = null, endedAt = nu
 
 /**
  * Elige y ordena canciones para una playlist.
- * opts: { minLikes, likeType: total|play|queue, order: likes_desc|likes_asc|played_asc|played_desc|added_asc|added_desc, includeFiller }
+ * opts: { minLikes, likeType: total|play|queue, order: likes_desc|likes_asc|played_asc|played_desc|added_asc|added_desc, includeFiller, trackIds }
  */
 export function selectForPlaylist(history, opts = {}) {
   const likeType = ['total', 'play', 'queue'].includes(opts.likeType) ? opts.likeType : 'total';
   const minLikes = Math.max(0, Math.min(1000, Number(opts.minLikes) || 0));
+  const trackIds = opts.trackIds ? new Set(opts.trackIds) : null;
   const includeFiller = opts.includeFiller !== false;
   // juntar repeticiones de la misma cancion (suma de likes, primera vez que sono / se pidio)
   const byId = new Map();
   for (const h of history) {
-    if (!h.uri) continue;
+    if (!h.uri || (trackIds && !trackIds.has(h.trackId))) continue;
     if (!includeFiller && !h.addedBy) continue;
     const cur = byId.get(h.trackId);
     if (!cur) byId.set(h.trackId, { ...h, queueLikes: h.queueLikes || 0, playLikes: h.playLikes || 0, addedAt: h.addedAt || h.playedAt });

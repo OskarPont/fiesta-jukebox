@@ -333,8 +333,13 @@ export async function createApp(cfg = config, { logger = false } = {}) {
       });
 
       adm.post('/party/start', async (req) => {
+        if (req.body !== undefined && (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) || Object.keys(req.body).some((k) => k !== 'name' && k !== 'settings'))) fail(400, 'bad_request', 'Los datos de la fiesta no son válidos.');
+        const { name, settings } = req.body ?? {};
+        if (name !== undefined && typeof name !== 'string') fail(400, 'bad_name', 'El nombre debe ser un texto.');
+        if (party.active) fail(409, 'already_active', 'Ya hay una fiesta en marcha.');
+        if (settings !== undefined) party.updateSettings(settings);
         if (s.party && !s.party.archived) { archiveCurrent(); }
-        party.startParty(req.body?.name);
+        party.startParty(name);
         s.showSummary = false;
         searchCache.map?.clear();
         engine.nudge(100);
@@ -424,7 +429,12 @@ export async function createApp(cfg = config, { logger = false } = {}) {
         const likeType = ['total', 'play', 'queue'].includes(b.likeType) ? b.likeType : 'total';
         const order = ['likes_desc', 'likes_asc', 'played_asc', 'played_desc', 'added_asc', 'added_desc'].includes(b.order) ? b.order : 'played_asc';
         const minLikes = Number.isInteger(b.minLikes) && b.minLikes >= 0 && b.minLikes <= 1000 ? b.minLikes : 0;
-        return { likeType, order, minLikes, includeFiller: b.includeFiller !== false };
+        const { trackIds } = b;
+        if (trackIds !== undefined) {
+          if (!Array.isArray(trackIds) || trackIds.length > 2000 || !trackIds.every((id) => typeof id === 'string')) fail(400, 'bad_tracks', 'Elige como mucho 2000 canciones de la lista.');
+          if (!trackIds.length) fail(409, 'empty', 'Con esos filtros no sale ninguna canción.');
+        }
+        return { trackIds, likeType, order, minLikes, includeFiller: b.includeFiller !== false };
       }
       function withNowPlaying(history) {
         const np = s.nowPlaying;
