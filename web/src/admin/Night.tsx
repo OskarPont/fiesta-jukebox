@@ -3,6 +3,7 @@ import { Bar, BarChart, XAxis, YAxis } from 'recharts';
 import { ArrowUp, Heart, Monitor, Music2 } from 'lucide-react';
 import { api, artists, fmtAgo, likesVotes, plural } from '@/lib/api';
 import { ArtBy, Cover } from '@/components/bits';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -16,7 +17,9 @@ import { act, fail } from './util';
 const day = (t: number) => (t ? new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const trig = 'h-12! w-full rounded-lg border-border bg-card px-4 text-base dark:bg-card';
 
-export function Night({ st }: { st: any }) {
+const focusTitle = (node: HTMLHeadingElement | null) => { node?.focus(); };
+
+export function Night({ st, onStart }: { st: any; onStart: () => void }) {
   const a = st.admin;
   const opts: [string, string][] = [];
   if (st.party.active) opts.push(['current', `Fiesta actual · ${st.party.name}`]);
@@ -37,11 +40,13 @@ export function Night({ st }: { st: any }) {
   const sm = !ok ? null : live ? a.summary : remote.summary;
   const pname = live ? st.party.name : remote?.party?.name;
 
-  if (!opts.length) return <Panel title="La noche"><p className="text-lg text-soft">Cuando haya una fiesta, aquí verás qué sonó, qué gustó más y quién la animó.</p></Panel>;
+  const start = !st.party.active && <Button variant="secondary" onClick={onStart}>Empezar otra fiesta</Button>;
+  if (!opts.length) return <Panel title="La noche"><p className="text-lg text-soft">Cuando haya una fiesta, aquí verás qué sonó, qué gustó más y quién la animó.</p>{start}</Panel>;
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="poster text-5xl">La noche</h2>
+        <h2 ref={focusTitle} tabIndex={-1} className="poster text-5xl">La noche</h2>
+        {start}
         {opts.length > 1 && <div className="min-w-64 flex-1 sm:max-w-md"><Select value={sel} onValueChange={setPick}><SelectTrigger aria-label="Fiesta" className={trig}><SelectValue /></SelectTrigger><SelectContent>{opts.map(([v, t]) => <SelectItem key={v} value={v} className="min-h-11 text-base">{t}</SelectItem>)}</SelectContent></Select></div>}
         <Button className="sm:ml-auto" variant={a.showSummary ? 'song' : 'secondary'} disabled={!a.summary} aria-pressed={!!a.showSummary} onClick={() => act('summary/show', 'POST', { on: !a.showSummary })}><Monitor aria-hidden="true" />{a.showSummary ? 'Quitar de la pantalla' : 'Mostrar en la pantalla'}</Button>
       </div>
@@ -63,7 +68,7 @@ export function Night({ st }: { st: any }) {
             {!hist.length && <p className="text-soft">Todavía no ha sonado nada.</p>}
           </Panel>
         </div>
-        <Playlist key={sel} partyId={sel} name={pname} n={hist.length} />
+        <Playlist key={sel} partyId={sel} name={pname} hist={hist} />
       </div>
     </div>
   );
@@ -108,23 +113,30 @@ function Chart({ hist }: { hist: any[] }) {
 
 const ORDERS: [string, string][] = [['played_asc', 'Como sonaron (de la primera a la última)'], ['played_desc', 'Como sonaron (de la última a la primera)'], ['likes_desc', 'Más likes y votos primero'], ['likes_asc', 'Menos likes y votos primero'], ['added_asc', 'Por cuándo se pidieron (antiguas primero)'], ['added_desc', 'Por cuándo se pidieron (recientes primero)']];
 
-function Playlist({ partyId, name, n }: { partyId: string; name?: string; n: number }) {
+function Playlist({ partyId, name, hist }: { partyId: string; name?: string; hist: any[] }) {
   const [o, setO] = useState({ filter: 'all', minLikes: 1, likeType: 'total', order: 'played_asc', includeFiller: true });
+  const tracks = useMemo(() => [...new Map(hist.map((h) => [h.trackId as string, h])).values()], [hist]);
+  const [selected, setSelected] = useState<string[] | null>(null);
+  const trackIds = o.filter === 'manual' ? tracks.map((h) => h.trackId as string).filter((id) => !selected || selected.includes(id)) : undefined;
   const [title, setTitle] = useState('');
   const [pv, setPv] = useState<any>(null); const [error, setError] = useState('');
   const [made, setMade] = useState<any>(null); const [busy, setBusy] = useState(false);
-  const body = () => ({ partyId, name: title, likeType: o.likeType, order: o.order, minLikes: o.filter === 'min' ? o.minLikes : 0, includeFiller: o.includeFiller });
+  const body = () => ({ partyId, name: title, trackIds, likeType: o.likeType, order: o.order, minLikes: o.filter === 'min' ? o.minLikes : 0, includeFiller: o.includeFiller });
   useEffect(() => {
     let on = true;
     const t = setTimeout(() => api('admin/playlist/preview', 'POST', body()).then((r) => { if (on) { setPv(r); setError(''); } }).catch((e) => { if (on) { setPv(null); setError(e.message); } }), 300);
     return () => { on = false; clearTimeout(t); };
-  }, [partyId, o, n]);
+  }, [partyId, o, hist.length, JSON.stringify(trackIds)]);
   const create = async () => { setBusy(true); const r = await act('playlist', 'POST', body(), 'Playlist guardada en Spotify'); if (r) setMade(r); setBusy(false); };
   const Field = ({ label, children }: any) => <div><p className="mb-2 font-semibold">{label}</p>{children}</div>;
   return (
     <Panel title="Llévate la noche" sub="Playlist en tu Spotify">
       <div className="flex flex-col gap-5">
-        {Field({ label: 'Qué canciones', children: <><Seg label="Qué canciones" value={o.filter} onChange={(v) => setO({ ...o, filter: v })} options={[['all', 'Todas'], ['min', 'Las que gustaron']]} />
+        {Field({ label: 'Qué canciones', children: <><Seg label="Qué canciones" value={o.filter} onChange={(v) => setO({ ...o, filter: v })} options={[['all', 'Todas'], ['min', 'Las que gustaron'], ['manual', 'Elegir a mano']]} />
+          {trackIds && <div className="mt-3">
+            <div className="flex gap-2"><Button variant="secondary" onClick={() => setSelected(null)}>Marcar todas</Button><Button variant="secondary" onClick={() => setSelected([])}>Desmarcar todas</Button></div>
+            <div className="mt-2 max-h-80 overflow-y-auto">{tracks.map((h) => <label key={h.trackId} className="flex min-h-11 cursor-pointer items-center gap-3"><Checkbox className="size-6 border-line" checked={trackIds.includes(h.trackId)} onCheckedChange={(v) => setSelected(v === true ? [...trackIds, h.trackId] : trackIds.filter((id) => id !== h.trackId))} /><span>{h.name} <span className="text-soft">{artists(h.artists)}</span></span></label>)}</div>
+          </div>}
           {o.filter === 'min' && <label className="mt-3 flex items-center gap-3">Al menos <Input type="number" min={1} max={999} value={o.minLikes} onChange={(e) => setO({ ...o, minLikes: Math.max(0, Math.min(999, parseInt(e.target.value, 10) || 0)) })} aria-label="Mínimo de likes y votos" className="h-11 w-20 rounded-lg text-base md:text-base" /> likes y votos</label>}</> })}
         {Field({ label: 'Qué cuenta', children: <Seg label="Qué cuenta" value={o.likeType} onChange={(v) => setO({ ...o, likeType: v })} options={[['total', 'Likes y votos'], ['play', 'Solo likes'], ['queue', 'Solo votos']]} /> })}
         {Field({ label: 'Orden', children: <Select value={o.order} onValueChange={(v) => setO({ ...o, order: v })}><SelectTrigger aria-label="Orden" className={trig}><SelectValue /></SelectTrigger><SelectContent>{ORDERS.map(([v, t]) => <SelectItem key={v} value={v} className="min-h-11 text-base">{t}</SelectItem>)}</SelectContent></Select> })}

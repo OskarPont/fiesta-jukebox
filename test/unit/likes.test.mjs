@@ -63,6 +63,13 @@ test('playlist: filtros, tipo de like y orden', () => {
   assert.deepEqual(r.map((h) => h.trackId), ['a', 'd']);
 });
 
+test('playlist: la selección manual junta repeticiones y respeta los filtros y el orden', () => {
+  const history = [...H, { ...H[3], playedAt: 500, playLikes: 2 }, { ...H[3], playedAt: 600, playLikes: 1 }];
+  const list = selectForPlaylist(history, { trackIds: ['a', 'b', 'd'], includeFiller: false, minLikes: 1, order: 'played_desc' });
+  assert.deepEqual(list.map((h) => [h.trackId, h.playLikes]), [['d', 3], ['a', 3]]);
+  assert.deepEqual(selectForPlaylist(history, { trackIds: [] }), []);
+});
+
 test('biblioteca: archivo de fiestas', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lib-'));
   const lib = new Library(dir, { debounceMs: 1 }).load();

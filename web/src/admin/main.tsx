@@ -141,13 +141,13 @@ function Dash({ onOut }: { onOut: (m: string) => void }) {
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] xl:grid-cols-[25rem_minmax(0,1fr)_22rem]">
             <div className={cn('flex-col gap-5', view === 'live' ? 'flex' : 'hidden lg:flex')}>
               <Player st={st} onToggle={toggle} onSkip={skip} />
-              <PartyCard st={st} />
+              <PartyCard st={st} onEnded={() => setView('night')} />
             </div>
             <div className={view === 'queue' ? '' : 'hidden lg:block'}><Queue st={st} /></div>
             <div className={cn('lg:col-start-2 xl:col-start-3', view === 'guests' ? '' : 'hidden lg:block')}><Guests st={st} /></div>
           </div>
         )}
-        {view === 'night' && <Suspense fallback={<p className="text-soft" aria-busy="true">Cargando…</p>}><Night st={st} /></Suspense>}
+        {view === 'night' && <Suspense fallback={<p className="text-soft" aria-busy="true">Cargando…</p>}><Night st={st} onStart={() => go('live')} /></Suspense>}
         {view === 'settings' && <Settings st={st} />}
       </main>
 

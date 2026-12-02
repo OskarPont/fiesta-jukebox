@@ -204,6 +204,27 @@ try {
     await dialog.getByText(text).waitFor({ timeout: 5000 });
     await dialog.getByRole('button', { name: 'Terminar fiesta' }).click(); await own.getByText('¡Gracias por venir!').first().waitFor({ timeout: 8000 });
   });
+  await step('la noche de la fiesta terminada', async () => {
+    await a.getByRole('heading', { name: 'La noche', exact: true }).and(a.locator(':focus')).waitFor({ timeout: 6000 });
+    await a.getByRole('button', { name: 'Empezar otra fiesta' }).waitFor({ timeout: 6000 });
+    await a.getByPlaceholder(/^Cumple de Lucía \(/).waitFor({ timeout: 6000 });
+  });
+  await step('elegir dos canciones y crear la playlist', async () => {
+    await a.getByRole('radio', { name: 'Elegir a mano' }).click();
+    const boxes = a.getByRole('checkbox');
+    await a.getByRole('checkbox', { checked: true }).nth(1).waitFor({ timeout: 5000 });
+    await a.getByRole('button', { name: 'Desmarcar todas' }).click();
+    await a.getByText('Con esos filtros no sale ninguna canción.', { exact: true }).waitFor({ timeout: 5000 });
+    await boxes.nth(0).check(); await boxes.nth(1).check();
+    await a.getByText('Saldrán 2 canciones', { exact: true }).waitFor({ timeout: 5000 });
+    await axe(a, 'la noche con selección a mano'); await shot(a, '19-noche-a-mano', { fullPage: true });
+    await a.getByRole('button', { name: 'Crear playlist en Spotify' }).click();
+    await a.getByText('Playlist creada con 2 canciones.').waitFor({ timeout: 6000 });
+  });
+  await step('volver al formulario para empezar otra fiesta', async () => {
+    await a.getByRole('button', { name: 'Empezar otra fiesta' }).click();
+    await a.getByRole('textbox', { name: 'Nombre de la fiesta' }).waitFor({ timeout: 5000 });
+  });
   await axe(own, 'despedida'); await shot(own, '08-despedida'); await axe(t, 'pantalla final'); await shot(t, '25-tv-final'); await axe(a, 'panel sin fiesta'); await shot(a, '18-panel-sin-fiesta');
 } catch (e) { bad++; console.log('ERROR', e.message); }
 check(!errors.length, 'sin errores de consola', [...new Set(errors)].join(' | '));
