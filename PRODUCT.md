@@ -9,7 +9,7 @@ web
 ## Users
 
 - **Invitados:** gente en una fiesta, con el móvil en la mano, de noche y a menudo con poca luz y ruido. Entran escaneando un QR y poniendo un PIN y su nombre, sin app ni cuenta. Su trabajo: buscar una canción y ponerla en la cola, votar las de los demás, dar like a la que suena y, si el anfitrión lo permite, pausar o saltar.
-- **Anfitrión:** quien monta la fiesta y pone su cuenta de Spotify Premium. Usa el panel (portátil o móvil) para empezar y terminar la fiesta, elegir el dispositivo, fijar las reglas, reordenar la cola y expulsar o banear. También está de fiesta: no puede pasarse la noche pendiente del panel.
+- **Anfitrión:** quien monta la fiesta y pone su cuenta de Spotify Premium. Usa el panel (portátil o móvil) para empezar y terminar la fiesta, elegir el dispositivo, fijar las reglas, reordenar la cola en modo de llegada y expulsar o banear. También está de fiesta: no puede pasarse la noche pendiente del panel.
 - **Pantalla:** una TV o proyector en la sala que muestra lo que suena, lo que viene, el QR con el PIN y, al final, el resumen de la noche. Se mira de lejos, sin interacción.
 
 Escenas por igual: fiestas en casa con amigos (10–40 personas) y eventos o locales (bares, bodas) con más gente.
@@ -32,10 +32,10 @@ Un jukebox colaborativo sobre el Spotify del propio anfitrión: los invitados no
 ## Capabilities and Constraints
 
 - Requiere Spotify Premium; con un iPhone como altavoz, Apple no deja cambiar el volumen ni que los invitados pausen.
-- Funciones: entrada con PIN de 4 cifras y QR; búsqueda en Spotify; cola con votos o por orden de llegada; cupo y tiempo de espera por invitado; likes a la que suena y a las de la cola; pausar y saltar (directo, por votos o solo anfitrión); expulsar y banear; historial; resumen de la noche; playlists de la fiesta; «Clásicos de fiesta» como relleno y playlist automática.
+- Funciones: entrada con PIN de 4 cifras y QR; búsqueda en Spotify; cola con votos o por orden de llegada; cupo y tiempo de espera por invitado; likes a la que suena y votos a las de la cola; pausar y saltar (directo, por votos o solo anfitrión); expulsar y banear; historial; resumen de la noche; playlists de la fiesta.
 - Tres superficies: `/` (invitados), `/admin/` (anfitrión), `/pantalla/` (TV).
 - Proyecto open source (MIT) y autoalojable: cada uno lo monta con su propio servidor y su Spotify.
-- Sin build de frontend: HTML, CSS y JS sin dependencias; Node + Fastify en el servidor.
+- Vite compila el frontend de React y Tailwind. El servidor Node + Fastify sirve `dist`.
 
 ## Brand Commitments
 

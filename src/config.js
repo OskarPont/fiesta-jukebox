@@ -35,7 +35,7 @@ export const config = {
   ADMIN_KEY: env.ADMIN_KEY || '',
   COOKIE_SECRET: env.COOKIE_SECRET || '',
   DATA_DIR: env.DATA_DIR || path.resolve(here, '..', 'data'),
-  PUBLIC_DIR: path.resolve(here, '..', 'public'),
+  PUBLIC_DIR: path.resolve(here, '..', 'dist'),
   MOCK_SPEED: Math.max(1, parseFloat(env.MOCK_SPEED || '1') || 1),
   HB_MS: parseInt(env.HB_MS || '20000', 10),
   FEED_LEAD_MS: 20000,

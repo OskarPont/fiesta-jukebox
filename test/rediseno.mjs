@@ -1,0 +1,162 @@
+// E2E del rediseño: Playwright (flujos y capturas) + axe-core (accesibilidad) contra Spotify simulado.
+// Uso: npm run build && npm run e2e
+import fs from 'node:fs';
+import { chromium, firefox, webkit } from 'playwright';
+import { AxeBuilder } from '@axe-core/playwright';
+import { startDemo } from '../scripts/demo.mjs';
+
+const OUT = new URL('./shots/', import.meta.url); fs.mkdirSync(OUT, { recursive: true });
+const engine = { chromium, firefox, webkit }[process.env.PW || 'chromium'];
+const d = await startDemo({ port: 3197 });
+const browser = await engine.launch();
+let bad = 0; const errors = [];
+const check = (ok, name, extra = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FALLO'} ${name} ${ok ? '' : extra}`); };
+const step = async (name, fn) => { try { await fn(); check(true, name); } catch (e) { check(false, name, e.message.split('\n').slice(0, 4).join(' | ')); } };
+
+async function ctx(kind, admin) {
+  const o = kind === 'mobile' ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true } : kind === 'tv' ? { viewport: { width: 1920, height: 1080 } } : { viewport: { width: 1440, height: 900 } };
+  const c = await browser.newContext({ ...o, locale: 'es-ES' });
+  if (admin) await c.request.post(`${d.base}/api/admin/login`, { data: { key: d.key } });
+  const p = await c.newPage();
+  p.on('pageerror', (e) => errors.push(e.message));
+  p.on('console', (m) => { if (m.type() === 'error' && !/status of 40[139]|status of 429/.test(m.text())) errors.push(m.text()); });
+  return p;
+}
+const shot = async (p, n, o = {}) => { await p.waitForTimeout(1600); await p.screenshot({ path: new URL(`${n}.png`, OUT).pathname.replace(/^\/(\w:)/, '$1').replaceAll('%20', ' '), ...o }); };
+async function axe(p, name) {
+  await p.waitForTimeout(1600); // que acaben las transiciones de color
+  // Firefox de Playwright se cae con axe inyectado (sin axe, los flujos pasan): ahí solo se miden desbordes
+  const r = process.env.PW === 'firefox' ? { violations: [] } : await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  check(!r.violations.length, `axe ${name}`, r.violations.map((v) => `${v.id}(${v.nodes.length}): ${v.nodes[0].html.slice(0, 150)} ${v.nodes[0].any[0]?.message || ''}`).join('\n      '));
+  const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  check(over <= 0, `sin desborde horizontal ${name}`, `${over}px`);
+}
+
+try {
+  // ---------- invitado ----------
+  const g = await ctx('mobile');
+  await g.goto(`${d.base}/`); await g.getByLabel('PIN de la fiesta').waitFor();
+  await axe(g, 'entrada'); await shot(g, '01-entrada');
+  await step('PIN incorrecto avisa', async () => { await g.getByLabel('PIN de la fiesta').fill(d.pin === '0000' ? '1111' : '0000'); await g.getByLabel('Tu nombre').fill('Oskar'); await g.getByRole('button', { name: 'Entrar' }).click(); await g.getByText('PIN incorrecto').waitFor({ timeout: 4000 }); });
+  await step('entrar con el QR', async () => { await g.goto(`${d.base}/?p=${d.pin}`); await g.getByLabel('Tu nombre').fill('Oskar'); await g.getByRole('button', { name: 'Entrar' }).click(); await g.getByRole('heading', { name: 'Cómo funciona' }).waitFor({ timeout: 5000 }); });
+  await axe(g, 'ayuda'); await shot(g, '02-ayuda');
+  await g.getByRole('button', { name: 'Entendido' }).click();
+  await step('like a lo que suena', async () => { await g.getByRole('button', { name: /^Me gusta esta canción/ }).click(); await g.getByRole('button', { name: /^Quitar me gusta/ }).waitFor({ timeout: 4000 }); });
+  await step('votar una canción', async () => { await g.getByRole('button', { name: /^Votar para que suene antes/ }).first().click(); await g.getByRole('button', { name: /^Quitar mi voto/ }).first().waitFor({ timeout: 4000 }); });
+  await step('voto de salto', async () => { await g.getByRole('button', { name: /^Saltar 0/ }).click(); await g.getByRole('button', { name: /^Votado 1/ }).waitFor({ timeout: 4000 }); });
+  await axe(g, 'invitado'); await shot(g, '03-invitado'); await shot(g, '04-invitado-entero', { fullPage: true });
+  await step('buscar y añadir', async () => { await g.getByRole('button', { name: 'Pon una canción' }).click(); await g.getByPlaceholder('Canción o artista').fill('luna'); await g.getByRole('option').first().waitFor({ timeout: 5000 }); await axe(g, 'búsqueda'); await shot(g, '05-busqueda'); await g.locator('[role=option][aria-disabled=false]').first().click(); await g.getByText('Ya en la cola').first().waitFor({ timeout: 5000 }); });
+  await step('cerrar búsqueda y ver mi canción', async () => { await g.getByRole('button', { name: 'Cerrar la búsqueda' }).click(); await g.getByText(/^Tu canción · /).waitFor({ timeout: 4000 }); });
+  await step('quitar mi canción', async () => { await g.getByRole('button', { name: /^Quitar (?!mi voto|me gusta)/ }).first().click(); await g.getByText(/^Tu canción · /).waitFor({ state: 'detached', timeout: 4000 }); });
+  await step('cambiar nombre', async () => { await g.getByRole('button', { name: /^Cambiar mi nombre/ }).click(); await g.getByLabel('Nuevo nombre').fill('Oskar P'); await g.getByRole('button', { name: 'Guardar' }).click(); await g.getByRole('button', { name: /Oskar P/ }).waitFor({ timeout: 4000 }); });
+  const small = await g.evaluate(() => [...document.querySelectorAll('button, a')].filter((b) => b.offsetParent && b.offsetHeight < 44).map((b) => `${b.getAttribute('aria-label') || b.textContent} ${b.offsetHeight}px`));
+  check(!small.length, 'objetivos táctiles de 44 px (invitado)', small.join(', '));
+  await step('a 320 px no se rompe', async () => { await g.setViewportSize({ width: 320, height: 640 }); const o = await g.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (o > 0) throw new Error(`desborda ${o}px`); await shot(g, '06-invitado-320'); await g.setViewportSize({ width: 390, height: 844 }); });
+
+  // ---------- panel ----------
+  const a = await ctx('desktop');
+  await a.goto(`${d.base}/admin/`); await a.getByLabel('Clave de administrador').waitFor(); await axe(a, 'login'); await shot(a, '10-login');
+  await step('entrar al panel', async () => { await a.getByLabel('Clave de administrador').fill(d.key); await a.getByRole('button', { name: 'Entrar' }).click(); await a.getByTestId('pin').waitFor({ timeout: 5000 }); if ((await a.getByTestId('pin').textContent()) !== d.pin) throw new Error('PIN distinto'); });
+  await axe(a, 'panel'); await shot(a, '11-panel', { fullPage: true });
+  await step('paleta Ctrl+K: pausar', async () => { await a.keyboard.press('Control+k'); await a.getByPlaceholder('¿Qué quieres hacer?').waitFor(); await axe(a, 'paleta'); await shot(a, '12-paleta'); await a.keyboard.type('pausar'); await a.keyboard.press('Enter'); await a.getByRole('button', { name: 'Seguir' }).waitFor({ timeout: 6000 }); });
+  await step('atajo espacio: seguir', async () => { await a.evaluate(() => document.activeElement?.blur()); await a.waitForTimeout(400); await a.keyboard.press('Space'); await a.getByRole('button', { name: 'Pausa' }).waitFor({ timeout: 6000 }); });
+  const titles = () => a.locator('#sec-queue ol > li p:first-child').allTextContents();
+  await step('poner la siguiente', async () => { const t = await titles(); const last = t.at(-1); await a.getByRole('button', { name: `Poner la siguiente: ${last}` }).click(); await a.waitForFunction((n) => [...document.querySelectorAll('#sec-queue ol > li p:first-child')].findIndex((x) => x.textContent === n) <= 1, last, { timeout: 5000 }); });
+  await step('quitar y deshacer', async () => { const n = (await titles()).length; await a.getByRole('button', { name: /^Quitar de la cola/ }).last().click(); await a.getByRole('button', { name: 'Deshacer' }).click({ timeout: 4000 }); await a.waitForTimeout(800); if ((await titles()).length !== n) throw new Error('no se restauró'); });
+  await step('vaciar y deshacer', async () => { const n = (await titles()).length; await a.getByRole('button', { name: 'Vaciar' }).click(); await a.getByText('Cola vaciada').waitFor({ timeout: 4000 }); await a.locator('li', { hasText: 'Cola vaciada' }).getByRole('button', { name: 'Deshacer' }).click(); await a.waitForTimeout(800); if ((await titles()).length !== n) throw new Error(`${(await titles()).length} de ${n}`); });
+  await step('orden de llegada desde ajustes', async () => { await a.getByRole('button', { name: 'Ajustes' }).first().click(); await a.getByRole('radio', { name: 'Orden de llegada' }).click(); await a.getByText('Ajustes guardados').first().waitFor({ timeout: 4000 }); });
+  await axe(a, 'ajustes'); await shot(a, '13-ajustes', { fullPage: true });
+  await step('flecha en altavoces: solo cambia el foco', async () => {
+    const group = a.getByRole('radiogroup', { name: 'Altavoz de la fiesta' });
+    const tab = group.locator('[role=radio][tabindex="0"]'); await tab.waitFor({ timeout: 5000 });
+    const radios = group.getByRole('radio'); const n = await radios.count();
+    const i = await radios.evaluateAll((rs) => rs.findIndex((r) => r.tabIndex === 0));
+    const song = async () => (await d.admin('GET', '_mock/state')).mock.current;
+    const device = async () => (await d.admin('GET', 'admin/status')).chosenDeviceId;
+    const before = await song(); const chosen = await device();
+    if (!before || !chosen) throw new Error('Falta la canción o el altavoz de la demo');
+    await tab.focus(); await a.keyboard.press('ArrowRight');
+    if (!await radios.nth((i + 1) % n).evaluate((r) => r === document.activeElement)) throw new Error('Foco incorrecto');
+    const end = Date.now() + 2000;
+    do {
+      if (await song() !== before || await device() !== chosen) throw new Error('Cambió la canción o el altavoz');
+      await a.waitForTimeout(200);
+    } while (Date.now() < end);
+  });
+  await step('deslizador con teclado', async () => { const s = a.getByRole('slider', { name: 'Canciones por invitado' }); await s.focus(); await a.keyboard.press('ArrowRight'); await a.waitForTimeout(1200); const r = await d.admin('GET', 'admin/status'); if (r.settings.maxQueuedPerGuest !== 9) throw new Error(`quedó en ${r.settings.maxQueuedPerGuest}`); });
+  await a.getByRole('button', { name: 'En directo' }).first().click();
+  await step('arrastrar con ratón (dnd kit)', async () => {
+    const h = a.locator('[data-grip]'); await h.first().waitFor(); const b = await titles();
+    const i = b.length - (await h.count()); const p = await h.nth(0).boundingBox(); const q = await h.nth(2).boundingBox();
+    await a.mouse.move(p.x + 10, p.y + 20); await a.mouse.down(); await a.mouse.move(p.x + 10, p.y + 40, { steps: 4 }); await a.mouse.move(q.x + 10, q.y + 24, { steps: 14 }); await a.waitForTimeout(400); await a.mouse.up(); await a.waitForTimeout(1200);
+    const c = await titles(); if (c[i + 2] !== b[i]) throw new Error(`${b.join()} -> ${c.join()}`);
+  });
+  await step('reordenar con teclado (dnd kit)', async () => {
+    const b = await titles(); const h = a.locator('[data-grip]'); const i = b.length - (await h.count());
+    await h.nth(0).focus(); await a.keyboard.press('Space'); await a.waitForTimeout(300); await a.keyboard.press('ArrowDown'); await a.waitForTimeout(300); await a.keyboard.press('Space'); await a.waitForTimeout(1200);
+    const c = await titles(); if (c[i + 1] !== b[i]) throw new Error(`${b.join()} -> ${c.join()}`);
+  });
+  await step('reordenar por menú (sin arrastrar)', async () => { const b = await titles(); await a.getByRole('button', { name: `Más acciones: ${b.at(-1)}` }).click(); await a.getByRole('menuitem', { name: 'Subir un puesto' }).click(); await a.waitForTimeout(1200); const c = await titles(); if (c.at(-2) !== b.at(-1)) throw new Error(`${b.join()} -> ${c.join()}`); });
+  await shot(a, '14-panel-orden', { fullPage: true });
+  await step('la noche: gráfico y vista previa', async () => { await a.getByRole('button', { name: 'La noche' }).first().click(); await a.locator('.recharts-bar-rectangle').first().waitFor({ timeout: 6000 }); await a.getByText(/^Saldrá/).waitFor({ timeout: 5000 }); });
+  await axe(a, 'la noche'); await shot(a, '15-noche', { fullPage: true });
+  await step('crear playlist (simulada)', async () => { await a.getByRole('button', { name: 'Crear playlist en Spotify' }).click(); await a.getByRole('link', { name: 'Abrir en Spotify' }).waitFor({ timeout: 6000 }); });
+  const m = await ctx('mobile', true); await m.goto(`${d.base}/admin/`); await m.getByTestId('pin').waitFor();
+  await axe(m, 'panel móvil'); await shot(m, '16-panel-movil');
+  await step('cola móvil con votos en ambos órdenes', async () => {
+    await m.getByRole('navigation', { name: 'Secciones' }).getByRole('button', { name: 'Cola' }).click();
+    const original = (await d.admin('GET', 'admin/status')).settings.ordering;
+    const order = async (ordering) => {
+      await d.admin('PUT', 'admin/settings', { ordering });
+      await m.locator('#sec-queue').getByText(ordering === 'fifo' ? /^Por orden de llegada/ : /^Ordenada por votos/).waitFor({ timeout: 5000 });
+    };
+    try {
+      for (const ordering of ['votes', 'fifo']) {
+        await order(ordering);
+        const row = m.locator('#sec-queue li').filter({ has: m.getByRole('button', { name: /^Más acciones/ }) }).filter({ hasText: /\d+ votos/ }).first();
+        await row.waitFor({ timeout: 5000 });
+        const size = await row.evaluate((li) => {
+          const title = li.querySelector('p.truncate'); const artist = li.querySelector('.art-by > :first-child');
+          const oldTitle = title.textContent; const oldArtist = artist.textContent;
+          title.textContent = 'Domingo con toda la gente de la fiesta'; artist.textContent = 'Un artista con un nombre muy largo para esta fila';
+          const box = (el) => el.getBoundingClientRect();
+          const target = (el) => el && Math.min(box(el).width, box(el).height);
+          const votes = li.querySelector('.sr-only').parentElement;
+          const by = artist.nextElementSibling;
+          const result = { title: box(title).width, artist: box(artist).width, by: box(by).right <= box(by.parentElement).right + 0.5,
+            grip: target(li.querySelector('[data-grip]')), menu: target(li.querySelector('[aria-label^="Más acciones"]')), votes: target(votes), overflow: document.documentElement.scrollWidth - innerWidth };
+          title.textContent = oldTitle; artist.textContent = oldArtist;
+          return result;
+        });
+        if (size.title < 160 || size.artist < 40 || !size.by || size.menu < 44 || (ordering === 'fifo' && size.grip < 44) || !size.votes || size.overflow > 0) throw new Error(`${ordering}: ${JSON.stringify(size)}`);
+      }
+    } finally { await order(original).catch(() => {}); }
+  });
+  for (const [v, id] of [['Cola', 'cola'], ['Gente', 'gente'], ['La noche', 'noche'], ['Ajustes', 'ajustes']]) { await m.getByRole('navigation', { name: 'Secciones' }).getByRole('button', { name: v }).click(); await axe(m, `móvil ${id}`); await shot(m, `17-movil-${id}`); }
+  await m.context().close();
+
+  // ---------- TV ----------
+  const tl = await ctx('tv'); await tl.goto(`${d.base}/pantalla/`); await tl.getByText('hay que abrirla desde el panel').waitFor(); await axe(tl, 'pantalla sin sesión'); await shot(tl, '20-tv-bloqueada');
+  await tl.context().close();
+  const t = await ctx('tv', true); await t.goto(`${d.base}/pantalla/`); await t.getByAltText('Código QR para entrar a la fiesta').waitFor(); await axe(t, 'pantalla'); await t.waitForTimeout(12000); await shot(t, '21-tv');
+  await d.admin('POST', 'admin/summary/show', { on: true }); await t.getByRole('region', { name: 'Resumen de la noche' }).waitFor(); await axe(t, 'pantalla con resumen'); await shot(t, '22-tv-resumen');
+  await t.setViewportSize({ width: 1280, height: 720 }); await shot(t, '23-tv-720'); await t.setViewportSize({ width: 1080, height: 1920 }); await shot(t, '24-tv-vertical'); await t.setViewportSize({ width: 1920, height: 1080 });
+
+  // ---------- la canción propia, expulsión y final ----------
+  const own = await ctx('mobile'); await own.addInitScript(() => localStorage.setItem('fiesta.help.seen', '1'));
+  await own.goto(`${d.base}/?p=${d.pin}`); await own.getByLabel('Tu nombre').fill('Nora'); await own.getByRole('button', { name: 'Entrar' }).click();
+  await step('¡Suena tu canción!', async () => {
+    await own.getByRole('button', { name: 'Pon una canción' }).click(); await own.getByPlaceholder('Canción o artista').fill('jardín'); await own.locator('[role=option][aria-disabled=false]').first().click({ timeout: 6000 });
+    await own.getByRole('button', { name: 'Cerrar la búsqueda' }).click();
+    await a.getByRole('button', { name: 'En directo' }).first().click(); await a.locator('#sec-queue li', { hasText: 'de Nora' }).getByRole('button', { name: /^Poner la siguiente/ }).click(); await a.waitForTimeout(800);
+    for (let i = 0; i < 4 && !(await own.getByText('¡Suena tu canción!').count()); i++) { await d.admin('POST', 'admin/control/skip'); await own.waitForTimeout(2500); }
+    await own.getByText('¡Suena tu canción!').waitFor({ timeout: 4000 }); await shot(own, '07-tu-cancion');
+  });
+  await step('expulsar invitado', async () => { await a.getByRole('button', { name: 'Acciones para Oskar P' }).click(); await a.getByRole('menuitem', { name: 'Expulsar' }).click(); await axe(a, 'confirmación'); await a.getByRole('button', { name: 'Expulsar' }).click(); await g.getByText('El anfitrión te ha sacado').waitFor({ timeout: 6000 }); });
+  await step('terminar fiesta y despedida', async () => { await a.getByRole('button', { name: 'Terminar fiesta' }).click(); await a.getByRole('alertdialog').getByRole('button', { name: 'Terminar fiesta' }).click(); await own.getByText('¡Gracias por venir!').first().waitFor({ timeout: 8000 }); });
+  await axe(own, 'despedida'); await shot(own, '08-despedida'); await axe(t, 'pantalla final'); await shot(t, '25-tv-final'); await axe(a, 'panel sin fiesta'); await shot(a, '18-panel-sin-fiesta');
+} catch (e) { bad++; console.log('ERROR', e.message); }
+check(!errors.length, 'sin errores de consola', [...new Set(errors)].join(' | '));
+await browser.close(); await d.stop();
+console.log(bad ? `\n${bad} fallos` : '\nTodo en orden');
+process.exit(bad ? 1 : 0);
