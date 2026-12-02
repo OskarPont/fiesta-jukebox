@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Toaster } from '@/components/ui/sonner';
 import { Guests, PartyCard, Player, Queue, Setup } from './Live';
+import { Start } from './Start';
 import { Settings } from './Settings';
 import { Palette, Shortcuts } from './Palette';
 import { act, type View } from './util';
@@ -137,11 +138,12 @@ function Dash({ onOut }: { onOut: (m: string) => void }) {
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-[96rem] px-4 outline-none lg:px-8">
         {inLive && !ready && <Setup st={st} onSettings={() => setView('settings')} />}
-        {inLive && ready && (
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] xl:grid-cols-[25rem_minmax(0,1fr)_22rem]">
+        {inLive && ready && !on && <div className={view === 'live' ? '' : 'hidden lg:block'}><Start st={st} onNight={() => setView('night')} /></div>}
+        {inLive && ready && (on || view !== 'live') && (
+          <div className={cn('grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] xl:grid-cols-[25rem_minmax(0,1fr)_22rem]', !on && 'lg:hidden')}>
             <div className={cn('flex-col gap-5', view === 'live' ? 'flex' : 'hidden lg:flex')}>
               <Player st={st} onToggle={toggle} onSkip={skip} />
-              <PartyCard st={st} onEnded={() => setView('night')} />
+              {on && <PartyCard st={st} onEnded={() => setView('night')} />}
             </div>
             <div className={view === 'queue' ? '' : 'hidden lg:block'}><Queue st={st} /></div>
             <div className={cn('lg:col-start-2 xl:col-start-3', view === 'guests' ? '' : 'hidden lg:block')}><Guests st={st} /></div>

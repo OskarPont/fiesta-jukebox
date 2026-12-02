@@ -68,22 +68,10 @@ export function Player({ st, onToggle, onSkip }: { st: any; onToggle: () => void
 }
 
 // ---------- Fiesta ----------
-export function StartParty({ st }: { st: any }) {
-  const [name, setName] = useState(st.party.name || 'Fiesta');
-  return (
-    <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); act('party/start', 'POST', { name }, '¡Fiesta en marcha!'); }}>
-      <label><span className="mb-2 block font-semibold">Nombre de la fiesta</span><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} className="h-13 rounded-lg px-4 text-lg md:text-lg" /></label>
-      <Button type="submit" variant="song" size="lg"><Play className="fill-current" aria-hidden="true" />Empezar fiesta</Button>
-      <p className="text-soft">Se generan un PIN y un QR para que los invitados entren desde el móvil.</p>
-    </form>
-  );
-}
-
 export function PartyCard({ st, onEnded }: { st: any; onEnded: () => void }) {
   const [kick, setKick] = useState(false);
   const n = st.activeGuests;
   const leaving = n === 0 ? 'No hay invitados activos.' : n === 1 ? 'Sale el único invitado activo.' : `Salen los ${n} invitados activos.`;
-  if (!st.party.active) return <Panel id="sec-party" title="Empieza la fiesta"><StartParty st={st} /></Panel>;
   return (
     <Panel id="sec-party" title="Entrada" sub={st.party.name}>
       <div className="flex items-center gap-5">

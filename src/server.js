@@ -333,8 +333,13 @@ export async function createApp(cfg = config, { logger = false } = {}) {
       });
 
       adm.post('/party/start', async (req) => {
+        if (req.body !== undefined && (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) || Object.keys(req.body).some((k) => k !== 'name' && k !== 'settings'))) fail(400, 'bad_request', 'Los datos de la fiesta no son válidos.');
+        const { name, settings } = req.body ?? {};
+        if (name !== undefined && typeof name !== 'string') fail(400, 'bad_name', 'El nombre debe ser un texto.');
+        if (party.active) fail(409, 'already_active', 'Ya hay una fiesta en marcha.');
+        if (settings !== undefined) party.updateSettings(settings);
         if (s.party && !s.party.archived) { archiveCurrent(); }
-        party.startParty(req.body?.name);
+        party.startParty(name);
         s.showSummary = false;
         searchCache.map?.clear();
         engine.nudge(100);

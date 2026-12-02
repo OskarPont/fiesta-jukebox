@@ -39,7 +39,7 @@ export function validateSettings(partial) {
   const out = {};
   for (const [k, v] of Object.entries(partial)) {
     const rule = SETTING_RULES[k];
-    if (!rule) throw new PartyError(400, 'bad_settings', `Ajuste desconocido: ${k}.`);
+    if (!Object.hasOwn(SETTING_RULES, k)) throw new PartyError(400, 'bad_settings', `Ajuste desconocido: ${k}.`);
     if (rule.type === 'enum') {
       if (!rule.values.includes(v)) throw new PartyError(400, 'bad_settings', `Valor no válido para ${k}.`);
     } else if (rule.type === 'bool') {

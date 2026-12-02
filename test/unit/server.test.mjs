@@ -10,14 +10,33 @@ import { Hub } from '../../src/sse.js';
 
 const SECRET = 'secreto-de-prueba-de-32-caracteres!!';
 
-async function makeApp() {
+async function makeApp(start = true) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fiesta-srv-'));
   const cfg = { ...config, MOCK: true, DATA_DIR: dir, ADMIN_KEY: 'clave-de-prueba-123456', COOKIE_SECRET: SECRET, TRUST_PROXY: parseTrustProxy('') };
   const r = await createApp(cfg);
   const admin = `fiesta_admin=${makeAdminCookie(SECRET)}`;
-  await r.app.inject({ method: 'POST', url: '/fiesta/api/admin/party/start', headers: { cookie: admin, 'content-type': 'application/json' }, payload: '{}' });
+  if (start) await r.app.inject({ method: 'POST', url: '/fiesta/api/admin/party/start', headers: { cookie: admin, 'content-type': 'application/json' }, payload: '{}' });
   return { ...r, admin, cleanup: async () => { await r.app.close(); fs.rmSync(dir, { recursive: true, force: true }); } };
 }
+
+test('empezar una fiesta valida los ajustes antes de aplicarlos', async () => {
+  const { app, store, admin, cleanup } = await makeApp(false);
+  const start = (settings) => app.inject({ method: 'POST', url: '/fiesta/api/admin/party/start', headers: { cookie: admin }, payload: { name: 'Cena', settings } });
+  try {
+    const before = { ...store.state.settings };
+    for (const settings of [null, { ordering: 'fifo', maxQueuedPerGuest: 0 }, { toString: true }]) {
+      assert.equal((await start(settings)).statusCode, 400);
+      assert.ok(!store.state.party?.active);
+      assert.deepEqual(store.state.settings, before);
+    }
+    const settings = { ordering: 'fifo', maxQueuedPerGuest: 2 };
+    assert.equal((await start(settings)).statusCode, 200);
+    assert.equal(store.state.party.active, true);
+    assert.deepEqual(store.state.settings, { ...before, ...settings });
+    assert.equal((await start({ ordering: 'votes' })).statusCode, 409);
+    assert.equal(store.state.settings.ordering, 'fifo');
+  } finally { await cleanup(); }
+});
 
 const badJoin = (app, remoteAddress, xff) => app.inject({
   method: 'POST', url: '/fiesta/api/join', remoteAddress,

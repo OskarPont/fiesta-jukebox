@@ -226,6 +226,25 @@ try {
     await a.getByRole('textbox', { name: 'Nombre de la fiesta' }).waitFor({ timeout: 5000 });
   });
   await axe(own, 'despedida'); await shot(own, '08-despedida'); await axe(t, 'pantalla final'); await shot(t, '25-tv-final'); await axe(a, 'panel sin fiesta'); await shot(a, '18-panel-sin-fiesta');
+  const desktop = a.viewportSize();
+  await a.setViewportSize({ width: 390, height: 844 });
+  await a.getByRole('radio', { name: /^Fiesta en casa/, checked: true }).waitFor({ timeout: 5000 });
+  await axe(a, 'inicio a 390 px'); await shot(a, '18-inicio-movil', { fullPage: true });
+  await a.setViewportSize(desktop);
+  await step('empezar una cena con un límite propio', async () => {
+    await a.getByRole('radio', { name: /^Cena tranquila/ }).check();
+    await a.getByRole('button', { name: 'Ajustar antes de empezar' }).click();
+    await a.getByRole('slider', { name: 'Canciones por invitado' }).press('ArrowRight');
+    await a.getByRole('button', { name: 'Empezar fiesta', exact: true }).click();
+    const expected = { ordering: 'fifo', maxQueuedPerGuest: 3, addCooldownSec: 30, skipMode: 'admin', skipVoteMode: 'pct', skipVotePct: 50, pauseMode: 'admin', noRepeatMin: 120, maxDurationMin: 10, allowExplicit: false, controlCooldownSec: 20, globalControlCooldownSec: 8, allowAdd: true, skipVoteFixed: 3 };
+    const end = Date.now() + 6000;
+    do {
+      const st = await d.admin('GET', 'admin/status');
+      if (st.party?.active && Object.entries(expected).every(([k, v]) => st.settings[k] === v)) return;
+      await a.waitForTimeout(200);
+    } while (Date.now() < end);
+    throw new Error('La cena no empezó con los ajustes elegidos');
+  });
 } catch (e) { bad++; console.log('ERROR', e.message); }
 check(!errors.length, 'sin errores de consola', [...new Set(errors)].join(' | '));
 await browser.close(); await d.stop();
