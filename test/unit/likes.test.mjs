@@ -73,10 +73,16 @@ test('playlist: la selección manual junta repeticiones y respeta los filtros y 
 test('biblioteca: archivo de fiestas', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lib-'));
   const lib = new Library(dir, { debounceMs: 1 }).load();
-  lib.archiveParty({ id: 'p1', name: 'F', startedAt: 0, endedAt: 1000, joined: 3 }, H.map((h) => ({ ...h, partyId: 'p1' })));
+  const party = { id: 'p1', name: 'F', startedAt: 0, endedAt: 1000, joined: 3 };
+  lib.archiveParty(party, H.map((h) => ({ ...h, partyId: 'p1', image: h.trackId + '.jpg' })));
   lib.flush();
   const again = new Library(dir).load();
-  assert.equal(again.listParties()[0].songs, 4);
+  assert.deepEqual(again.listParties()[0], { id: 'p1', name: 'F', startedAt: 0, endedAt: 1000, songs: 4, songOfNight: { name: 'A', image: 'a.jpg' }, likes: 4 });
+  again.archiveParty(party, [H[3]]);
+  assert.equal(again.listParties()[0].songOfNight, null); assert.equal(again.listParties()[0].likes, 0);
+  for (let i = 1; i <= 12; i++) again.archiveParty({ ...party, id: 'otra-' + i, startedAt: i }, H);
+  assert.equal(again.listParties()[11].likes, 4); assert.equal(again.listParties()[12].likes, null);
+  again.flush();
   assert.deepEqual(Object.keys(again.data), ['parties']);
   fs.rmSync(dir, { recursive: true, force: true });
 });

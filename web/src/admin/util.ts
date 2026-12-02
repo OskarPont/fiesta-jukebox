@@ -1,7 +1,12 @@
+import { ChartColumn, History, House, Plus, Radio, Settings, type LucideIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
 
-export type View = 'live' | 'queue' | 'guests' | 'night' | 'settings';
+export const day = (t: number) => (t ? new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+export type View = 'home' | 'new' | 'past' | 'profile' | 'live' | 'queue' | 'guests' | 'night' | 'settings';
+export const navigation = (active: boolean): [View, string, LucideIcon][] => active
+  ? [['live', 'En directo', Radio], ['night', 'La noche', ChartColumn], ['settings', 'Ajustes de la fiesta', Settings]]
+  : [['home', 'Inicio', House], ['new', 'Nueva fiesta', Plus], ['past', 'Fiestas anteriores', History]];
 export const fail = (e: any) => toast.error(e?.message || 'Algo ha fallado', { duration: 5000 });
 /** Hace la petición y avisa si falla. Devuelve null si no salió. */
 export const act = async (path: string, method: any = 'POST', body?: unknown, ok?: string): Promise<any> => {

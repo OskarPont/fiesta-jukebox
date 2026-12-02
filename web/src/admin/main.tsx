@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'rea
 import { createRoot } from 'react-dom/client';
 import { MotionConfig } from 'motion/react';
 import { toast } from 'sonner';
-import { ChartColumn, Command as CommandIcon, ListMusic, LogOut, Monitor, Radio, Settings as SettingsIcon, TriangleAlert, Users } from 'lucide-react';
+import { Command as CommandIcon, UserRound, LogOut, Monitor, TriangleAlert } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { api, ApiError, BASE, useLive } from '@/lib/api';
 import { useSongColor } from '@/lib/song-color';
@@ -12,10 +12,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Toaster } from '@/components/ui/sonner';
 import { Guests, PartyCard, Player, Queue, Setup } from './Live';
+import { Home, Past } from './Home';
+import { Profile } from './Profile';
 import { Start } from './Start';
 import { Settings } from './Settings';
 import { Palette, Shortcuts } from './Palette';
-import { act, type View } from './util';
+import { act, navigation, type View } from './util';
 
 // el gráfico pesa: solo se carga al abrir «La noche»
 const Night = lazy(() => import('./Night').then((m) => ({ default: m.Night })));
@@ -62,7 +64,8 @@ function Login({ msg, onIn }: { msg: string; onIn: () => void }) {
 const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable], [role=slider], [role=combobox], [role=menu], [role=radio], [role=radiogroup], [data-grip]');
 
 function Dash({ onOut }: { onOut: (m: string) => void }) {
-  const [view, setView] = useState<View>('live');
+  const [view, setView] = useState<View>('home');
+  const [pastId, setPastId] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
   const [keys, setKeys] = useState(false);
   const adds = useRef({ names: new Set<string>(), n: 0, at: 0 });
@@ -81,9 +84,19 @@ function Dash({ onOut }: { onOut: (m: string) => void }) {
   });
   useSongColor(st?.nowPlaying?.image);
 
+  const on = st?.party.active;
+  const previous = useRef<boolean | undefined>(undefined);
+  useEffect(() => {
+    if (on === undefined || previous.current === on) return;
+    if (on) setView((v) => v === 'profile' ? v : 'live');
+    else if (previous.current) { setPastId(st.admin.summary?.partyId ?? null); setView((v) => v === 'profile' ? v : 'past'); }
+    previous.current = on;
+  }, [on]);
+
   const toggle = () => act(st.nowPlaying?.isPlaying ? 'control/pause' : 'control/resume');
   const skip = () => act('control/skip');
   const go = (v: View) => {
+    if (v === 'past') setPastId(null);
     setView(v);
     const id = v === 'queue' ? 'sec-queue' : v === 'guests' ? 'sec-guests' : 'main';
     setTimeout(() => document.getElementById(id)?.focus({ preventScroll: false }), 30);
@@ -95,26 +108,27 @@ function Dash({ onOut }: { onOut: (m: string) => void }) {
       if (document.querySelector('[role=dialog], [role=alertdialog]')) return;
       const btn = e.target instanceof Element && e.target.closest('button, a');
       const k = e.key.toLowerCase();
+      if (k === '?') { e.preventDefault(); setKeys(true); return; }
+      if (!on) return;
       if (k === ' ' && !btn) { e.preventDefault(); toggle(); }
       else if (k === 'n' || k === 'arrowright') { e.preventDefault(); skip(); }
       else if (k === 'p') { e.preventDefault(); setView('live'); setTimeout(() => document.getElementById('sec-party')?.focus(), 30); }
       else if (k === 'c') { e.preventDefault(); go('queue'); }
       else if (k === 'i') { e.preventDefault(); go('guests'); }
-      else if (k === '?') { e.preventDefault(); setKeys(true); }
     };
     document.addEventListener('keydown', f);
     return () => document.removeEventListener('keydown', f);
   });
 
   if (!st?.admin) return <main className="grid min-h-dvh place-items-center text-soft" aria-busy="true">Cargando…</main>;
-  const sp = st.admin.spotify; const ready = sp.configured && sp.connected; const on = st.party.active; const ps = st.player.status;
+  const sp = st.admin.spotify; const ready = sp.configured && sp.connected; const ps = st.player.status;
   const alerts = [...st.admin.alerts];
   if (!online) alerts.unshift({ level: 'warn', text: 'Reconectando…' });
   if (sp.connected && ps === 'no_device') alerts.push({ level: 'warn', text: st.player.isIphone ? 'Spotify se ha dormido en el iPhone. Ábrelo, dale a play y déjalo en pantalla.' : 'Spotify no encuentra un dispositivo activo. Abre Spotify en el altavoz o el PC de la fiesta y dale a play una vez.' });
   if (sp.connected && ps === 'rate_limited') alerts.push({ level: 'warn', text: 'Spotify está saturado. Se reintenta solo.' });
 
   const logout = async () => { try { await api('admin/logout', 'POST'); } catch { /* da igual */ } onOut(''); };
-  const nav: [View, string, any, boolean][] = [['live', 'En directo', Radio, false], ['queue', 'Cola', ListMusic, true], ['guests', 'Gente', Users, true], ['night', 'La noche', ChartColumn, false], ['settings', 'Ajustes', SettingsIcon, false]];
+  const nav = navigation(on);
   // en escritorio, «Cola» y «Gente» viven dentro de «En directo»
   const inLive = view === 'live' || view === 'queue' || view === 'guests';
 
@@ -123,10 +137,11 @@ function Dash({ onOut }: { onOut: (m: string) => void }) {
       <header className="mx-auto flex max-w-[96rem] items-center gap-3 px-4 py-3 lg:px-8 lg:py-5">
         <h1 className="flex min-w-0 items-baseline gap-3"><Logo className="text-4xl" /><span className="truncate font-semibold text-soft">{on ? st.party.name : 'Sin fiesta'}</span></h1>
         <nav aria-label="Secciones" className="ml-6 hidden gap-1 lg:flex">
-          {nav.filter((n) => !n[3]).map(([v, label]) => { const cur = v === view || (v === 'live' && inLive); return <Button key={v} variant={cur ? 'default' : 'ghost'} aria-current={cur ? 'page' : undefined} onClick={() => setView(v)}>{label}</Button>; })}
+          {nav.map(([v, label]) => { const cur = v === view || (v === 'live' && inLive); return <Button key={v} variant={cur ? 'default' : 'ghost'} aria-current={cur ? 'page' : undefined} onClick={() => go(v)}>{label}</Button>; })}
         </nav>
         <div className="ml-auto flex shrink-0 gap-1">
           <Button variant="secondary" className="hidden lg:inline-flex" onClick={() => setPalette(true)} aria-keyshortcuts="Control+K"><CommandIcon aria-hidden="true" />Buscar acción<kbd className="rounded-sm bg-raised-2 px-1.5 text-sm">Ctrl K</kbd></Button>
+          <Button variant={view === 'profile' ? 'default' : 'ghost'} aria-label="Perfil" aria-current={view === 'profile' ? 'page' : undefined} onClick={() => go('profile')}><UserRound aria-hidden="true" /><span className="hidden lg:inline">Perfil</span></Button>
           <Tip label="Abrir pantalla"><Button asChild variant="ghost" size="icon"><a href={`${BASE}pantalla/`} target="_blank" rel="noopener" aria-label="Abrir pantalla"><Monitor aria-hidden="true" /></a></Button></Tip>
           <Tip label="Salir"><Button variant="ghost" size="icon" onClick={logout} aria-label="Salir"><LogOut aria-hidden="true" /></Button></Tip>
         </div>
@@ -137,28 +152,34 @@ function Dash({ onOut }: { onOut: (m: string) => void }) {
       </div>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-[96rem] px-4 outline-none lg:px-8">
-        {inLive && !ready && <Setup st={st} onSettings={() => setView('settings')} />}
-        {inLive && ready && !on && <div className={view === 'live' ? '' : 'hidden lg:block'}><Start st={st} onNight={() => setView('night')} /></div>}
-        {inLive && ready && (on || view !== 'live') && (
-          <div className={cn('grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] xl:grid-cols-[25rem_minmax(0,1fr)_22rem]', !on && 'lg:hidden')}>
+        {view === 'home' && !on && <Home st={st} onNew={() => go('new')} onPast={(id) => { setPastId(id); setView('past'); }} onProfile={() => go('profile')} />}
+        {view === 'new' && !on && ready && <Start st={st} onPast={() => go('past')} onProfile={() => go('profile')} />}
+        {!ready && ((on && inLive) || view === 'new') && <Setup st={st} onSettings={() => go('profile')} />}
+        {view === 'profile' && <Profile st={st} onLogout={logout} />}
+        {on && ready && inLive && <nav aria-label="En directo" className="mb-3 flex flex-wrap gap-2 lg:hidden">
+          {([['live', 'Reproductor'], ['queue', 'Cola'], ['guests', 'Gente']] as const).map(([v, label]) => <Button key={v} variant={view === v ? 'default' : 'secondary'} onClick={() => go(v)}>{label}</Button>)}
+        </nav>}
+        {inLive && ready && on && (
+          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] xl:grid-cols-[25rem_minmax(0,1fr)_22rem]">
             <div className={cn('flex-col gap-5', view === 'live' ? 'flex' : 'hidden lg:flex')}>
               <Player st={st} onToggle={toggle} onSkip={skip} />
-              {on && <PartyCard st={st} onEnded={() => setView('night')} />}
+              <PartyCard st={st} />
             </div>
             <div className={view === 'queue' ? '' : 'hidden lg:block'}><Queue st={st} /></div>
             <div className={cn('lg:col-start-2 xl:col-start-3', view === 'guests' ? '' : 'hidden lg:block')}><Guests st={st} /></div>
           </div>
         )}
-        {view === 'night' && <Suspense fallback={<p className="text-soft" aria-busy="true">Cargando…</p>}><Night st={st} onStart={() => go('live')} /></Suspense>}
-        {view === 'settings' && <Settings st={st} />}
+        {view === 'past' && !on && !pastId && <Past parties={st.admin.parties} onOpen={setPastId} />}
+        {((on && view === 'night') || (!on && view === 'past' && pastId)) && <Suspense fallback={<p className="text-soft" aria-busy="true">Cargando…</p>}><Night key={on ? 'current' : pastId} st={st} partyId={on ? undefined : pastId} onBack={on ? undefined : () => go('past')} onStart={() => go('new')} /></Suspense>}
+        {on && view === 'settings' && <Settings st={st} />}
       </main>
 
-      <nav aria-label="Secciones" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {nav.map(([v, label, Icon]) => <button key={v} type="button" onClick={() => { setView(v); scrollTo(0, 0); }} aria-current={view === v ? 'page' : undefined} className={cn('flex h-16 cursor-pointer flex-col items-center justify-center gap-1 text-sm font-semibold narrow', view === v ? 'text-song-text' : 'text-soft')}><Icon className="size-6" aria-hidden="true" />{label}</button>)}
+      <nav aria-label="Secciones" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {nav.map(([v, label, Icon]) => <button key={v} type="button" onClick={() => { go(v); scrollTo(0, 0); }} aria-current={(view === v || v === 'live' && inLive) ? 'page' : undefined} className={cn('flex h-16 cursor-pointer flex-col items-center justify-center gap-1 text-sm font-semibold narrow', (view === v || v === 'live' && inLive) ? 'text-song-text' : 'text-soft')}><Icon className="size-6" aria-hidden="true" />{v === 'settings' ? 'Ajustes' : label}</button>)}
       </nav>
 
       <Palette st={st} open={palette} onOpenChange={setPalette} onView={go} onToggle={toggle} onSkip={skip} onKeys={() => setKeys(true)} onLogout={logout} />
-      <Shortcuts open={keys} onOpenChange={setKeys} />
+      <Shortcuts active={on} open={keys} onOpenChange={setKeys} />
     </div>
   );
 }

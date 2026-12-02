@@ -12,20 +12,19 @@ import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Panel } from './Live';
 import { Seg } from './Settings';
-import { act, fail } from './util';
+import { act, day, fail } from './util';
 
-const day = (t: number) => (t ? new Date(t).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const trig = 'h-12! w-full rounded-lg border-border bg-card px-4 text-base dark:bg-card';
 
 const focusTitle = (node: HTMLHeadingElement | null) => { node?.focus(); };
 
-export function Night({ st, onStart }: { st: any; onStart: () => void }) {
+export function Night({ st, partyId, onStart, onBack }: { st: any; partyId?: string; onStart: () => void; onBack?: () => void }) {
   const a = st.admin;
   const opts: [string, string][] = [];
   if (st.party.active) opts.push(['current', `Fiesta actual · ${st.party.name}`]);
   for (const p of a.parties) if (!(st.party.active && a.summary?.partyId === p.id)) opts.push([p.id, `${p.name} · ${day(p.startedAt)} · ${plural(p.songs, 'canción', 'canciones')}`]);
   const [pick, setPick] = useState('');
-  const sel = opts.some((o) => o[0] === pick) ? pick : opts[0]?.[0] || '';
+  const sel = partyId ?? (opts.some((o) => o[0] === pick) ? pick : opts[0]?.[0] || '');
   const [remote, setRemote] = useState<any>(null);
   const live = sel === 'current';
   useEffect(() => {
@@ -44,11 +43,12 @@ export function Night({ st, onStart }: { st: any; onStart: () => void }) {
   if (!opts.length) return <Panel title="La noche"><p className="text-lg text-soft">Cuando haya una fiesta, aquí verás qué sonó, qué gustó más y quién la animó.</p>{start}</Panel>;
   return (
     <div className="flex flex-col gap-5">
+      {onBack && <Button variant="link" className="self-start" onClick={onBack}>← Fiestas anteriores</Button>}
       <div className="flex flex-wrap items-center gap-3">
         <h2 ref={focusTitle} tabIndex={-1} className="poster text-5xl">La noche</h2>
-        {start}
-        {opts.length > 1 && <div className="min-w-64 flex-1 sm:max-w-md"><Select value={sel} onValueChange={setPick}><SelectTrigger aria-label="Fiesta" className={trig}><SelectValue /></SelectTrigger><SelectContent>{opts.map(([v, t]) => <SelectItem key={v} value={v} className="min-h-11 text-base">{t}</SelectItem>)}</SelectContent></Select></div>}
-        <Button className="sm:ml-auto" variant={a.showSummary ? 'song' : 'secondary'} disabled={!a.summary} aria-pressed={!!a.showSummary} onClick={() => act('summary/show', 'POST', { on: !a.showSummary })}><Monitor aria-hidden="true" />{a.showSummary ? 'Quitar de la pantalla' : 'Mostrar en la pantalla'}</Button>
+        {partyId && <span className="font-semibold break-words">{opts.find(([id]) => id === sel)?.[1]}</span>}{start}
+        {st.party.active && opts.length > 1 && <div className="min-w-64 flex-1 sm:max-w-md"><Select value={sel} onValueChange={setPick}><SelectTrigger aria-label="Fiesta" className={trig}><SelectValue /></SelectTrigger><SelectContent>{opts.map(([v, t]) => <SelectItem key={v} value={v} className="min-h-11 text-base">{t}</SelectItem>)}</SelectContent></Select></div>}
+        {(live || sel === a.summary?.partyId) && <Button className="sm:ml-auto" variant={a.showSummary ? 'song' : 'secondary'} disabled={!a.summary} aria-pressed={!!a.showSummary} onClick={() => act('summary/show', 'POST', { on: !a.showSummary })}><Monitor aria-hidden="true" />{a.showSummary ? 'Quitar de la pantalla' : 'Mostrar en la pantalla'}</Button>}
       </div>
       {!sm?.songs ? <Panel title="Resumen"><p className="text-lg text-soft">El resumen aparecerá cuando suenen canciones.</p></Panel> : <Summary sm={sm} />}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-2">

@@ -14,6 +14,15 @@ let failedVoteUrl, cutting = false;
 const check = (ok, name, extra = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FALLO'} ${name} ${ok ? '' : extra}`); };
 const step = async (name, fn) => { try { await fn(); check(true, name); } catch (e) { check(false, name, e.message.split('\n').slice(0, 4).join(' | ')); } };
 
+async function poll(page, condition, message) {
+  const end = Date.now() + 6000;
+  do {
+    if (await condition()) return;
+    await page.waitForTimeout(200);
+  } while (Date.now() < end);
+  throw new Error(message);
+}
+
 async function ctx(kind, admin) {
   const o = kind === 'mobile' ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true } : kind === 'tv' ? { viewport: { width: 1920, height: 1080 } } : { viewport: { width: 1440, height: 900 } };
   const c = await browser.newContext({ ...o, locale: 'es-ES' });
@@ -104,12 +113,13 @@ try {
   await step('paleta Ctrl+K: pausar', async () => { await a.keyboard.press('Control+k'); await a.getByPlaceholder('¿Qué quieres hacer?').waitFor(); await axe(a, 'paleta'); await shot(a, '12-paleta'); await a.keyboard.type('pausar'); await a.keyboard.press('Enter'); await a.getByRole('button', { name: 'Seguir' }).waitFor({ timeout: 6000 }); });
   await step('atajo espacio: seguir', async () => { await a.evaluate(() => document.activeElement?.blur()); await a.waitForTimeout(400); await a.keyboard.press('Space'); await a.getByRole('button', { name: 'Pausa' }).waitFor({ timeout: 6000 }); });
   const titles = () => a.locator('#sec-queue ol > li p:first-child').allTextContents();
-  await step('poner la siguiente', async () => { const t = await titles(); const last = t.at(-1); await a.getByRole('button', { name: `Poner la siguiente: ${last}` }).click(); await a.waitForFunction((n) => [...document.querySelectorAll('#sec-queue ol > li p:first-child')].findIndex((x) => x.textContent === n) <= 1, last, { timeout: 5000 }); });
+  await step('poner la siguiente', async () => { const t = await titles(); const last = t.at(-1); await a.getByRole('button', { name: `Poner la siguiente: ${last}` }).click(); await poll(a, async () => (await titles()).slice(0, 2).includes(last), 'La canción no subió'); });
   await step('quitar y deshacer', async () => { const n = (await titles()).length; await a.getByRole('button', { name: /^Quitar de la cola/ }).last().click(); await a.getByRole('button', { name: 'Deshacer' }).click({ timeout: 4000 }); await a.waitForTimeout(800); if ((await titles()).length !== n) throw new Error('no se restauró'); });
   await step('vaciar y deshacer', async () => { const n = (await titles()).length; await a.getByRole('button', { name: 'Vaciar' }).click(); await a.getByText('Cola vaciada').waitFor({ timeout: 4000 }); await a.locator('li', { hasText: 'Cola vaciada' }).getByRole('button', { name: 'Deshacer' }).click(); await a.waitForTimeout(800); if ((await titles()).length !== n) throw new Error(`${(await titles()).length} de ${n}`); });
-  await step('orden de llegada desde ajustes', async () => { await a.getByRole('button', { name: 'Ajustes' }).first().click(); await a.getByRole('radio', { name: 'Orden de llegada' }).click(); await a.getByText('Ajustes guardados').first().waitFor({ timeout: 4000 }); });
+  await step('orden de llegada desde ajustes', async () => { await a.getByRole('button', { name: 'Ajustes de la fiesta', exact: true }).click(); await a.getByRole('radio', { name: 'Orden de llegada' }).click(); await a.getByText('Ajustes guardados').first().waitFor({ timeout: 4000 }); });
   await axe(a, 'ajustes'); await shot(a, '13-ajustes', { fullPage: true });
   await step('flecha en altavoces: solo cambia el foco', async () => {
+    await a.getByRole('button', { name: 'Perfil' }).click();
     const group = a.getByRole('radiogroup', { name: 'Altavoz de la fiesta' });
     const tab = group.locator('[role=radio][tabindex="0"]'); await tab.waitFor({ timeout: 5000 });
     const radios = group.getByRole('radio'); const n = await radios.count();
@@ -126,7 +136,7 @@ try {
       await a.waitForTimeout(200);
     } while (Date.now() < end);
   });
-  await step('deslizador con teclado', async () => { const s = a.getByRole('slider', { name: 'Canciones por invitado' }); await s.focus(); await a.keyboard.press('ArrowRight'); await a.waitForTimeout(1200); const r = await d.admin('GET', 'admin/status'); if (r.settings.maxQueuedPerGuest !== 9) throw new Error(`quedó en ${r.settings.maxQueuedPerGuest}`); });
+  await step('deslizador con teclado', async () => { await a.getByRole('button', { name: 'Ajustes de la fiesta' }).click(); const s = a.getByRole('slider', { name: 'Canciones por invitado' }); await s.focus(); await a.keyboard.press('ArrowRight'); await poll(a, async () => (await d.admin('GET', 'admin/status')).settings.maxQueuedPerGuest === 9, 'No se guardó el límite'); });
   await a.getByRole('button', { name: 'En directo' }).first().click();
   await step('arrastrar con ratón (dnd kit)', async () => {
     const h = a.locator('[data-grip]'); await h.first().waitFor(); const b = await titles();
@@ -147,7 +157,7 @@ try {
   const m = await ctx('mobile', true); await m.goto(`${d.base}/admin/`); await m.getByTestId('pin').waitFor();
   await axe(m, 'panel móvil'); await shot(m, '16-panel-movil');
   await step('cola móvil con votos en ambos órdenes', async () => {
-    await m.getByRole('navigation', { name: 'Secciones' }).getByRole('button', { name: 'Cola' }).click();
+    await m.getByRole('navigation', { name: 'En directo' }).getByRole('button', { name: 'Cola' }).click();
     const original = (await d.admin('GET', 'admin/status')).settings.ordering;
     const order = async (ordering) => {
       await d.admin('PUT', 'admin/settings', { ordering });
@@ -175,7 +185,7 @@ try {
       }
     } finally { await order(original).catch(() => {}); }
   });
-  for (const [v, id] of [['Cola', 'cola'], ['Gente', 'gente'], ['La noche', 'noche'], ['Ajustes', 'ajustes']]) { await m.getByRole('navigation', { name: 'Secciones' }).getByRole('button', { name: v }).click(); await axe(m, `móvil ${id}`); await shot(m, `17-movil-${id}`); }
+  for (const [v, id] of [['Cola', 'cola'], ['Gente', 'gente'], ['La noche', 'noche'], ['Ajustes', 'ajustes']]) { await m.getByRole('navigation', { name: ['Cola', 'Gente'].includes(v) ? 'En directo' : 'Secciones' }).getByRole('button', { name: v }).click(); await axe(m, `móvil ${id}`); await shot(m, `17-movil-${id}`); }
   await m.context().close();
 
   // ---------- TV ----------
@@ -206,6 +216,7 @@ try {
   });
   await step('la noche de la fiesta terminada', async () => {
     await a.getByRole('heading', { name: 'La noche', exact: true }).and(a.locator(':focus')).waitFor({ timeout: 6000 });
+    await a.getByRole('button', { name: '← Fiestas anteriores' }).waitFor({ timeout: 5000 });
     await a.getByRole('button', { name: 'Empezar otra fiesta' }).waitFor({ timeout: 6000 });
     await a.getByPlaceholder(/^Cumple de Lucía \(/).waitFor({ timeout: 6000 });
   });
@@ -236,23 +247,60 @@ try {
     }
   });
   const desktop = a.viewportSize();
-  await a.setViewportSize({ width: 390, height: 844 });
-  await a.getByRole('radio', { name: /^Fiesta en casa/, checked: true }).waitFor({ timeout: 5000 });
-  await axe(a, 'inicio a 390 px'); await shot(a, '18-inicio-movil', { fullPage: true });
+  const nav = a.getByRole('navigation', { name: 'Secciones' });
+  for (const [size, viewport] of [['escritorio', desktop], ['movil', { width: 390, height: 844 }]]) {
+    await a.setViewportSize(viewport);
+    await step(`navegación sin fiesta en ${size}`, async () => {
+      await nav.getByRole('button', { name: 'Inicio' }).waitFor({ timeout: 5000 });
+      for (const name of ['En directo', 'La noche', 'Ajustes', 'Ajustes de la fiesta']) await nav.getByRole('button', { name, exact: true }).waitFor({ state: 'hidden', timeout: 5000 });
+    });
+    for (const [label, heading, id] of [['Inicio', /^(Hola, .+|¿Montamos una fiesta\?)$/, 'inicio'], ['Nueva fiesta', 'Prepara tu fiesta', 'nueva'], ['Fiestas anteriores', 'Fiestas anteriores', 'anteriores'], ['Perfil', 'Presets', 'perfil']]) {
+      await (label === 'Perfil' ? a : nav).getByRole('button', { name: label, exact: true }).click();
+      await a.getByRole('heading', { name: heading, exact: true }).waitFor({ timeout: 5000 });
+      if (label === 'Nueva fiesta') await a.getByRole('radio', { name: /^Fiesta en casa/, checked: true }).waitFor({ timeout: 5000 });
+      if (label === 'Perfil') await a.getByRole('radiogroup', { name: 'Altavoz de la fiesta' }).getByRole('radio').first().waitFor({ timeout: 5000 });
+      await axe(a, `${label} en ${size}`); await shot(a, `18-${id}-${size}`, { fullPage: true });
+    }
+  }
   await a.setViewportSize(desktop);
+  const presets = async () => (await d.admin('GET', 'admin/status')).presets;
+  const dialog = a.getByRole('dialog');
+  await step('crear, editar, borrar y restaurar presets en Perfil', async () => {
+    const row = (name) => a.getByRole('listitem').filter({ has: a.getByRole('heading', { name, exact: true }) });
+    await a.getByRole('button', { name: '+ Nuevo preset', exact: true }).click();
+    await dialog.getByLabel('Nombre', { exact: true }).fill('Terraza'); await dialog.getByLabel('Descripción').fill('Al aire libre');
+    await dialog.getByRole('button', { name: 'Guardar' }).click();
+    await poll(a, async () => (await presets()).some((p) => p.name === 'Terraza' && p.desc === 'Al aire libre'), 'No se creó Terraza');
+    await row('Terraza').getByRole('button', { name: 'Editar' }).click();
+    await dialog.getByLabel('Nombre', { exact: true }).fill('Patio'); await dialog.getByRole('slider', { name: 'Canciones por invitado' }).press('End');
+    await dialog.getByRole('button', { name: 'Guardar' }).click();
+    await poll(a, async () => (await presets()).some((p) => p.name === 'Patio' && p.settings.maxQueuedPerGuest === 20), 'No se guardó la edición');
+    for (const name of ['Patio', 'Libre']) {
+      await row(name).getByRole('button', { name: 'Borrar' }).click();
+      await a.getByRole('alertdialog').getByRole('button', { name: 'Borrar', exact: true }).click();
+      await poll(a, async () => !(await presets()).some((p) => p.name === name), `No se borró ${name}`);
+    }
+    await a.getByRole('button', { name: 'Restaurar presets de fábrica' }).click();
+    await a.getByRole('alertdialog').getByRole('button', { name: 'Restaurar', exact: true }).click();
+    await poll(a, async () => (await presets()).map((p) => p.id).join() === 'libre,casa,grande,cena', 'No volvieron los cuatro presets');
+  });
+  await nav.getByRole('button', { name: 'Nueva fiesta' }).click();
   await step('empezar una cena con un límite propio', async () => {
-    await a.getByRole('radio', { name: /^Cena tranquila/ }).check();
+    await a.getByRole('radio', { name: /^Cena tranquila/ }).click();
     await a.getByRole('button', { name: 'Ajustar antes de empezar' }).click();
     await a.getByRole('slider', { name: 'Canciones por invitado' }).press('ArrowRight');
-    await a.getByRole('button', { name: 'Empezar fiesta', exact: true }).click();
+
     const expected = { ordering: 'fifo', maxQueuedPerGuest: 3, addCooldownSec: 30, skipMode: 'admin', skipVoteMode: 'pct', skipVotePct: 50, pauseMode: 'admin', noRepeatMin: 120, maxDurationMin: 10, allowExplicit: false, controlCooldownSec: 20, globalControlCooldownSec: 8, allowAdd: true, skipVoteFixed: 3 };
-    const end = Date.now() + 6000;
-    do {
-      const st = await d.admin('GET', 'admin/status');
-      if (st.party?.active && Object.entries(expected).every(([k, v]) => st.settings[k] === v)) return;
-      await a.waitForTimeout(200);
-    } while (Date.now() < end);
-    throw new Error('La cena no empezó con los ajustes elegidos');
+    await a.getByRole('button', { name: 'Guardar como preset nuevo' }).click();
+    await dialog.getByLabel('Nombre', { exact: true }).fill('Mi cena'); await dialog.getByRole('button', { name: 'Guardar' }).click();
+    const matches = (settings) => Object.entries(expected).every(([k, v]) => settings[k] === v);
+    await poll(a, async () => (await presets()).some((p) => p.name === 'Mi cena' && matches(p.settings)), 'No se guardaron los ajustes de la cena');
+    await a.getByRole('radio', { name: /^Mi cena/ }).waitFor({ timeout: 5000 });
+    await a.getByRole('radio', { name: /^Cena tranquila/ }).press('ArrowRight');
+    await a.getByRole('radio', { name: /^Mi cena/, checked: true }).and(a.locator(':focus')).waitFor({ timeout: 5000 });
+    await a.getByRole('button', { name: 'Empezar fiesta', exact: true }).click();
+    await poll(a, async () => { const st = await d.admin('GET', 'admin/status'); return st.party?.active && matches(st.settings); }, 'La cena no empezó con los ajustes elegidos');
+    await a.getByTestId('pin').waitFor({ timeout: 5000 });
   });
 } catch (e) { bad++; console.log('ERROR', e.message); }
 check(!errors.length, 'sin errores de consola', [...new Set(errors)].join(' | '));
