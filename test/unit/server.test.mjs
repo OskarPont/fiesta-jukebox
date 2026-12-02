@@ -6,6 +6,8 @@ import path from 'node:path';
 import { config, parseTrustProxy } from '../../src/config.js';
 import { createApp } from '../../src/server.js';
 import { makeAdminCookie } from '../../src/auth.js';
+import { Store, DEFAULT_SETTINGS } from '../../src/store.js';
+import { defaultPresets } from '../../src/presets.js';
 import { Hub } from '../../src/sse.js';
 
 const SECRET = 'secreto-de-prueba-de-32-caracteres!!';
@@ -36,6 +38,69 @@ test('empezar una fiesta valida los ajustes antes de aplicarlos', async () => {
     assert.equal((await start({ ordering: 'votes' })).statusCode, 409);
     assert.equal(store.state.settings.ordering, 'fifo');
   } finally { await cleanup(); }
+});
+
+function presetRequest(app, admin) {
+  return (method, suffix, payload) => app.inject({ method, url: '/fiesta/api/admin/presets' + suffix, headers: { cookie: admin, 'content-type': 'application/json' }, payload });
+}
+
+test('crear, editar, borrar y restaurar presets conserva la lista al recargar', async () => {
+  const { app, store, admin, cleanup } = await makeApp(false);
+  const request = presetRequest(app, admin);
+  try {
+    const factory = defaultPresets();
+    const res = await request('POST', '', { name: '  Terraza  ', settings: { skipMode: 'direct' } });
+    assert.equal(res.statusCode, 200);
+    const id = res.json().at(-1).id;
+    assert.ok(id);
+    const preset = { id, name: 'Terraza', desc: '', settings: { ...DEFAULT_SETTINGS, skipMode: 'direct' } };
+    assert.deepEqual(res.json(), [...factory, preset]);
+    preset.desc = 'Al aire libre';
+    preset.settings.allowExplicit = false;
+    assert.deepEqual((await request('PUT', '/' + id, { desc: preset.desc, settings: { allowExplicit: false } })).json(), [...factory, preset]);
+    const remaining = [...factory.slice(1), preset];
+    assert.deepEqual((await request('DELETE', '/libre')).json(), remaining);
+    store.flush();
+    assert.deepEqual(new Store(store.dir).load().state.presets, remaining);
+    assert.deepEqual((await request('POST', '/reset', {})).json(), factory);
+  } finally { await cleanup(); }
+});
+
+test('los presets rechazan datos inválidos, ids desconocidos y más de 20 entradas', async () => {
+  const { app, store, admin, cleanup } = await makeApp(false);
+  const request = presetRequest(app, admin);
+  try {
+    for (const fields of [{ name: ' ' }, { name: 7 }, { name: 'x'.repeat(31) }, { name: ' LIBRE ' }, { desc: null }, { desc: 'x'.repeat(81) }, { settings: null }, { settings: [] }, { settings: { maxQueuedPerGuest: 0 } }, { settings: { extra: true } }, { extra: true }]) {
+      assert.equal((await request('POST', '', { name: 'Nuevo', settings: {}, ...fields })).statusCode, 400);
+      assert.equal((await request('PUT', '/casa', fields)).statusCode, 400);
+    }
+    assert.equal((await request('POST', '', { name: 'Nuevo' })).statusCode, 400);
+    assert.equal((await request('POST', '', { settings: {} })).statusCode, 400);
+    assert.equal((await request('POST', '/reset', { extra: true })).statusCode, 400);
+    assert.equal((await request('DELETE', '/casa', { extra: true })).statusCode, 400);
+    assert.equal((await request('PUT', '/ausente', {})).statusCode, 404);
+    assert.equal((await request('DELETE', '/ausente')).statusCode, 404);
+    assert.deepEqual(store.state.presets, defaultPresets());
+    for (let i = 4; i < 20; i++) assert.equal((await request('POST', '', { name: 'Preset ' + i, settings: {} })).statusCode, 200);
+    assert.equal((await request('POST', '', { name: 'Otro', settings: {} })).statusCode, 400);
+    assert.equal(store.state.presets.length, 20);
+  } finally { await cleanup(); }
+});
+
+test('el store carga presets de fábrica y sanea los ajustes guardados', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fiesta-presets-'));
+  const store = new Store(dir);
+  const load = (presets) => {
+    fs.writeFileSync(store.file, JSON.stringify({ presets }));
+    return store.load().state.presets;
+  };
+  try {
+    assert.deepEqual(load(undefined), defaultPresets());
+    assert.deepEqual(load({}), defaultPresets());
+    assert.deepEqual(load([]), []);
+    const preset = { id: 'uno', name: 'Uno', desc: '' };
+    assert.deepEqual(load([{ ...preset, settings: { extra: true, allowExplicit: false } }]), [{ ...preset, settings: { ...DEFAULT_SETTINGS, allowExplicit: false } }]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 const badJoin = (app, remoteAddress, xff) => app.inject({
@@ -114,6 +179,7 @@ test('el anfitrión puede usar la vista de invitado en el mismo navegador (?view
     assert.equal(asGuest.admin, undefined, 'la vista de invitado no lleva datos de admin');
     const asAdmin = await firstState(base, both);
     assert.equal(asAdmin.isAdmin, true);
+    assert.deepEqual(asAdmin.admin.presets, defaultPresets());
     const noGuest = await fetch(`${base}/fiesta/api/events?view=guest`, { headers: { cookie: admin } });
     assert.equal(noGuest.status, 401, 'con ?view=guest hace falta sesión de invitado');
   } finally { await cleanup(); }

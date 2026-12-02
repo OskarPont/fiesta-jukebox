@@ -1,22 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const DEFAULT_SETTINGS = Object.freeze({
-  pauseMode: 'direct',
-  skipMode: 'vote',
-  skipVoteMode: 'pct',
-  skipVotePct: 50,
-  skipVoteFixed: 3,
-  maxQueuedPerGuest: 3,
-  addCooldownSec: 15,
-  controlCooldownSec: 20,
-  globalControlCooldownSec: 8,
-  ordering: 'votes',
-  allowExplicit: true,
-  maxDurationMin: 10,
-  noRepeatMin: 60,
-  allowAdd: true,
-});
+import { DEFAULT_SETTINGS, defaultPresets } from './presets.js';
+
+export { DEFAULT_SETTINGS };
 
 /**
  * Migracion de ajustes antiguos (skipVotePct + skipVoteMin) al modelo nuevo
@@ -48,6 +35,7 @@ export function migrateSettings(st) {
 export function defaultState() {
   return {
     settings: { ...DEFAULT_SETTINGS },
+    presets: defaultPresets(),
     party: null,
     guests: {},
     queue: [],
@@ -102,6 +90,9 @@ export class Store {
       const saved = { ...(d.settings || {}) };
       migrated = migrateSettings(saved);
       base.settings = { ...DEFAULT_SETTINGS, ...saved };
+      base.presets = Array.isArray(base.presets) ? base.presets.filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string').map((p) => ({
+        ...p, desc: typeof p.desc === 'string' ? p.desc : '', settings: Object.fromEntries(Object.entries(DEFAULT_SETTINGS).map(([k, v]) => [k, p.settings?.[k] ?? v])),
+      })) : defaultPresets();
       if (!base.guests || typeof base.guests !== 'object' || Array.isArray(base.guests)) base.guests = {};
       if (!Array.isArray(base.queue)) base.queue = [];
       if (!Array.isArray(base.history)) base.history = [];

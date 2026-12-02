@@ -7,9 +7,10 @@ import fastifyCookie from '@fastify/cookie';
 import QRCode from 'qrcode';
 
 import { config, assertConfig } from './config.js';
+import { DEFAULT_SETTINGS, defaultPresets } from './presets.js';
 import { Store } from './store.js';
 import { Library, selectForPlaylist, summarize } from './library.js';
-import { Party, PartyError } from './party.js';
+import { Party, PartyError, validateSettings } from './party.js';
 import { Spotify, SpotifyError, friendlyError } from './spotify.js';
 import { createMock } from './spotify-mock.js';
 import { Engine } from './engine.js';
@@ -18,7 +19,7 @@ import {
   ADMIN_COOKIE, GUEST_COOKIE, GUEST_TTL_S, makeAdminCookie, verifyAdminCookie,
   createLimiters, cookieOpts, originAllowed,
 } from './auth.js';
-import { normQuery, LRU, randToken, safeEqual } from './util.js';
+import { normQuery, LRU, randId, randToken, safeEqual } from './util.js';
 
 export async function createApp(cfg = config, { logger = false } = {}) {
   const store = new Store(cfg.DATA_DIR).load();
@@ -478,6 +479,50 @@ export async function createApp(cfg = config, { logger = false } = {}) {
         s.showSummary = req.body?.on === true;
         store.save(); changed();
         return { ok: true, showSummary: s.showSummary };
+      });
+
+      function checkPresetBody(body, keys) {
+        if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((k) => !keys.includes(k))) fail(400, 'bad_preset', 'Los datos del preset no son válidos.');
+      }
+      function findPreset(id) {
+        const preset = s.presets.find((p) => p.id === id);
+        if (!preset) fail(404, 'no_preset', 'No se encuentra ese preset.');
+        return preset;
+      }
+      function readPreset(body, preset) {
+        checkPresetBody(body, ['name', 'desc', 'settings']);
+        const name = body.name === undefined ? preset?.name : typeof body.name === 'string' && body.name.trim();
+        if (!name || name.length > 30) fail(400, 'bad_name', 'Elige un nombre de 1 a 30 caracteres.');
+        if (s.presets.some((p) => p !== preset && p.name.toLowerCase() === name.toLowerCase())) fail(400, 'bad_name', 'Ya tienes un preset con ese nombre.');
+        const desc = body.desc === undefined ? preset?.desc ?? '' : body.desc;
+        if (typeof desc !== 'string' || desc.length > 80) fail(400, 'bad_desc', 'Usa una descripción de hasta 80 caracteres.');
+        const settings = preset && body.settings === undefined ? preset.settings : { ...(preset?.settings ?? DEFAULT_SETTINGS), ...validateSettings(body.settings) };
+        return { name, desc, settings };
+      }
+      function savePresets() {
+        store.save(); changed();
+        return s.presets;
+      }
+      adm.post('/presets', async (req) => {
+        if (s.presets.length >= 20) fail(400, 'preset_limit', 'Puedes guardar hasta 20 presets.');
+        s.presets.push({ id: randId(), ...readPreset(req.body) });
+        return savePresets();
+      });
+      adm.put('/presets/:id', async (req) => {
+        const preset = findPreset(req.params.id);
+        Object.assign(preset, readPreset(req.body, preset));
+        return savePresets();
+      });
+      adm.delete('/presets/:id', async (req) => {
+        if (req.body !== undefined) checkPresetBody(req.body, []);
+        const preset = findPreset(req.params.id);
+        s.presets.splice(s.presets.indexOf(preset), 1);
+        return savePresets();
+      });
+      adm.post('/presets/reset', async (req) => {
+        if (req.body !== undefined) checkPresetBody(req.body, []);
+        s.presets = defaultPresets();
+        return savePresets();
       });
 
       adm.get('/qr.svg', async (req, reply) => {

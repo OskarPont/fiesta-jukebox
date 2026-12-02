@@ -58,6 +58,7 @@ export function buildCommon(ctx) {
     skipNeeded: needed,
     lastGlobalControlAt: s.lastGlobalControlAt,
     admin: {
+      presets: s.presets,
       pin: s.party?.active ? s.party.pin : null,
       guests: present.concat(Object.values(s.guests).filter((g) => g.banned && g.partyId === s.party?.id)).map((g) => ({
         id: g.id, name: g.name, active: party.isGuestActive(g), banned: !!g.banned,

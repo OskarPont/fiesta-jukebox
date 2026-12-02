@@ -226,6 +226,15 @@ try {
     await a.getByRole('textbox', { name: 'Nombre de la fiesta' }).waitFor({ timeout: 5000 });
   });
   await axe(own, 'despedida'); await shot(own, '08-despedida'); await axe(t, 'pantalla final'); await shot(t, '25-tv-final'); await axe(a, 'panel sin fiesta'); await shot(a, '18-panel-sin-fiesta');
+  await step('las tarjetas reflejan los presets del servidor', async () => {
+    await d.admin('PUT', 'admin/presets/libre', { name: 'Libre de prueba' });
+    try {
+      await a.getByRole('radio', { name: /^Libre de prueba/ }).waitFor({ timeout: 5000 });
+    } finally {
+      await d.admin('PUT', 'admin/presets/libre', { name: 'Libre' });
+      await a.getByRole('radio', { name: /^Libre Dale/ }).waitFor({ timeout: 5000 });
+    }
+  });
   const desktop = a.viewportSize();
   await a.setViewportSize({ width: 390, height: 844 });
   await a.getByRole('radio', { name: /^Fiesta en casa/, checked: true }).waitFor({ timeout: 5000 });
