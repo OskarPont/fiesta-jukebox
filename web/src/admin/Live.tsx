@@ -81,6 +81,8 @@ export function StartParty({ st }: { st: any }) {
 
 export function PartyCard({ st }: { st: any }) {
   const [kick, setKick] = useState(false);
+  const n = st.activeGuests;
+  const leaving = n === 0 ? 'No hay invitados activos.' : n === 1 ? 'Sale el único invitado activo.' : `Salen los ${n} invitados activos.`;
   if (!st.party.active) return <Panel id="sec-party" title="Empieza la fiesta"><StartParty st={st} /></Panel>;
   return (
     <Panel id="sec-party" title="Entrada" sub={st.party.name}>
@@ -93,7 +95,7 @@ export function PartyCard({ st }: { st: any }) {
         <Button variant="secondary" onClick={() => act('party/pin', 'POST', { kickAll: kick }, 'PIN nuevo')}><RefreshCw aria-hidden="true" />Nuevo PIN</Button>
       </div>
       <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3"><Checkbox checked={kick} onCheckedChange={(v) => setKick(v === true)} className="size-6 border-line" />Al cambiar el PIN, expulsar a todos</label>
-      <Confirm trigger={<Button variant="destructive" className="mt-3 w-full">Terminar fiesta</Button>} title="¿Terminar la fiesta?" text="Salen todos los invitados y la cola se vacía. El historial se guarda. No se puede deshacer." ok="Terminar fiesta" onOk={() => act('party/stop', 'POST', { kickAll: true }, 'Fiesta terminada')} />
+      <Confirm trigger={<Button variant="destructive" className="mt-3 w-full">Terminar fiesta</Button>} title="¿Terminar la fiesta?" text={`${leaving} La cola se vacía. El historial se guarda. No se puede deshacer.`} ok="Terminar fiesta" onOk={() => act('party/stop', 'POST', { kickAll: true }, 'Fiesta terminada')} />
     </Panel>
   );
 }

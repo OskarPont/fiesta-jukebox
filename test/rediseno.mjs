@@ -10,6 +10,7 @@ const engine = { chromium, firefox, webkit }[process.env.PW || 'chromium'];
 const d = await startDemo({ port: 3197 });
 const browser = await engine.launch();
 let bad = 0; const errors = [];
+let failedVoteUrl, cutting = false;
 const check = (ok, name, extra = '') => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FALLO'} ${name} ${ok ? '' : extra}`); };
 const step = async (name, fn) => { try { await fn(); check(true, name); } catch (e) { check(false, name, e.message.split('\n').slice(0, 4).join(' | ')); } };
 
@@ -19,7 +20,12 @@ async function ctx(kind, admin) {
   if (admin) await c.request.post(`${d.base}/api/admin/login`, { data: { key: d.key } });
   const p = await c.newPage();
   p.on('pageerror', (e) => errors.push(e.message));
-  p.on('console', (m) => { if (m.type() === 'error' && !/status of 40[139]|status of 429/.test(m.text())) errors.push(m.text()); });
+  p.on('console', (m) => {
+    if (m.type() !== 'error' || /status of 40[139]|status of 429/.test(m.text())) return;
+    if (m.location().url === failedVoteUrl && /\b500\b/.test(m.text())) return;
+    if (cutting && /ERR_FAILED|NS_ERROR_FAILURE|Load failed|cancelled|ERR_INCOMPLETE_CHUNKED_ENCODING|ERR_CONNECTION/i.test(m.text())) return;
+    errors.push(m.text());
+  });
   return p;
 }
 const shot = async (p, n, o = {}) => { await p.waitForTimeout(1600); await p.screenshot({ path: new URL(`${n}.png`, OUT).pathname.replace(/^\/(\w:)/, '$1').replaceAll('%20', ' '), ...o }); };
@@ -43,11 +49,37 @@ try {
   await g.getByRole('button', { name: 'Entendido' }).click();
   await step('like a lo que suena', async () => { await g.getByRole('button', { name: /^Me gusta esta canción/ }).click(); await g.getByRole('button', { name: /^Quitar me gusta/ }).waitFor({ timeout: 4000 }); });
   await step('votar una canción', async () => { await g.getByRole('button', { name: /^Votar para que suene antes/ }).first().click(); await g.getByRole('button', { name: /^Quitar mi voto/ }).first().waitFor({ timeout: 4000 }); });
+  await step('voto fallido vuelve atrás', async () => {
+    const candidate = g.getByRole('button', { name: /^Votar para que suene antes/, pressed: false }).first();
+    await candidate.waitFor({ timeout: 4000 }).catch(() => { throw new Error('No hay ninguna canción ajena sin votar'); });
+    const name = await candidate.textContent();
+    const button = g.getByRole('button', { name, exact: true, pressed: false });
+    const path = '**/api/queue/*/vote';
+    await g.route(path, (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      failedVoteUrl = route.request().url();
+      return route.fulfill({ status: 500, json: { error: 'x', message: 'Fallo de prueba' } });
+    });
+    try {
+      await button.click({ timeout: 4000 }); await g.getByText('Fallo de prueba', { exact: true }).waitFor({ timeout: 4000 });
+      await button.waitFor({ timeout: 4000 });
+    } finally { await g.unroute(path); failedVoteUrl = undefined; }
+  });
   await step('voto de salto', async () => { await g.getByRole('button', { name: /^Saltar 0/ }).click(); await g.getByRole('button', { name: /^Votado 1/ }).waitFor({ timeout: 4000 }); });
   await axe(g, 'invitado'); await shot(g, '03-invitado'); await shot(g, '04-invitado-entero', { fullPage: true });
   await step('buscar y añadir', async () => { await g.getByRole('button', { name: 'Pon una canción' }).click(); await g.getByPlaceholder('Canción o artista').fill('luna'); await g.getByRole('option').first().waitFor({ timeout: 5000 }); await axe(g, 'búsqueda'); await shot(g, '05-busqueda'); await g.locator('[role=option][aria-disabled=false]').first().click(); await g.getByText('Ya en la cola').first().waitFor({ timeout: 5000 }); });
   await step('cerrar búsqueda y ver mi canción', async () => { await g.getByRole('button', { name: 'Cerrar la búsqueda' }).click(); await g.getByText(/^Tu canción · /).waitFor({ timeout: 4000 }); });
-  await step('quitar mi canción', async () => { await g.getByRole('button', { name: /^Quitar (?!mi voto|me gusta)/ }).first().click(); await g.getByText(/^Tu canción · /).waitFor({ state: 'detached', timeout: 4000 }); });
+  await step('quitar mi canción', async () => {
+    const ownRow = g.getByRole('listitem').filter({ has: g.getByText(/^Tu canción · /) });
+    const remove = ownRow.getByRole('button', { name: /^Quitar / });
+    const song = (await remove.getAttribute('aria-label', { timeout: 4000 })).slice('Quitar '.length);
+    const row = g.locator('section[aria-labelledby=qh] li').filter({ hasText: song });
+    const dialog = g.getByRole('alertdialog', { name: `¿Quitar «${song}»?` });
+    await remove.click(); await dialog.waitFor({ timeout: 4000 }); await axe(g, 'quitar mi canción'); await shot(g, '09-quitar');
+    await dialog.getByRole('button', { name: 'Cancelar' }).click(); await dialog.waitFor({ state: 'hidden', timeout: 4000 });
+    await row.waitFor({ timeout: 4000 }); await remove.click(); await dialog.getByRole('button', { name: 'Quitar', exact: true }).click();
+    await row.waitFor({ state: 'detached', timeout: 4000 });
+  });
   await step('cambiar nombre', async () => { await g.getByRole('button', { name: /^Cambiar mi nombre/ }).click(); await g.getByLabel('Nuevo nombre').fill('Oskar P'); await g.getByRole('button', { name: 'Guardar' }).click(); await g.getByRole('button', { name: /Oskar P/ }).waitFor({ timeout: 4000 }); });
   const small = await g.evaluate(() => [...document.querySelectorAll('button, a')].filter((b) => b.offsetParent && b.offsetHeight < 44).map((b) => `${b.getAttribute('aria-label') || b.textContent} ${b.offsetHeight}px`));
   check(!small.length, 'objetivos táctiles de 44 px (invitado)', small.join(', '));
@@ -58,6 +90,17 @@ try {
   await a.goto(`${d.base}/admin/`); await a.getByLabel('Clave de administrador').waitFor(); await axe(a, 'login'); await shot(a, '10-login');
   await step('entrar al panel', async () => { await a.getByLabel('Clave de administrador').fill(d.key); await a.getByRole('button', { name: 'Entrar' }).click(); await a.getByTestId('pin').waitFor({ timeout: 5000 }); if ((await a.getByTestId('pin').textContent()) !== d.pin) throw new Error('PIN distinto'); });
   await axe(a, 'panel'); await shot(a, '11-panel', { fullPage: true });
+  await step('el panel avisa al perder la conexión y se recupera', async () => {
+    const banner = a.getByText('Reconectando…', { exact: true });
+    // setOffline no corta un EventSource ya abierto: el servidor cierra las conexiones y el panel no puede reconectar hasta soltar la ruta
+    const events = '**/api/events*';
+    cutting = true;
+    await a.route(events, (r) => r.abort());
+    try { d.app.server.closeAllConnections(); await banner.waitFor({ timeout: 10000 }); }
+    finally { await a.unroute(events); }
+    await banner.waitFor({ state: 'hidden', timeout: 15000 });
+    cutting = false;
+  });
   await step('paleta Ctrl+K: pausar', async () => { await a.keyboard.press('Control+k'); await a.getByPlaceholder('¿Qué quieres hacer?').waitFor(); await axe(a, 'paleta'); await shot(a, '12-paleta'); await a.keyboard.type('pausar'); await a.keyboard.press('Enter'); await a.getByRole('button', { name: 'Seguir' }).waitFor({ timeout: 6000 }); });
   await step('atajo espacio: seguir', async () => { await a.evaluate(() => document.activeElement?.blur()); await a.waitForTimeout(400); await a.keyboard.press('Space'); await a.getByRole('button', { name: 'Pausa' }).waitFor({ timeout: 6000 }); });
   const titles = () => a.locator('#sec-queue ol > li p:first-child').allTextContents();
@@ -153,7 +196,14 @@ try {
     await own.getByText('¡Suena tu canción!').waitFor({ timeout: 4000 }); await shot(own, '07-tu-cancion');
   });
   await step('expulsar invitado', async () => { await a.getByRole('button', { name: 'Acciones para Oskar P' }).click(); await a.getByRole('menuitem', { name: 'Expulsar' }).click(); await axe(a, 'confirmación'); await a.getByRole('button', { name: 'Expulsar' }).click(); await g.getByText('El anfitrión te ha sacado').waitFor({ timeout: 6000 }); });
-  await step('terminar fiesta y despedida', async () => { await a.getByRole('button', { name: 'Terminar fiesta' }).click(); await a.getByRole('alertdialog').getByRole('button', { name: 'Terminar fiesta' }).click(); await own.getByText('¡Gracias por venir!').first().waitFor({ timeout: 8000 }); });
+  await step('terminar fiesta y despedida', async () => {
+    await a.getByRole('button', { name: 'Terminar fiesta' }).click();
+    const dialog = a.getByRole('alertdialog');
+    const n = (await d.admin('GET', 'admin/status')).activeGuests;
+    const text = n === 0 ? 'No hay invitados activos.' : n === 1 ? 'Sale el único invitado activo.' : `Salen los ${n} invitados activos.`;
+    await dialog.getByText(text).waitFor({ timeout: 5000 });
+    await dialog.getByRole('button', { name: 'Terminar fiesta' }).click(); await own.getByText('¡Gracias por venir!').first().waitFor({ timeout: 8000 });
+  });
   await axe(own, 'despedida'); await shot(own, '08-despedida'); await axe(t, 'pantalla final'); await shot(t, '25-tv-final'); await axe(a, 'panel sin fiesta'); await shot(a, '18-panel-sin-fiesta');
 } catch (e) { bad++; console.log('ERROR', e.message); }
 check(!errors.length, 'sin errores de consola', [...new Set(errors)].join(' | '));

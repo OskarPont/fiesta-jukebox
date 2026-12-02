@@ -77,7 +77,7 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
               <span className="mb-2 block font-semibold">PIN de la fiesta</span>
               <span className="relative block">
                 <input ref={pinRef} value={pin} onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 4); setPin(v); if (v.length === 4) nameRef.current?.focus(); }}
-                  inputMode="numeric" pattern="[0-9]*" maxLength={4} autoComplete="one-time-code" aria-describedby="joinError" aria-invalid={!!error}
+                  inputMode="numeric" pattern="[0-9]*" maxLength={4} autoComplete="off" aria-describedby="joinError" aria-invalid={!!error}
                   className="peer absolute inset-0 z-10 w-full cursor-text bg-transparent text-transparent caret-transparent outline-none" />
                 <span aria-hidden="true" className="grid grid-cols-4 gap-2.5 [--cur:var(--line)] peer-focus-visible:[--cur:var(--song)]">
                   {[0, 1, 2, 3].map((i) => (
