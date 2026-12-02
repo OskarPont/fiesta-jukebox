@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { BorderBeam } from '@/components/ui/border-beam';
 import { Carousel, CarouselContent, CarouselItem } from '@/components/ui/carousel';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { SearchSheet } from './SearchSheet';
 
@@ -136,6 +137,13 @@ function Now({ st, setState }: any) {
 }
 
 function Queue({ st, setState }: any) {
+  const [removeId, setRemoveId] = useState<string | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const selected = removeId && st.queue.find((q: any) => q.qid === removeId && q.mine && !q.fed);
+  useEffect(() => { if (removeId && !selected) setRemoveId(null); }, [removeId, selected]);
+  // el título conserva el nombre mientras el diálogo se cierra
+  const shown = useRef<any>(null);
+  if (selected) shown.current = selected;
   const vote = async (q: any) => {
     const on = !q.voted;
     const apply = (v: boolean) => setState((p: any) => p && { ...p, queue: p.queue.map((x: any) => (x.qid === q.qid && x.voted !== v ? { ...x, voted: v, votes: x.votes + (v ? 1 : -1) } : x)) });
@@ -161,7 +169,7 @@ function Queue({ st, setState }: any) {
                   {q.fed ? `Ya va a sonar · de ${q.addedBy.name}` : q.mine ? (i === 0 ? 'Tu canción · la siguiente' : `Tu canción · n.º ${i + 1}`) : `de ${q.addedBy.name}`}
                 </p>
               </div>
-              {q.mine && !q.fed && <Button variant="ghost" size="icon" onClick={() => del(q)} aria-label={`Quitar ${q.name}`}><Trash2 aria-hidden="true" /></Button>}
+              {q.mine && !q.fed && <Button variant="ghost" size="icon" onClick={(e) => { trigger.current = e.currentTarget; setRemoveId(q.qid); }} aria-label={`Quitar ${q.name}`}><Trash2 aria-hidden="true" /></Button>}
               {q.fed ? <Lock className="mx-3 size-5 text-soft" role="img" aria-label="Ya va a sonar: no se puede votar ni quitar" />
                 : q.mine ? <span className="flex w-12 items-center justify-center gap-1 font-bold tabular-nums text-soft"><ArrowUp className="size-5" aria-hidden="true" />{q.votes}<span className="sr-only"> votos a tu canción</span></span>
                 : (
@@ -174,6 +182,12 @@ function Queue({ st, setState }: any) {
           ))}
         </AnimatePresence>
       </ol>
+      <AlertDialog open={!!selected} onOpenChange={(o) => { if (!o) setRemoveId(null); }}>
+        <AlertDialogContent className="rounded-xl bg-card" onCloseAutoFocus={(e) => { e.preventDefault(); trigger.current?.focus(); }}>
+          <AlertDialogHeader><AlertDialogTitle className="poster text-3xl">¿Quitar «{shown.current?.name}»?</AlertDialogTitle><AlertDialogDescription className="text-base">Si la vuelves a pedir, irá al final de la cola.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel variant="secondary">Cancelar</AlertDialogCancel><AlertDialogAction variant="destructive" onClick={() => { if (selected) del(selected); }}>Quitar</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }
