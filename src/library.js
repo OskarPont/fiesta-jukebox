@@ -17,6 +17,7 @@ export class Library {
     this.file = path.join(dir, 'library.json');
     this.now = now; this.debounceMs = debounceMs; this.timer = null;
     this.data = { parties: [] };
+    this.cards = new WeakMap();
     fs.mkdirSync(dir, { recursive: true });
   }
 
@@ -55,7 +56,16 @@ export class Library {
   }
   getParty(id) { return this.data.parties.find((p) => p.id === id) || null; }
   listParties() {
-    return this.data.parties.map((p) => ({ id: p.id, name: p.name, startedAt: p.startedAt, endedAt: p.endedAt, songs: p.history.length }));
+    return this.data.parties.map((p, i) => {
+      const card = { id: p.id, name: p.name, startedAt: p.startedAt, endedAt: p.endedAt, songs: p.history.length };
+      if (i >= 12) return { ...card, songOfNight: null, likes: null };
+      // Al volver a archivar una fiesta cambia el objeto. Entre estados del panel basta con reutilizar su resumen.
+      if (!this.cards.has(p)) {
+        const { songOfNight, playLikes: likes } = summarize(p.history, p);
+        this.cards.set(p, { songOfNight: songOfNight && { name: songOfNight.name, image: songOfNight.image ?? null }, likes });
+      }
+      return { ...card, ...this.cards.get(p) };
+    });
   }
 }
 

@@ -68,7 +68,7 @@ export function Player({ st, onToggle, onSkip }: { st: any; onToggle: () => void
 }
 
 // ---------- Fiesta ----------
-export function PartyCard({ st, onEnded }: { st: any; onEnded: () => void }) {
+export function PartyCard({ st }: { st: any }) {
   const [kick, setKick] = useState(false);
   const n = st.activeGuests;
   const leaving = n === 0 ? 'No hay invitados activos.' : n === 1 ? 'Sale el único invitado activo.' : `Salen los ${n} invitados activos.`;
@@ -83,7 +83,7 @@ export function PartyCard({ st, onEnded }: { st: any; onEnded: () => void }) {
         <Button variant="secondary" onClick={() => act('party/pin', 'POST', { kickAll: kick }, 'PIN nuevo')}><RefreshCw aria-hidden="true" />Nuevo PIN</Button>
       </div>
       <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3"><Checkbox checked={kick} onCheckedChange={(v) => setKick(v === true)} className="size-6 border-line" />Al cambiar el PIN, expulsar a todos</label>
-      <Confirm trigger={<Button variant="destructive" className="mt-3 w-full">Terminar fiesta</Button>} title="¿Terminar la fiesta?" text={`${leaving} La cola se vacía. El historial se guarda. No se puede deshacer.`} ok="Terminar fiesta" onOk={async () => { if (await act('party/stop', 'POST', { kickAll: true }, 'Fiesta terminada')) onEnded(); }} />
+      <Confirm trigger={<Button variant="destructive" className="mt-3 w-full">Terminar fiesta</Button>} title="¿Terminar la fiesta?" text={`${leaving} La cola se vacía. El historial se guarda. No se puede deshacer.`} ok="Terminar fiesta" onOk={() => act('party/stop', 'POST', { kickAll: true }, 'Fiesta terminada')} />
     </Panel>
   );
 }
@@ -204,7 +204,7 @@ export function Setup({ st, onSettings }: { st: any; onSettings: () => void }) {
       <p className="mt-4 max-w-[46ch] text-xl">Hace falta Spotify Premium. Después eliges el altavoz, le pones nombre a la fiesta y compartes el QR.</p>
       <div className="mt-7 flex flex-wrap gap-3">
         {st.admin.spotify.configured ? <Button asChild variant="ink" size="lg"><a href={`${API}spotify/login`}>Conectar Spotify</a></Button> : <Button variant="ink" size="lg" onClick={onSettings}>Configurar Spotify</Button>}
-        {st.admin.spotify.configured && <Button variant="inkline" size="lg" onClick={onSettings}>Ver ajustes</Button>}
+        {st.admin.spotify.configured && <Button variant="inkline" size="lg" onClick={onSettings}>Ver perfil</Button>}
       </div>
       {st.admin.spotify.mock && <p className="mt-5 font-semibold">Modo de prueba: Spotify es simulado y conecta al momento.</p>}
     </section>
