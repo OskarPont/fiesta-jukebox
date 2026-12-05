@@ -99,6 +99,18 @@ try {
   await a.goto(`${d.base}/admin/`); await a.getByLabel('Clave de administrador').waitFor(); await axe(a, 'login'); await shot(a, '10-login');
   await step('entrar al panel', async () => { await a.getByLabel('Clave de administrador').fill(d.key); await a.getByRole('button', { name: 'Entrar' }).click(); await a.getByTestId('pin').waitFor({ timeout: 5000 }); if ((await a.getByTestId('pin').textContent()) !== d.pin) throw new Error('PIN distinto'); });
   await axe(a, 'panel'); await shot(a, '11-panel', { fullPage: true });
+  await step('nuevo PIN con «expulsar a todos» pide confirmación y se puede cancelar (#78)', async () => {
+    const pin = await a.getByTestId('pin').textContent(); const before = (await d.admin('GET', 'admin/status')).activeGuests;
+    const box = a.getByRole('checkbox', { name: 'Al cambiar el PIN, expulsar a todos' });
+    await box.check(); await a.getByRole('button', { name: 'Nuevo PIN' }).click();
+    const dialog = a.getByRole('alertdialog', { name: '¿PIN nuevo y sacar a todos?' }); await dialog.waitFor({ timeout: 4000 });
+    await axe(a, 'confirmar nuevo PIN');
+    await dialog.getByRole('button', { name: 'Cancelar' }).click(); await dialog.waitFor({ state: 'hidden', timeout: 4000 });
+    await a.waitForTimeout(600);
+    if ((await a.getByTestId('pin').textContent()) !== pin) throw new Error('Cambió el PIN al cancelar');
+    if ((await d.admin('GET', 'admin/status')).activeGuests !== before) throw new Error('Salió gente al cancelar');
+    await box.uncheck();
+  });
   await step('el panel avisa al perder la conexión y se recupera', async () => {
     const banner = a.getByText('Reconectando…', { exact: true });
     // setOffline no corta un EventSource ya abierto: el servidor cierra las conexiones y el panel no puede reconectar hasta soltar la ruta
@@ -363,6 +375,18 @@ try {
     await a.getByRole('button', { name: 'Empezar fiesta', exact: true }).click();
     await poll(a, async () => { const st = await d.admin('GET', 'admin/status'); return st.party?.active && matches(st.settings); }, 'La cena no empezó con los ajustes elegidos');
     await a.getByTestId('pin').waitFor({ timeout: 5000 });
+  });
+  await step('confirmar nuevo PIN cambia el PIN y saca a todos (#78)', async () => {
+    const guest = await ctx('mobile'); await guest.addInitScript(() => localStorage.setItem('fiesta.help.seen', '1'));
+    const pin = await a.getByTestId('pin').textContent();
+    await guest.goto(`${d.base}/?p=${pin}`); await guest.getByLabel('Tu nombre').fill('Ana'); await guest.getByRole('button', { name: 'Entrar' }).click();
+    await guest.getByRole('button', { name: 'Pon una canción' }).first().waitFor({ timeout: 6000 });
+    await a.getByRole('checkbox', { name: 'Al cambiar el PIN, expulsar a todos' }).check(); await a.getByRole('button', { name: 'Nuevo PIN' }).click();
+    const dialog = a.getByRole('alertdialog', { name: '¿PIN nuevo y sacar a todos?' }); await dialog.waitFor({ timeout: 4000 });
+    await dialog.getByRole('button', { name: 'Cambiar PIN y sacar a todos' }).click();
+    await poll(a, async () => (await a.getByTestId('pin').textContent()) !== pin, 'No cambió el PIN');
+    await guest.getByText('El anfitrión te ha sacado').waitFor({ timeout: 8000 });
+    await guest.context().close();
   });
 } catch (e) { bad++; console.log('ERROR', e.message); }
 check(!errors.length, 'sin errores de consola', [...new Set(errors)].join(' | '));

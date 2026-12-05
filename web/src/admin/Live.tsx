@@ -80,7 +80,10 @@ export function PartyCard({ st }: { st: any }) {
       </div>
       <div className="mt-5 flex flex-wrap gap-2">
         <Button variant="secondary" onClick={async () => { await copyText(joinLink(st)); toast.success('Enlace copiado'); }}><Copy aria-hidden="true" />Copiar enlace</Button>
-        <Button variant="secondary" onClick={() => act('party/pin', 'POST', { kickAll: kick }, 'PIN nuevo')}><RefreshCw aria-hidden="true" />Nuevo PIN</Button>
+        {/* con «expulsar a todos» marcado tiene el mismo efecto que terminar para los invitados: se confirma igual (#78) */}
+        {kick
+          ? <Confirm trigger={<Button variant="secondary"><RefreshCw aria-hidden="true" />Nuevo PIN</Button>} title="¿PIN nuevo y sacar a todos?" text={`${leaving} Tendrán que volver a entrar con el PIN nuevo.`} ok="Cambiar PIN y sacar a todos" onOk={() => act('party/pin', 'POST', { kickAll: true }, 'PIN nuevo')} />
+          : <Button variant="secondary" onClick={() => act('party/pin', 'POST', { kickAll: false }, 'PIN nuevo')}><RefreshCw aria-hidden="true" />Nuevo PIN</Button>}
       </div>
       <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3"><Checkbox checked={kick} onCheckedChange={(v) => setKick(v === true)} className="size-6 border-line" />Al cambiar el PIN, expulsar a todos</label>
       <Confirm trigger={<Button variant="destructive" className="mt-3 w-full">Terminar fiesta</Button>} title="¿Terminar la fiesta?" text={`${leaving} La cola se vacía. El historial se guarda. No se puede deshacer.`} ok="Terminar fiesta" onOk={() => act('party/stop', 'POST', { kickAll: true }, 'Fiesta terminada')} />
