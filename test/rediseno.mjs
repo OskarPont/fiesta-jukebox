@@ -41,7 +41,9 @@ const shot = async (p, n, o = {}) => { await p.waitForTimeout(1600); await p.scr
 async function axe(p, name) {
   await p.waitForTimeout(1600); // que acaben las transiciones de color
   // Firefox de Playwright se cae con axe inyectado (sin axe, los flujos pasan): ahí solo se miden desbordes
-  const r = process.env.PW === 'firefox' ? { violations: [] } : await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+  const r = process.env.PW === 'firefox' ? { violations: [] } : await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    // avisos que entran, salen o quedan ocultos tras otros: su opacidad intermedia da contrastes falsos; los quietos sí se miden
+    .exclude('[data-sonner-toast][data-removed="true"]').exclude('[data-sonner-toast][data-visible="false"]').exclude('[data-sonner-toast][data-mounted="false"]').analyze();
   check(!r.violations.length, `axe ${name}`, r.violations.map((v) => `${v.id}(${v.nodes.length}): ${v.nodes[0].html.slice(0, 150)} ${v.nodes[0].any[0]?.message || ''}`).join('\n      '));
   const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check(over <= 0, `sin desborde horizontal ${name}`, `${over}px`);
@@ -56,6 +58,17 @@ try {
   await step('entrar con el QR', async () => { await g.goto(`${d.base}/?p=${d.pin}`); await g.getByLabel('Tu nombre').fill('Oskar'); await g.getByRole('button', { name: 'Entrar' }).click(); await g.getByRole('heading', { name: 'Cómo funciona' }).waitFor({ timeout: 5000 }); });
   await axe(g, 'ayuda'); await shot(g, '02-ayuda');
   await g.getByRole('button', { name: 'Entendido' }).click();
+  await step('Ahora suena deja tres canciones a la vista en móvil', async () => {
+    await poll(g, () => g.evaluate(() => {
+      const now = document.querySelector('section[aria-label="Ahora suena"]')?.getBoundingClientRect();
+      const dock = document.querySelector('.fixed.bottom-0')?.getBoundingClientRect();
+      const rows = [...document.querySelectorAll('section[aria-labelledby=qh] li')].slice(0, 3);
+      return scrollY === 0 && now && now.bottom < 420 && dock && rows.length === 3 && rows.every((li) => {
+        const r = li.getBoundingClientRect(); return r.height > 0 && r.top >= 0 && r.bottom <= dock.top;
+      });
+    }), 'Ahora suena llega a 420 px o no caben tres canciones enteras por encima del Dock');
+    await axe(g, 'Ahora suena en móvil');
+  });
   await step('like a lo que suena', async () => { await g.getByRole('button', { name: /^Me gusta esta canción/ }).click(); await g.getByRole('button', { name: /^Quitar me gusta/ }).waitFor({ timeout: 4000 }); });
   await step('votar una canción', async () => { await g.getByRole('button', { name: /^Votar para que suene antes/ }).first().click(); await g.getByRole('button', { name: /^Quitar mi voto/ }).first().waitFor({ timeout: 4000 }); });
   await step('voto fallido vuelve atrás', async () => {
@@ -78,6 +91,14 @@ try {
   await axe(g, 'invitado'); await shot(g, '03-invitado'); await shot(g, '04-invitado-entero', { fullPage: true });
   await step('buscar y añadir', async () => { await g.getByRole('button', { name: 'Pon una canción' }).click(); await g.getByPlaceholder('Canción o artista').fill('luna'); await g.getByRole('option').first().waitFor({ timeout: 5000 }); await axe(g, 'búsqueda'); await shot(g, '05-busqueda'); await g.locator('[role=option][aria-disabled=false]').first().click(); await g.getByText('Ya en la cola').first().waitFor({ timeout: 5000 }); });
   await step('cerrar búsqueda y ver mi canción', async () => { await g.getByRole('button', { name: 'Cerrar la búsqueda' }).click(); await g.getByText(/^Tu canción · /).waitFor({ timeout: 4000 }); });
+  await step('Tu canción indica su puesto en la cola', async () => {
+    const rows = g.getByRole('region', { name: 'Lo que viene' }).getByRole('listitem');
+    const now = g.getByRole('region', { name: 'Ahora suena' });
+    await poll(g, async () => {
+      const index = await rows.evaluateAll((items) => items.findIndex((li) => li.querySelector('button[aria-label^="Quitar "]')));
+      return index > 0 && await now.getByText(`Tu canción: n.º ${index + 1}`, { exact: true }).isVisible();
+    }, 'El puesto de tu canción no coincide con la cola');
+  });
   await step('quitar mi canción', async () => {
     const ownRow = g.getByRole('listitem').filter({ has: g.getByText(/^Tu canción · /) });
     const remove = ownRow.getByRole('button', { name: /^Quitar / });
@@ -174,7 +195,7 @@ try {
       await a.waitForTimeout(200);
     } while (Date.now() < end);
   });
-  await step('deslizador con teclado', async () => { await a.getByRole('button', { name: 'Ajustes de la fiesta' }).click(); const s = a.getByRole('slider', { name: 'Canciones por invitado' }); await s.focus(); await a.keyboard.press('ArrowRight'); await poll(a, async () => (await d.admin('GET', 'admin/status')).settings.maxQueuedPerGuest === 9, 'No se guardó el límite'); });
+  await step('deslizador con teclado', async () => { await a.getByRole('button', { name: 'Ajustes de la fiesta' }).click(); const s = a.getByRole('slider', { name: 'Canciones por invitado' }); await s.waitFor(); /* al cambiar de vista el panel lleva el foco a #main a los 30 ms: esperarlo para que no robe el foco al deslizador */ await poll(a, async () => a.evaluate(() => document.activeElement?.id === 'main'), 'El foco no llegó al contenido'); await s.press('ArrowRight'); await poll(a, async () => (await d.admin('GET', 'admin/status')).settings.maxQueuedPerGuest === 9, 'No se guardó el límite'); });
   await a.getByRole('button', { name: 'En directo' }).first().click();
   await step('arrastrar con ratón (dnd kit)', async () => {
     const h = a.locator('[data-grip]'); await h.first().waitFor(); const b = await titles();
@@ -370,6 +391,9 @@ try {
     const matches = (settings) => Object.entries(expected).every(([k, v]) => settings[k] === v);
     await poll(a, async () => (await presets()).some((p) => p.name === 'Mi cena' && matches(p.settings)), 'No se guardaron los ajustes de la cena');
     await a.getByRole('radio', { name: /^Mi cena/ }).waitFor({ timeout: 5000 });
+    // al cerrarse, el diálogo devuelve el foco tras su animación: esperar a que se quede quieto para que no lo robe tras la flecha
+    await dialog.waitFor({ state: 'hidden', timeout: 5000 });
+    await poll(a, async () => { const f = () => a.evaluate(() => { const e = document.activeElement; return e ? `${e.tagName}|${e.textContent?.slice(0, 40)}` : ''; }); const x = await f(); await a.waitForTimeout(300); return x === await f(); }, 'El foco no se estabilizó');
     await a.getByRole('radio', { name: /^Cena tranquila/ }).press('ArrowRight');
     await a.getByRole('radio', { name: /^Mi cena/, checked: true }).and(a.locator(':focus')).waitFor({ timeout: 5000 });
     await a.getByRole('button', { name: 'Empezar fiesta', exact: true }).click();
