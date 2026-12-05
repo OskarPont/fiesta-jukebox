@@ -33,7 +33,7 @@ function useVisibleHeight(on: boolean) {
   return h;
 }
 
-export function SearchSheet({ st, open, onOpenChange }: { st: any; open: boolean; onOpenChange: (o: boolean) => void }) {
+export function SearchSheet({ st, open, onOpenChange, onCloseFocus }: { st: any; open: boolean; onOpenChange: (o: boolean) => void; onCloseFocus: () => void }) {
   const [q, setQ] = useState('');
   const [res, setRes] = useState<any[] | null>(null);
   const [term, setTerm] = useState('');
@@ -42,7 +42,14 @@ export function SearchSheet({ st, open, onOpenChange }: { st: any; open: boolean
   const [pending, setPending] = useState<Set<string>>(new Set());
   const seq = useRef(0);
   const sending = useRef(false);
-  const height = useVisibleHeight(open);
+  const [desktop] = useState(() => matchMedia('(min-width: 1024px)'));
+  const [wide, setWide] = useState(desktop.matches);
+  useEffect(() => {
+    const resize = () => setWide(desktop.matches);
+    resize(); desktop.addEventListener('change', resize);
+    return () => desktop.removeEventListener('change', resize);
+  }, [desktop]);
+  const height = useVisibleHeight(open && !wide);
   useTick(500);
 
   const search = async (t: string) => {
@@ -74,8 +81,9 @@ export function SearchSheet({ st, open, onOpenChange }: { st: any; open: boolean
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
-        <D.Content aria-describedby={undefined} style={{ height: height ?? '100dvh' }}
-          className="fixed inset-x-0 top-0 z-40 mx-auto flex max-w-[34rem] flex-col bg-background outline-none data-[state=closed]:animate-out data-[state=closed]:slide-out-to-bottom data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom data-[state=open]:duration-300">
+        {wide && <D.Overlay className="fixed inset-0 z-40 bg-black/60" />}
+        <D.Content aria-describedby={undefined} style={wide ? undefined : { height: height ?? '100dvh' }} onCloseAutoFocus={(e) => { e.preventDefault(); onCloseFocus(); }}
+          className="fixed inset-x-0 top-0 z-40 mx-auto flex h-dvh max-w-[34rem] flex-col bg-background outline-none data-[state=closed]:animate-out max-lg:data-[state=closed]:slide-out-to-bottom data-[state=open]:animate-in max-lg:data-[state=open]:slide-in-from-bottom data-[state=open]:duration-300 lg:inset-auto lg:top-[8dvh] lg:left-1/2 lg:h-[80dvh]! lg:w-[42rem] lg:max-w-[calc(100vw-4rem)] lg:-translate-x-1/2 lg:overflow-hidden lg:rounded-xl lg:shadow-2xl lg:data-[state=closed]:fade-out-0 lg:data-[state=closed]:zoom-out-95 lg:data-[state=open]:fade-in-0 lg:data-[state=open]:zoom-in-95">
           <D.Title className="sr-only">Pon una canción</D.Title>
           <Cmdk shouldFilter={false} label="Buscar canciones" className="flex min-h-0 flex-1 flex-col">
             <div className="slab flex items-center gap-1 rounded-b-xl py-3 pr-3 pl-5 pt-[max(.75rem,env(safe-area-inset-top))]">
