@@ -83,7 +83,7 @@ export class Party {
     const was = this.s.settings.ordering;
     Object.assign(this.s.settings, clean);
     // las posiciones fijas del arrastre (orden de llegada) no valen con votos: se limpian al volver a «Por votos» (#60)
-    if (was === 'fifo' && this.s.settings.ordering === 'votes') for (const q of this.s.queue) q.manual = null;
+    if (was === 'fifo' && this.s.settings.ordering === 'votes') for (const q of this.s.queue) { q.manual = null; q.pinned = false; }
     this.dirty();
     return this.s.settings;
   }
@@ -416,6 +416,15 @@ export class Party {
     const ranks = this.s.queue.filter((q) => q.manual != null).map((q) => q.manual);
     const min = ranks.length ? Math.min(...ranks) : 1;
     item.manual = min - 1;
+    item.pinned = true;
+    this.dirty();
+  }
+  adminUnpin(qid) {
+    const item = this.findItem(qid);
+    if (!item) throw new PartyError(404, 'not_found', 'Esa canción ya no está en la cola.');
+    if (item.fed) throw new PartyError(409, 'fed', 'Esa canción ya es la siguiente.');
+    item.manual = null;
+    item.pinned = false;
     this.dirty();
   }
   adminReorder(qids) {
@@ -426,7 +435,7 @@ export class Party {
       const it = this.findItem(id);
       if (it && !it.fed && !set.has(id)) set.add(id);
     }
-    for (const q of this.s.queue) q.manual = null;
+    for (const q of this.s.queue) { q.manual = null; q.pinned = false; }
     let n = 1;
     for (const id of set) this.findItem(id).manual = n++;
     this.dirty();

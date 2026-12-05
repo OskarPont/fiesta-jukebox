@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import confetti from 'canvas-confetti';
 import { toast } from 'sonner';
-import { ArrowUp, CircleHelp, Heart, ListOrdered, Lock, Music2, Pause, Play, Plus, SkipForward, Trash2, TriangleAlert, UserRound } from 'lucide-react';
+import { ArrowUp, CircleHelp, Heart, ListOrdered, Lock, Music2, Pause, Pin, Play, Plus, SkipForward, Trash2, TriangleAlert, UserRound } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { api, artists, fmtAgo, plural, serverTime, store, useTick } from '@/lib/api';
 import { useSongColor } from '@/lib/song-color';
@@ -163,10 +163,10 @@ function Queue({ st, setState }: any) {
               <span className={cn('poster w-8 shrink-0 text-center text-4xl tabular-nums', q.mine ? 'text-song' : 'text-soft')} aria-hidden="true">{i + 1}</span>
               <Cover src={q.thumb || q.image} className="w-13 rounded-sm" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-lg leading-tight font-bold">{q.explicit && <abbr title="Explícita" className="mr-1.5 rounded-sm bg-raised-2 px-1.5 text-sm no-underline">E</abbr>}{q.name}</p>
+                <p className="truncate text-lg leading-tight font-bold">{q.pinned && <Pin aria-hidden="true" className="mr-1 inline size-4 text-song" />}{q.explicit && <abbr title="Explícita" className="mr-1.5 rounded-sm bg-raised-2 px-1.5 text-sm no-underline">E</abbr>}{q.name}</p>
                 <p className="truncate leading-tight text-soft">{artists(q.artists)}</p>
                 <p className={cn('truncate text-[15px] leading-tight', q.mine && !q.fed ? 'font-bold text-song-text' : 'text-soft')}>
-                  {q.fed ? `Ya va a sonar · de ${q.addedBy.name}` : q.mine ? (i === 0 ? 'Tu canción · la siguiente' : `Tu canción · n.º ${i + 1}`) : `de ${q.addedBy.name}`}
+                  {q.fed ? `Ya va a sonar · de ${q.addedBy.name}` : q.pinned ? (q.mine ? 'Tu canción · fijada por el anfitrión' : `Fijada por el anfitrión · de ${q.addedBy.name}`) : q.mine ? (i === 0 ? 'Tu canción · la siguiente' : `Tu canción · n.º ${i + 1}`) : `de ${q.addedBy.name}`}
                 </p>
               </div>
               {q.mine && !q.fed && <Button variant="ghost" size="icon" onClick={(e) => { trigger.current = e.currentTarget; setRemoveId(q.qid); }} aria-label={`Quitar ${q.name}`}><Trash2 aria-hidden="true" /></Button>}
@@ -256,6 +256,7 @@ function Help({ open, onOpenChange, st }: any) {
   const s = st.settings; const n = st.skipNeeded;
   const rows: [any, string, string][] = [[Music2, 'Pon tus canciones', `Hasta ${s.maxQueuedPerGuest} a la vez en la cola`]];
   rows.push(s.ordering === 'fifo' ? [ListOrdered, 'La cola va por orden', 'Suenan en el orden en que se piden'] : [ArrowUp, 'Vota con la flecha', 'Las más votadas suenan antes']);
+  if (s.ordering === 'votes') rows.push([Pin, 'Chincheta', 'El anfitrión la ha puesto la siguiente']);
   if (s.skipMode === 'vote') rows.push([SkipForward, 'Salta entre todos', n ? `Con ${plural(n, 'voto', 'votos')} se pasa a la siguiente` : 'Con los votos de la gente se pasa a la siguiente']);
   else if (s.skipMode === 'direct') rows.push([SkipForward, 'Salta cuando quieras', 'Cualquiera puede pasar a la siguiente']);
   if (s.pauseMode === 'direct' && !st.player.isIphone) rows.push([Pause, 'Pausa si hace falta', 'Cualquiera puede pausar la música']);

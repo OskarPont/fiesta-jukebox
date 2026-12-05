@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createRoot } from 'react-dom/client';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { toast, Toaster } from 'sonner';
-import { ArrowUp, Heart, TriangleAlert } from 'lucide-react';
+import { ArrowUp, Heart, Pin, TriangleAlert } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { api, API, ApiError, artists, BASE, likesVotes, useLive } from '@/lib/api';
 import { useSongColor } from '@/lib/song-color';
@@ -109,8 +109,8 @@ function Next({ queue }: { queue: any[] }) {
           {shown.map((q, i) => (
             <motion.li key={q.qid} layout initial={{ opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ type: 'spring', stiffness: 160, damping: 24 }} className="flex h-[calc(10.2*var(--u))] items-center gap-[calc(2*var(--u))] border-b">
               <span className="poster w-[calc(5*var(--u))] shrink-0 text-center text-[calc(7*var(--u))] text-song tabular-nums" aria-hidden="true">{i + 1}</span>
-              <div className="min-w-0 flex-1"><span className="block truncate text-[calc(3.5*var(--u))] leading-tight font-bold narrow">{q.name}</span>
-                <ArtBy className="text-[calc(2.6*var(--u))] leading-tight" art={q.fed ? 'Ya va a sonar' : artists(q.artists)} by={q.addedBy.name} /></div>
+              <div className="min-w-0 flex-1"><span className="block truncate text-[calc(3.5*var(--u))] leading-tight font-bold narrow">{q.pinned && <Pin aria-hidden="true" className="mr-[calc(1*var(--u))] inline size-[calc(3*var(--u))] text-song" />}{q.name}</span>
+                <ArtBy className="text-[calc(2.6*var(--u))] leading-tight" art={q.fed ? 'Ya va a sonar' : q.pinned ? 'Fijada por el anfitrión' : artists(q.artists)} by={q.addedBy.name} /></div>
               {!q.fed && q.votes > 0 && <span className="flex items-center gap-[calc(.6*var(--u))] text-[calc(3.6*var(--u))] font-bold text-song-text tabular-nums"><ArrowUp className="size-[calc(3.2*var(--u))]" strokeWidth={3} aria-hidden="true" />{q.votes}<span className="sr-only"> votos</span></span>}
             </motion.li>
           ))}
