@@ -281,6 +281,7 @@ export class Engine {
   markFed(item) {
     const s = this.s;
     item.fed = true;
+    item.pinned = false;
     s.fed = { qid: item.qid, uri: item.uri, trackId: item.trackId, fedAt: this.now(), addedBy: item.addedBy, durationMs: item.durationMs, name: item.name, filler: item.filler || null, queueLikes: (item.votes || []).length, addedAt: item.addedAt || null };
     this.verifyAsap = false;
     this.party.dirty();

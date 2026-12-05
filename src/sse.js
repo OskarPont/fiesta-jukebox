@@ -12,7 +12,7 @@ export function securityHeaders() {
 const pubTrack = (q, viewerId) => ({
   qid: q.qid, uri: q.uri, trackId: q.trackId, name: q.name, artists: q.artists, album: q.album,
   image: q.image, thumb: q.thumb, durationMs: q.durationMs, explicit: q.explicit,
-  addedBy: q.addedBy, addedAt: q.addedAt, fed: !!q.fed,
+  addedBy: q.addedBy, addedAt: q.addedAt, fed: !!q.fed, pinned: !!q.pinned && !q.fed,
   votes: q.votes.length, voted: viewerId ? q.votes.includes(viewerId) : false,
   mine: viewerId ? q.addedBy.id === viewerId : false,
 });

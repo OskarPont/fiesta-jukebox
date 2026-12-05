@@ -111,9 +111,35 @@ try {
     cutting = false;
   });
   await step('paleta Ctrl+K: pausar', async () => { await a.keyboard.press('Control+k'); await a.getByPlaceholder('¿Qué quieres hacer?').waitFor(); await axe(a, 'paleta'); await shot(a, '12-paleta'); await a.keyboard.type('pausar'); await a.keyboard.press('Enter'); await a.getByRole('button', { name: 'Seguir' }).waitFor({ timeout: 6000 }); });
-  await step('atajo espacio: seguir', async () => { await a.evaluate(() => document.activeElement?.blur()); await a.waitForTimeout(400); await a.keyboard.press('Space'); await a.getByRole('button', { name: 'Pausa' }).waitFor({ timeout: 6000 }); });
   const titles = () => a.locator('#sec-queue ol > li p:first-child').allTextContents();
-  await step('poner la siguiente', async () => { const t = await titles(); const last = t.at(-1); await a.getByRole('button', { name: `Poner la siguiente: ${last}` }).click(); await poll(a, async () => (await titles()).slice(0, 2).includes(last), 'La canción no subió'); });
+  await step('poner la siguiente y quitar la chincheta', async () => {
+    const tv = await ctx('tv', true);
+    try {
+      await tv.goto(`${d.base}/pantalla/`);
+      // La tercera se puede adelantar y sigue visible en la TV cuando recupera su puesto.
+      const tvQueue = tv.getByRole('region', { name: 'A continuación' });
+      await poll(tv, async () => await tvQueue.getByRole('listitem').count() >= 3, 'No hay tres canciones en la TV');
+      await poll(a, async () => (await titles()).length >= 3, 'No hay tres canciones en el panel');
+      const song = (await titles())[2];
+      const views = [
+        [g, 'invitado', g.locator('section[aria-labelledby=qh] li', { hasText: song }), /^Fijada por el anfitrión · de .+/],
+        [a, 'panel', a.locator('#sec-queue ol > li', { hasText: song }), /^Fijada · /],
+        [tv, 'TV', tvQueue.getByRole('listitem').filter({ hasText: song }), /^Fijada por el anfitrión/],
+      ];
+      await a.getByRole('button', { name: `Poner la siguiente: ${song}` }).click();
+      await poll(a, async () => (await titles()).slice(0, 2).includes(song), 'La canción no subió');
+      for (const [page, name, row, label] of views) {
+        await poll(page, async () => await row.locator('.lucide-pin[aria-hidden=true]').isVisible() && await row.getByText(label).isVisible(), `Falta la chincheta en ${name}`);
+        await axe(page, `chincheta en ${name}`);
+      }
+      await a.getByRole('button', { name: `Más acciones: ${song}` }).click();
+      await a.getByRole('menuitem', { name: 'Quitar chincheta' }).click();
+      for (const [page, name, row, label] of views) {
+        await poll(page, async () => await row.isVisible() && !await row.locator('.lucide-pin').count() && !await row.getByText(label).count(), `No se quitó la chincheta en ${name}`);
+      }
+    } finally { await tv.context().close(); }
+  });
+  await step('atajo espacio: seguir', async () => { await a.evaluate(() => document.activeElement?.blur()); await a.waitForTimeout(400); await a.keyboard.press('Space'); await a.getByRole('button', { name: 'Pausa' }).waitFor({ timeout: 6000 }); });
   await step('quitar y deshacer', async () => { const n = (await titles()).length; await a.getByRole('button', { name: /^Quitar de la cola/ }).last().click(); await a.getByRole('button', { name: 'Deshacer' }).click({ timeout: 4000 }); await a.waitForTimeout(800); if ((await titles()).length !== n) throw new Error('no se restauró'); });
   await step('vaciar y deshacer', async () => { const n = (await titles()).length; await a.getByRole('button', { name: 'Vaciar' }).click(); await a.getByText('Cola vaciada').waitFor({ timeout: 4000 }); await a.locator('li', { hasText: 'Cola vaciada' }).getByRole('button', { name: 'Deshacer' }).click(); await a.waitForTimeout(800); if ((await titles()).length !== n) throw new Error(`${(await titles()).length} de ${n}`); });
   await step('orden de llegada desde ajustes', async () => { await a.getByRole('button', { name: 'Ajustes de la fiesta', exact: true }).click(); await a.getByRole('radio', { name: 'Orden de llegada' }).click(); await a.getByText('Ajustes guardados').first().waitFor({ timeout: 4000 }); });

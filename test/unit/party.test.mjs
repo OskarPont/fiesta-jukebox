@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Party, PartyError, validateSettings } from '../../src/party.js';
+import { Engine } from '../../src/engine.js';
+import { forViewer } from '../../src/sse.js';
 import { Store, defaultState, migrateSettings } from '../../src/store.js';
 
 function mk() {
@@ -416,10 +418,29 @@ test('con votos, «Poner la siguiente» fija la canción y las demás siguen los
   // una nueva con más votos adelanta a las no fijadas, no a la fijada
   party.vote(a, i2.qid); party.vote(c, i2.qid);
   assert.deepEqual(party.orderedQueue().map((x) => x.name), ['T1', 'T2', 'T3', 'T4']);
+  assert.equal(i1.pinned, true);
   // la siguiente fijada después se pone delante de la anterior
   party.adminTop(i4.qid);
   assert.deepEqual(party.orderedQueue().map((x) => x.name), ['T4', 'T1', 'T2', 'T3']);
-  assert.equal(party.orderedQueue().length, 4, 'no se pierde ninguna');
+  party.adminUnpin(i1.qid);
+  assert.equal(i1.pinned, false);
+  assert.deepEqual(party.orderedQueue().map((x) => x.name), ['T4', 'T2', 'T3', 'T1']);
+});
+
+test('la cola pública muestra la chincheta hasta que se envía la canción a Spotify', () => {
+  const { party, state, join, learn, tr } = mk();
+  learn(1);
+  const item = party.addTrack(join('A'), tr(1).uri);
+  const published = () => forViewer(state, {}, { party }).queue[0].pinned;
+  assert.equal(published(), false);
+  assert.throws(() => party.adminUnpin('desconocida'), (e) => e.status === 404);
+  party.adminTop(item.qid);
+  assert.equal(published(), true);
+  new Engine({ store: { state }, party }).markFed(item);
+  assert.equal(item.pinned, false);
+  assert.throws(() => party.adminUnpin(item.qid), (e) => e.status === 409);
+  item.pinned = true;
+  assert.equal(published(), false);
 });
 
 test('adminReorder: 409 con votos y funciona con orden de llegada (#60)', () => {
@@ -431,7 +452,9 @@ test('adminReorder: 409 con votos y funciona con orden de llegada (#60)', () => 
   throwsCode(() => party.adminReorder([i2.qid, i1.qid]), 'ordered_by_votes');
   assert.deepEqual(party.orderedQueue().map((x) => x.name), ['T1', 'T2']);
   state.settings.ordering = 'fifo';
+  party.adminTop(i2.qid); party.adminTop(i1.qid);
   party.adminReorder([i2.qid, i1.qid]);
+  assert.ok([i1, i2].every((i) => i.pinned === false));
   assert.deepEqual(party.orderedQueue().map((x) => x.name), ['T2', 'T1']);
 });
 
@@ -445,7 +468,9 @@ test('al pasar de orden de llegada a votos se limpian las posiciones fijas; al r
   party.updateSettings({ ordering: 'fifo' });
   party.adminReorder([i3.qid, i2.qid, i1.qid]);
   assert.deepEqual(party.orderedQueue().map((x) => x.name), ['T3', 'T2', 'T1']);
+  party.adminTop(i3.qid);
   party.updateSettings({ ordering: 'votes' });
+  assert.equal(i3.pinned, false);
   assert.ok([i1, i2, i3].every((i) => i.manual == null), 'posiciones limpias');
   assert.deepEqual(party.orderedQueue().map((x) => x.name), ['T1', 'T2', 'T3']);
   party.adminTop(i3.qid);

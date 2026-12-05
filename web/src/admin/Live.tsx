@@ -3,7 +3,7 @@ import { toast } from 'sonner';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowDown, ArrowUp, Ban, Check, Copy, Ellipsis, GripVertical, Heart, ListStart, LogOut, Pause, Play, RefreshCw, SkipForward, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { ArrowDown, ArrowUp, Ban, Check, Copy, Ellipsis, GripVertical, Heart, ListStart, LogOut, Pause, Pin, PinOff, Play, RefreshCw, SkipForward, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { API, artists, copyText, plural } from '@/lib/api';
 import { ArtBy, Cover, Eq, Progress, Tip } from '@/components/bits';
@@ -89,9 +89,10 @@ export function PartyCard({ st }: { st: any }) {
 }
 
 // ---------- Cola ----------
-function Row({ q, i, n, fifo, onMove }: { q: any; i: number; n: number; fifo: boolean; onMove: (from: number, to: number) => void }) {
+function Row({ q, i, n, fifo, firstPending, onMove }: { q: any; i: number; n: number; fifo: boolean; firstPending: boolean; onMove: (from: number, to: number) => void }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: q.qid, disabled: !fifo || q.fed });
   const id = encodeURIComponent(q.qid);
+  const canTop = !q.pinned || !firstPending;
   const del = async () => { if (await act(`queue/${id}`, 'DELETE')) undo(`Quitada: ${q.name}`, `queue/${id}/restore`, 'Restaurada'); };
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={cn('flex items-center gap-3 border-b bg-card py-2.5 last:border-0 max-sm:gap-1', isDragging && 'relative z-10 rounded-lg bg-raised')}>
@@ -99,15 +100,16 @@ function Row({ q, i, n, fifo, onMove }: { q: any; i: number; n: number; fifo: bo
         ? <button type="button" data-grip ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Mover ${q.name}`} className="grid h-11 w-8 shrink-0 cursor-grab touch-none place-items-center text-soft max-sm:w-11"><GripVertical className="size-6" aria-hidden="true" /></button>
         : <span className={cn('poster w-8 shrink-0 text-center text-3xl tabular-nums', q.fed ? 'text-song' : 'text-soft')} aria-hidden="true">{i + 1}</span>}
       <Cover src={q.thumb || q.image} className="w-12 rounded-sm max-sm:hidden" />
-      <div className="min-w-0 flex-1"><p className="truncate text-lg leading-tight font-bold">{q.name}</p><ArtBy art={q.fed ? 'Ya va a sonar' : artists(q.artists)} by={q.addedBy.name} /></div>
+      <div className="min-w-0 flex-1"><p className="truncate text-lg leading-tight font-bold">{q.pinned && <Pin aria-hidden="true" className="mr-1 inline size-4 text-song" />}{q.name}</p><ArtBy art={q.fed ? 'Ya va a sonar' : (q.pinned ? 'Fijada · ' : '') + artists(q.artists)} by={q.addedBy.name} /></div>
       {q.votes > 0 && <span className="flex items-center gap-0.5 font-bold text-song-text tabular-nums"><ArrowUp className="size-5" strokeWidth={2.75} aria-hidden="true" />{q.votes}<span className="sr-only"> votos</span></span>}
       {!q.fed && <>
-        <Tip label="Poner la siguiente"><Button variant="ghost" size="icon" className="max-sm:hidden" aria-label={`Poner la siguiente: ${q.name}`} onClick={() => act(`queue/${id}/top`)}><ListStart aria-hidden="true" /></Button></Tip>
+        {canTop && <Tip label="Poner la siguiente"><Button variant="ghost" size="icon" className="max-sm:hidden" aria-label={`Poner la siguiente: ${q.name}`} onClick={() => act(`queue/${id}/top`)}><ListStart aria-hidden="true" /></Button></Tip>}
         <Tip label="Quitar"><Button variant="ghost" size="icon" className="max-sm:hidden" aria-label={`Quitar de la cola: ${q.name}`} onClick={del}><Trash2 aria-hidden="true" /></Button></Tip>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className={cn(!fifo && 'sm:hidden')} aria-label={`Más acciones: ${q.name}`}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className={cn(!fifo && !q.pinned && 'sm:hidden')} aria-label={`Más acciones: ${q.name}`}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-52 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:text-base">
-            <DropdownMenuItem onSelect={() => act(`queue/${id}/top`)}><ListStart />Poner la siguiente</DropdownMenuItem>
+            {canTop && <DropdownMenuItem onSelect={() => act(`queue/${id}/top`)}><ListStart />Poner la siguiente</DropdownMenuItem>}
+            {q.pinned && <DropdownMenuItem onSelect={() => act(`queue/${id}/unpin`)}><PinOff />Quitar chincheta</DropdownMenuItem>}
             {fifo && i > 0 && <DropdownMenuItem onSelect={() => onMove(i, i - 1)}><ArrowUp />Subir un puesto</DropdownMenuItem>}
             {fifo && i < n - 1 && <DropdownMenuItem onSelect={() => onMove(i, i + 1)}><ArrowDown />Bajar un puesto</DropdownMenuItem>}
             <DropdownMenuItem onSelect={del}><Trash2 />Quitar</DropdownMenuItem>
@@ -124,6 +126,7 @@ export function Queue({ st }: { st: any }) {
   const [local, setLocal] = useState<any[] | null>(null);
   useEffect(() => setLocal(null), [st.queue]);
   const list: any[] = local || st.queue;
+  const firstPending = list.findIndex((q) => !q.fed);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const move = (from: number, to: number) => {
     if (list[to]?.fed) return;
@@ -148,7 +151,7 @@ export function Queue({ st }: { st: any }) {
         },
       }}>
         <SortableContext items={list.map((q) => q.qid)} strategy={verticalListSortingStrategy}>
-          <ol>{list.map((q, i) => <Row key={q.qid} q={q} i={i} n={list.length} fifo={fifo} onMove={move} />)}</ol>
+          <ol>{list.map((q, i) => <Row key={q.qid} q={q} i={i} n={list.length} fifo={fifo} firstPending={i === firstPending} onMove={move} />)}</ol>
         </SortableContext>
       </DndContext>
       {list.length > 0 && <p className="mt-4 text-soft">{fifo ? 'Por orden de llegada. Arrastra el asa para cambiar el orden.' : 'Ordenada por votos. Con «Poner la siguiente» una canción pasa delante de todas.'}</p>}
