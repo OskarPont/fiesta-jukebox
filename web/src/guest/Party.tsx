@@ -27,6 +27,8 @@ const burst = () => {
 
 export function Party({ st, setState, online }: { st: any; setState: (f: any) => void; online: boolean }) {
   const [search, setSearch] = useState(false);
+  const searchTrigger = useRef<HTMLButtonElement>(null);
+  const openSearch = (button: HTMLButtonElement) => { searchTrigger.current = button; setSearch(true); };
   const [rename, setRename] = useState(false);
   const [help, setHelp] = useState(() => !store.get('fiesta.help.seen'));
   const np = st.nowPlaying;
@@ -36,25 +38,27 @@ export function Party({ st, setState, online }: { st: any; setState: (f: any) =>
   const closeHelp = (o: boolean) => { setHelp(o); if (!o) store.set('fiesta.help.seen', '1'); };
 
   return (
-    <div className="mx-auto max-w-[34rem] pb-32">
-      <div className="slab rounded-b-[2rem] px-5 pt-[max(.75rem,env(safe-area-inset-top))] pb-6">
-        <header className="flex items-center gap-2">
-          <p className="min-w-0 flex-1 truncate font-semibold"><span className="poster mr-2 text-2xl">fiesta.</span>{st.party.name}</p>
-          <button type="button" onClick={() => setRename(true)} className="flex h-11 max-w-36 cursor-pointer items-center gap-1.5 rounded-full px-3 font-semibold hover:bg-song-ink/10"><UserRound className="size-5 shrink-0" aria-hidden="true" /><span className="sr-only">Cambiar mi nombre: </span><span className="truncate">{st.me.name}</span></button>
-          <button type="button" onClick={() => setHelp(true)} aria-label="Cómo funciona" className="grid size-11 cursor-pointer place-items-center rounded-full hover:bg-song-ink/10"><CircleHelp className="size-6" aria-hidden="true" /></button>
-        </header>
-        <Now st={st} setState={setState} />
+    <div className="mx-auto max-w-[34rem] pb-32 lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-10 lg:px-8 lg:pt-6 lg:pb-12">
+      <div className="contents lg:sticky lg:top-6 lg:block lg:self-start">
+        <div className="slab rounded-b-[2rem] px-5 pt-[max(.75rem,env(safe-area-inset-top))] pb-6 lg:rounded-[2rem]">
+          <header className="flex items-center gap-2">
+            <p className="min-w-0 flex-1 truncate font-semibold"><span className="poster mr-2 text-2xl">fiesta.</span>{st.party.name}</p>
+            <button type="button" onClick={() => setRename(true)} className="flex h-11 max-w-36 cursor-pointer items-center gap-1.5 rounded-full px-3 font-semibold hover:bg-song-ink/10"><UserRound className="size-5 shrink-0" aria-hidden="true" /><span className="sr-only">Cambiar mi nombre: </span><span className="truncate">{st.me.name}</span></button>
+            <button type="button" onClick={() => setHelp(true)} aria-label="Cómo funciona" className="grid size-11 cursor-pointer place-items-center rounded-full hover:bg-song-ink/10"><CircleHelp className="size-6" aria-hidden="true" /></button>
+          </header>
+          <Now st={st} setState={setState} />
+        </div>
+        <p role="status" className="mx-5 mt-4 flex items-center gap-2 rounded-lg bg-warn/15 px-4 py-3 font-semibold text-warn empty:hidden">{banner && <><TriangleAlert className="size-5 shrink-0" aria-hidden="true" />{banner}</>}</p>
       </div>
 
-      <p role="status" className="mx-5 mt-4 flex items-center gap-2 rounded-lg bg-warn/15 px-4 py-3 font-semibold text-warn empty:hidden">{banner && <><TriangleAlert className="size-5 shrink-0" aria-hidden="true" />{banner}</>}</p>
-
       <main className="px-5">
+        <div className="hidden lg:block"><AddSong st={st} onOpen={openSearch} /></div>
         <Queue st={st} setState={setState} />
         <Played st={st} />
       </main>
 
-      <Dock st={st} onOpen={() => setSearch(true)} />
-      <SearchSheet st={st} open={search} onOpenChange={setSearch} />
+      <Dock st={st} onOpen={openSearch} />
+      <SearchSheet st={st} open={search} onOpenChange={setSearch} onCloseFocus={() => searchTrigger.current?.focus()} />
       <Rename open={rename} onOpenChange={setRename} name={st.me.name} />
       <Help open={help} onOpenChange={closeHelp} st={st} />
     </div>
@@ -215,15 +219,23 @@ function Played({ st }: any) {
   );
 }
 
-/** La acción principal, siempre bajo el pulgar. */
-function Dock({ st, onOpen }: any) {
+function AddSong({ st, onOpen }: { st: any; onOpen: (button: HTMLButtonElement) => void }) {
   const n = st.me.quota; const open = st.settings.allowAdd;
   const text = !open ? 'La cola está cerrada por ahora' : n <= 0 ? 'Has llegado a tu límite: espera a que suene alguna tuya' : `Te ${n === 1 ? 'queda' : 'quedan'} ${plural(n, 'canción', 'canciones')}`;
   return (
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background">
+    <>
+      <Button variant="song" size="lg" className="w-full text-xl" onClick={(e) => onOpen(e.currentTarget)}><Plus className="size-6" strokeWidth={2.75} aria-hidden="true" />Pon una canción</Button>
+      <p className="mt-1.5 text-center text-[15px] text-soft">{text}</p>
+    </>
+  );
+}
+
+/** La acción principal, siempre bajo el pulgar. */
+function Dock({ st, onOpen }: any) {
+  return (
+    <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background lg:hidden">
       <div className="mx-auto max-w-[34rem] px-5 pt-3 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-        <Button variant="song" size="lg" className="w-full text-xl" onClick={onOpen}><Plus className="size-6" strokeWidth={2.75} aria-hidden="true" />Pon una canción</Button>
-        <p className="mt-1.5 text-center text-[15px] text-soft">{text}</p>
+        <AddSong st={st} onOpen={onOpen} />
       </div>
     </div>
   );

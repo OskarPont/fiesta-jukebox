@@ -62,14 +62,14 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
   if (farewell) return <Farewell f={farewell} />;
 
   return (
-    <main className="mx-auto flex min-h-dvh max-w-[34rem] flex-col">
-      <header className="slab flex flex-1 flex-col justify-end rounded-b-[2rem] px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-8">
-        <motion.h1 initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 140, damping: 18 }} className="poster text-[clamp(5rem,29vw,10rem)] leading-[.8]">fiesta.</motion.h1>
-        <p className="mt-5 text-xl leading-snug font-semibold">
+    <main className="mx-auto flex min-h-dvh max-w-[34rem] flex-col lg:grid lg:max-w-none lg:grid-cols-2">
+      <header className="slab flex flex-1 flex-col justify-end rounded-b-[2rem] px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-8 lg:rounded-r-[2rem] lg:rounded-bl-none lg:p-14">
+        <motion.h1 initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 140, damping: 18 }} className="poster text-[clamp(5rem,29vw,10rem)] leading-[.8] lg:text-[clamp(10rem,15vw,15rem)]">fiesta.</motion.h1>
+        <p className="mt-5 text-xl leading-snug font-semibold lg:max-w-[32ch] lg:text-2xl">
           {active && party.name ? <>Estás invitado a <strong className="font-extrabold">{party.name}</strong>. Pon tú la música.</> : 'Pon música en la fiesta desde tu móvil.'}
         </p>
       </header>
-      <div className="px-6 pt-7 pb-[max(1.75rem,env(safe-area-inset-bottom))]">
+      <div className="px-6 pt-7 pb-[max(1.75rem,env(safe-area-inset-bottom))] lg:mx-auto lg:w-full lg:max-w-md lg:self-center">
         <p role="status" className="mb-5 rounded-lg bg-raised px-4 py-3 font-semibold empty:hidden">{info.notice}</p>
         {active && (
           <motion.form animate={shake} onSubmit={submit} noValidate autoComplete="off" className="flex flex-col gap-5">
@@ -104,7 +104,7 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
 }
 
 const Slide = ({ title, children }: { title: string; children: ReactNode }) => (
-  <CarouselItem className="basis-[86%] pl-3">
+  <CarouselItem className="basis-[86%] pl-3 lg:basis-1/3">
     <section className="flex h-full min-h-80 flex-col justify-between rounded-xl bg-song-ink p-6 text-song-text"><h2 className="text-lg font-semibold">{title}</h2><div>{children}</div></section>
   </CarouselItem>
 );
@@ -113,12 +113,12 @@ function Farewell({ f }: { f: any }) {
   const s = f.songOfNight; const m = f.mine;
   return (
     <main className="slab min-h-dvh">
-      <div className="mx-auto flex min-h-dvh max-w-[34rem] flex-col justify-between gap-8 overflow-hidden px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))]">
-        <header>
+      <div className="mx-auto flex min-h-dvh max-w-[34rem] flex-col justify-between gap-8 overflow-hidden px-6 pt-[max(2rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] lg:max-w-5xl">
+        <header className="lg:text-center">
           {f.name && <p className="text-lg font-semibold">{f.name}</p>}
           <h1 className="poster mt-2 text-[clamp(3rem,15vw,5rem)]">La fiesta ha terminado. ¡Gracias por venir!</h1>
         </header>
-        <Carousel opts={{ align: 'start' }} aria-label="Resumen de tu noche" tabIndex={0} className="-mr-6">
+        <Carousel opts={{ align: 'start' }} aria-label="Resumen de tu noche" tabIndex={0} className="-mr-6 lg:mr-0">
           <CarouselContent className="-ml-3 items-stretch">
             {m && (
               <Slide title="Tu noche">
@@ -141,7 +141,7 @@ function Farewell({ f }: { f: any }) {
             {f.dj && <Slide title="DJ de la noche"><p className="poster text-6xl break-words">{f.dj.name}</p><p className="mt-3 text-lg">{likesVotes(f.dj.likes, f.dj.votes)}</p></Slide>}
           </CarouselContent>
         </Carousel>
-        <p className="font-semibold">Sonaron {plural(f.songs, 'canción', 'canciones')} en total.</p>
+        <p className="font-semibold lg:text-center">Sonaron {plural(f.songs, 'canción', 'canciones')} en total.</p>
       </div>
     </main>
   );

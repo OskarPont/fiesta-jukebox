@@ -231,6 +231,42 @@ try {
     for (let i = 0; i < 4 && !(await own.getByText('¡Suena tu canción!').count()); i++) { await d.admin('POST', 'admin/control/skip'); await own.waitForTimeout(2500); }
     await own.getByText('¡Suena tu canción!').waitFor({ timeout: 4000 }); await shot(own, '07-tu-cancion');
   });
+  await step('invitado en escritorio', async () => {
+    const p = await ctx('desktop');
+    try {
+      await p.goto(`${d.base}/?p=${d.pin}`); await p.getByLabel('Tu nombre').fill('Alba');
+      const sideBySide = async (left, right) => {
+        const l = await left.boundingBox(); const r = await right.boundingBox();
+        return l && r && r.x >= l.x + l.width && r.y < l.y + l.height && l.y < r.y + r.height;
+      };
+      await poll(p, () => sideBySide(p.locator('header'), p.locator('form')), 'El formulario no queda a la derecha');
+      await axe(p, 'entrada de escritorio'); await shot(p, '30-entrada-escritorio');
+      await p.getByRole('button', { name: 'Entrar' }).click(); await p.getByRole('button', { name: 'Entendido' }).click({ timeout: 5000 });
+      const now = p.getByRole('region', { name: 'Ahora suena' }); const queue = p.getByRole('region', { name: 'Lo que viene' });
+      const open = p.getByRole('button', { name: 'Pon una canción' });
+      await poll(p, () => sideBySide(now, queue), 'La cola no queda a la derecha');
+      await poll(p, async () => {
+        const button = await open.boundingBox(); const q = await queue.boundingBox();
+        return button && q && button.x >= q.x && button.x + button.width <= q.x + q.width && button.y + button.height <= q.y;
+      }, 'Pon una canción no queda encima de la cola');
+      await p.locator('.fixed.bottom-0').filter({ hasText: 'Pon una canción' }).waitFor({ state: 'hidden', timeout: 4000 });
+      await axe(p, 'fiesta de escritorio'); await shot(p, '31-fiesta-escritorio');
+      await open.click(); const dialog = p.getByRole('dialog', { name: 'Pon una canción' });
+      await dialog.getByPlaceholder('Canción o artista').fill('luna');
+      const option = dialog.locator('[role=option][aria-disabled=false]').first(); await option.waitFor({ timeout: 5000 });
+      await poll(p, async () => {
+        const b = await dialog.boundingBox(); const v = p.viewportSize();
+        return b && b.x > 0 && b.y > 0 && b.x + b.width < v.width && b.y + b.height < v.height;
+      }, 'La búsqueda toca el borde de la pantalla');
+      await axe(p, 'búsqueda de escritorio'); await shot(p, '32-busqueda-escritorio');
+      await option.click(); await p.keyboard.press('Escape'); await dialog.waitFor({ state: 'hidden', timeout: 4000 });
+      await open.and(p.locator(':focus')).waitFor({ timeout: 4000 });
+      const row = queue.getByRole('listitem').filter({ has: p.getByText(/^Tu canción · /) });
+      await row.getByRole('button', { name: /^Quitar / }).click({ timeout: 5000 });
+      await p.getByRole('alertdialog').getByRole('button', { name: 'Quitar', exact: true }).click();
+      await row.waitFor({ state: 'detached', timeout: 5000 });
+    } finally { await p.context().close(); }
+  });
   await step('expulsar invitado', async () => { await a.getByRole('button', { name: 'Acciones para Oskar P' }).click(); await a.getByRole('menuitem', { name: 'Expulsar' }).click(); await axe(a, 'confirmación'); await a.getByRole('button', { name: 'Expulsar' }).click(); await g.getByText('El anfitrión te ha sacado').waitFor({ timeout: 6000 }); });
   await step('terminar fiesta y despedida', async () => {
     await a.getByRole('button', { name: 'Terminar fiesta' }).click();
