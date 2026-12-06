@@ -109,13 +109,25 @@ const badJoin = (app, remoteAddress, xff) => app.inject({
   payload: JSON.stringify({ pin: 'xxxx', name: 'Intruso' }),
 });
 
+test('el PIN incorrecto conserva su código y usa el idioma solicitado', async () => {
+  const { app, store, cleanup } = await makeApp();
+  const pin = store.state.party.pin === '0000' ? '1111' : '0000';
+  try {
+    for (const [headers, message] of [[{}, 'Wrong PIN. Check the party screen or scan the QR code.'], [{ 'x-fiesta-lang': 'es', 'accept-language': 'en' }, 'PIN incorrecto. Míralo en la pantalla o en el QR.']]) {
+      const res = await app.inject({ method: 'POST', url: '/fiesta/api/join', headers, payload: { name: 'Alex', pin } });
+      assert.equal(res.statusCode, 403);
+      assert.deepEqual(res.json(), { error: 'bad_pin', message });
+    }
+  } finally { await cleanup(); }
+});
+
 test('los avisos llevan `by` solo cuando se refieren a la canción de un invitado (#2)', () => {
   const hub = new Hub({ ctx: {}, hbMs: 60000 });
   clearInterval(hub.hb);
   const sent = [];
-  hub.clients.add({ res: { destroyed: false, writableEnded: false, write: (c) => sent.push(c) } });
-  hub.toast('Laura añadió Fuego', 'add', 'g1');
-  hub.toast('Pau se ha unido', 'join');
+  hub.clients.add({ lang: 'es', res: { destroyed: false, writableEnded: false, write: (c) => sent.push(c) } });
+  hub.toast('toast.add', { name: 'Laura', song: 'Fuego' }, 'add', 'g1');
+  hub.toast('toast.join', { name: 'Pau' }, 'join');
   hub.clients.clear();
   const data = sent.map((c) => JSON.parse(/data: (.+)\n/.exec(c)[1]));
   assert.deepEqual(data[0], { text: 'Laura añadió Fuego', kind: 'add', by: 'g1' });

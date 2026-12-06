@@ -41,7 +41,7 @@ test('arranque en frio: reproduce la primera y la reconoce como propia', async (
   assert.equal(c.s.fed, null);
   assert.equal(c.s.queue.length, 0);
   assert.equal(c.s.nowPlaying.fromQueue.addedBy.name, 'Laura');
-  assert.ok(c.toasts.some((t) => t.includes('Ahora suena')));
+  assert.ok(c.toasts.includes('toast.nowPlaying'));
   cleanup(c);
 });
 

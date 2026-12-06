@@ -1,6 +1,6 @@
 // API, reloj del servidor y tiempo real. La raíz sale de <meta name="fiesta-base"> (vale con cualquier BASE_PATH).
 import { useEffect, useRef, useState } from 'react';
-import { t } from '@/lib/i18n';
+import { getLang, t, useT } from '@/lib/i18n';
 
 const meta = document.querySelector<HTMLMetaElement>('meta[name="fiesta-base"]')?.content ?? './';
 export const BASE = new URL(meta, document.baseURI).pathname;
@@ -15,7 +15,7 @@ export async function api<T = any>(path: string, method: 'GET' | 'POST' | 'PUT' 
   const send = method === 'POST' || method === 'PUT';
   let res: Response;
   try {
-    res = await fetch(API + path, { method, credentials: 'same-origin', headers: send ? { 'Content-Type': 'application/json' } : {}, body: send ? JSON.stringify(body ?? {}) : undefined });
+    res = await fetch(API + path, { method, credentials: 'same-origin', headers: { 'X-Fiesta-Lang': getLang(), ...(send ? { 'Content-Type': 'application/json' } : {}) }, body: send ? JSON.stringify(body ?? {}) : undefined });
   } catch { throw new ApiError(0, 'network', t('common.offline')); }
   let data: any = null;
   try { data = await res.json(); } catch { /* sin cuerpo */ }
@@ -38,6 +38,7 @@ interface LiveOpts {
 
 /** Estado en vivo por SSE, con reconexión. */
 export function useLive({ path = 'events', enabled, ...cbs }: LiveOpts) {
+  const { lang } = useT();
   const [state, setState] = useState<any>(null);
   const [online, setOnline] = useState(true);
   const ref = useRef(cbs);
@@ -48,7 +49,7 @@ export function useLive({ path = 'events', enabled, ...cbs }: LiveOpts) {
     const open = () => {
       if (closed) return;
       clearTimeout(timer); es?.close();
-      es = new EventSource(API + path);
+      es = new EventSource(`${API}${path}${path.includes('?') ? '&' : '?'}lang=${lang}`);
       es.addEventListener('state', (e) => {
         backoff = 1000; fails = 0; setOnline(true);
         const s = JSON.parse((e as MessageEvent).data);
@@ -78,7 +79,7 @@ export function useLive({ path = 'events', enabled, ...cbs }: LiveOpts) {
     document.addEventListener('visibilitychange', vis); window.addEventListener('online', net);
     open();
     return () => { closed = true; clearTimeout(timer); es?.close(); document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', net); };
-  }, [enabled, path]);
+  }, [enabled, path, lang]);
   return { state, setState, online };
 }
 

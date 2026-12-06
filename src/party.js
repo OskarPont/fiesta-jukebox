@@ -1,11 +1,12 @@
+import { tr } from './i18n.js';
 import { DEFAULT_SETTINGS } from './store.js';
 import { summarize } from './library.js';
 import { cleanName, randId, randPin, randToken, safeEqual } from './util.js';
 
 export class PartyError extends Error {
-  constructor(status, code, message, data = {}) {
-    super(message);
-    this.status = status; this.code = code; this.data = data;
+  constructor(status, code, key, vars = {}, data = {}) {
+    super(key);
+    this.status = status; this.code = code; this.key = key; this.vars = vars; this.data = data;
   }
 }
 
@@ -34,19 +35,19 @@ const SETTING_RULES = {
 
 export function validateSettings(partial) {
   if (!partial || typeof partial !== 'object' || Array.isArray(partial)) {
-    throw new PartyError(400, 'bad_settings', 'Ajustes no válidos.');
+    throw new PartyError(400, 'bad_settings', 'err.settings');
   }
   const out = {};
   for (const [k, v] of Object.entries(partial)) {
     const rule = SETTING_RULES[k];
-    if (!Object.hasOwn(SETTING_RULES, k)) throw new PartyError(400, 'bad_settings', `Ajuste desconocido: ${k}.`);
+    if (!Object.hasOwn(SETTING_RULES, k)) throw new PartyError(400, 'bad_settings', 'err.unknownSetting', { k });
     if (rule.type === 'enum') {
-      if (!rule.values.includes(v)) throw new PartyError(400, 'bad_settings', `Valor no válido para ${k}.`);
+      if (!rule.values.includes(v)) throw new PartyError(400, 'bad_settings', 'err.settingValue', { k });
     } else if (rule.type === 'bool') {
-      if (typeof v !== 'boolean') throw new PartyError(400, 'bad_settings', `Valor no válido para ${k}.`);
+      if (typeof v !== 'boolean') throw new PartyError(400, 'bad_settings', 'err.settingValue', { k });
     } else if (rule.type === 'int') {
       if (typeof v !== 'number' || !Number.isInteger(v) || v < rule.min || v > rule.max) {
-        throw new PartyError(400, 'bad_settings', `${k} debe ser un número entre ${rule.min} y ${rule.max}.`);
+        throw new PartyError(400, 'bad_settings', 'err.settingOutOfRange', { k, min: rule.min, max: rule.max });
       }
     }
     out[k] = v;
@@ -90,9 +91,9 @@ export class Party {
   resetSettings() { this.s.settings = { ...DEFAULT_SETTINGS }; this.dirty(); }
 
   // ---------- fiesta ----------
-  startParty(name) {
-    if (this.active) throw new PartyError(409, 'already_active', 'Ya hay una fiesta en marcha.');
-    const nm = cleanName(name, 40) || 'Fiesta';
+  startParty(name, lang = 'en') {
+    if (this.active) throw new PartyError(409, 'already_active', 'err.alreadyActive');
+    const nm = cleanName(name, 40) || tr(lang, 'misc.party');
     this.s.party = { id: randId(10), active: true, pin: randPin(), startedAt: this.now(), name: nm };
     this.s.guests = {};
     this.s.queue = this.s.queue.filter((i) => i.fed);
@@ -105,9 +106,9 @@ export class Party {
   }
 
   renameParty(name) {
-    if (!this.s.party) throw new PartyError(409, 'no_party', 'No hay fiesta.');
+    if (!this.s.party) throw new PartyError(409, 'no_party', 'err.noParty');
     const nm = cleanName(name, 40);
-    if (!nm) throw new PartyError(400, 'bad_name', 'El nombre de la fiesta no puede estar vacío.');
+    if (!nm) throw new PartyError(400, 'bad_name', 'err.partyNameEmpty');
     this.s.party.name = nm; this.dirty();
     return nm;
   }
@@ -129,7 +130,7 @@ export class Party {
   }
 
   regenPin({ kickAll = false } = {}) {
-    if (!this.active) throw new PartyError(409, 'no_party', 'No hay fiesta en marcha.');
+    if (!this.active) throw new PartyError(409, 'no_party', 'err.noActiveParty');
     let pin;
     do { pin = randPin(); } while (pin === this.s.party.pin);
     this.s.party.pin = pin;
@@ -160,14 +161,14 @@ export class Party {
   touch(guest) { guest.lastSeen = this.now(); }
 
   join({ pin, name, token }) {
-    if (!this.active) throw new PartyError(409, 'no_party', 'Ahora mismo no hay fiesta.');
+    if (!this.active) throw new PartyError(409, 'no_party', 'err.noPartyNow');
     const t = this.now();
     if (this.joinBlockedUntil > t) {
-      throw new PartyError(429, 'join_blocked', 'Demasiados intentos. Espera un par de minutos.');
+      throw new PartyError(429, 'join_blocked', 'err.joinBlocked');
     }
     const nm = cleanName(name);
-    if (!nm) throw new PartyError(400, 'bad_name', 'Escribe tu nombre (hasta 24 caracteres).');
-    if (this.isBanned(token)) throw new PartyError(403, 'banned', 'No puedes entrar a esta fiesta.');
+    if (!nm) throw new PartyError(400, 'bad_name', 'err.guestName');
+    if (this.isBanned(token)) throw new PartyError(403, 'banned', 'err.banned');
     const existing = this.getGuest(token);
     if (!existing) {
       const ok = typeof pin === 'string' && /^\d{4}$/.test(pin) && safeEqual(pin, this.s.party.pin);
@@ -179,7 +180,7 @@ export class Party {
           this.lastBlockAlertAt = t;
           this.pinFails = [];
         }
-        throw new PartyError(403, 'bad_pin', 'PIN incorrecto. Míralo en la pantalla o en el QR.');
+        throw new PartyError(403, 'bad_pin', 'err.badPin');
       }
     }
     const finalName = this._uniqueName(nm, existing);
@@ -215,7 +216,7 @@ export class Party {
 
   kick(id) {
     const f = this.guestById(id);
-    if (!f) throw new PartyError(404, 'not_found', 'Invitado no encontrado.');
+    if (!f) throw new PartyError(404, 'not_found', 'err.guestNotFound');
     delete this.s.guests[f.token];
     this.connected.delete(id);
     this.dirty();
@@ -224,15 +225,15 @@ export class Party {
   /** Quita el baneo (#48): puede volver a entrar con su sesión o con el PIN. Sus canciones quitadas no vuelven. */
   unban(id) {
     const f = this.guestById(id);
-    if (!f) throw new PartyError(404, 'not_found', 'Invitado no encontrado.');
-    if (!f.guest.banned) throw new PartyError(409, 'not_banned', 'Ese invitado no está baneado.');
+    if (!f) throw new PartyError(404, 'not_found', 'err.guestNotFound');
+    if (!f.guest.banned) throw new PartyError(409, 'not_banned', 'err.notBanned');
     f.guest.banned = false;
     this.dirty();
     return f.guest;
   }
   ban(id) {
     const f = this.guestById(id);
-    if (!f) throw new PartyError(404, 'not_found', 'Invitado no encontrado.');
+    if (!f) throw new PartyError(404, 'not_found', 'err.guestNotFound');
     f.guest.banned = true;
     this.s.queue = this.s.queue.filter((q) => q.fed || q.addedBy.id !== id);
     for (const q of this.s.queue) q.votes = q.votes.filter((v) => v !== id);
@@ -308,26 +309,26 @@ export class Party {
 
   checkAdd(guest, track) {
     const st = this.settings;
-    if (!this.active) throw new PartyError(409, 'no_party', 'La fiesta no está activa.');
-    if (!st.allowAdd) throw new PartyError(403, 'closed', 'La cola está cerrada ahora mismo.');
-    if (!track) throw new PartyError(400, 'unknown_track', 'No encuentro esa canción. Búscala otra vez.');
-    if (!st.allowExplicit && track.explicit) throw new PartyError(403, 'explicit', 'No se admiten canciones explícitas.');
+    if (!this.active) throw new PartyError(409, 'no_party', 'err.inactive');
+    if (!st.allowAdd) throw new PartyError(403, 'closed', 'err.queueClosed');
+    if (!track) throw new PartyError(400, 'unknown_track', 'err.unknownTrack');
+    if (!st.allowExplicit && track.explicit) throw new PartyError(403, 'explicit', 'err.explicit');
     if (track.durationMs > st.maxDurationMin * 60000) {
-      throw new PartyError(403, 'too_long', `Esa canción dura más de ${st.maxDurationMin} minutos.`);
+      throw new PartyError(403, 'too_long', 'err.tooLong', { minutes: st.maxDurationMin });
     }
     if (this.s.queue.some((q) => q.trackId === track.trackId)) {
-      throw new PartyError(409, 'duplicate', 'Esa canción ya está en la cola.');
+      throw new PartyError(409, 'duplicate', 'err.duplicate');
     }
     const rec = this.isRecent(track.trackId);
-    if (rec === 'now') throw new PartyError(409, 'recent', 'Esa canción está sonando ahora.');
-    if (rec === 'queue') throw new PartyError(409, 'duplicate', 'Esa canción ya está en la cola.');
-    if (rec === 'recent') throw new PartyError(409, 'recent', 'Esa canción sonó hace poco.');
+    if (rec === 'now') throw new PartyError(409, 'recent', 'err.playing');
+    if (rec === 'queue') throw new PartyError(409, 'duplicate', 'err.duplicate');
+    if (rec === 'recent') throw new PartyError(409, 'recent', 'err.recent');
     if (this.guestQueued(guest.id) >= st.maxQueuedPerGuest) {
-      throw new PartyError(429, 'limit', `Ya tienes ${st.maxQueuedPerGuest} canciones en cola. Espera a que suene alguna.`);
+      throw new PartyError(429, 'limit', 'err.queueLimit', { limit: st.maxQueuedPerGuest });
     }
     const wait = guest.lastAddAt + st.addCooldownSec * 1000 - this.now();
     if (wait > 0) {
-      throw new PartyError(429, 'cooldown', `Espera ${Math.ceil(wait / 1000)} s para añadir otra.`, { retryInSec: Math.ceil(wait / 1000) });
+      throw new PartyError(429, 'cooldown', 'err.addCooldown', { s: Math.ceil(wait / 1000) }, { retryInSec: Math.ceil(wait / 1000) });
     }
   }
 
@@ -351,9 +352,9 @@ export class Party {
 
   removeTrack(qid, guest /* null = admin */) {
     const item = this.findItem(qid);
-    if (!item) throw new PartyError(404, 'not_found', 'Esa canción ya no está en la cola.');
-    if (item.fed) throw new PartyError(409, 'fed', 'Esa canción ya está lista en Spotify y no se puede quitar.');
-    if (guest && item.addedBy.id !== guest.id) throw new PartyError(403, 'forbidden', 'Solo puedes quitar tus canciones.');
+    if (!item) throw new PartyError(404, 'not_found', 'err.trackGone');
+    if (item.fed) throw new PartyError(409, 'fed', 'err.removeFed');
+    if (guest && item.addedBy.id !== guest.id) throw new PartyError(403, 'forbidden', 'err.removeOwn');
     this.s.queue = this.s.queue.filter((q) => q !== item);
     // Solo la baja del anfitrión se puede deshacer; vive en memoria, no se persiste.
     if (!guest) this.lastRemoved = { item, at: this.now() };
@@ -370,7 +371,7 @@ export class Party {
   restoreTrack(qid) {
     const lr = this.lastRemoved;
     if (!lr || lr.item.qid !== qid || this.now() - lr.at > RESTORE_TTL_MS || this.findItem(qid)) {
-      throw new PartyError(409, 'cant_restore', 'Ya no se puede deshacer.');
+      throw new PartyError(409, 'cant_restore', 'err.undoExpired');
     }
     this.s.queue.push(lr.item);
     this.lastRemoved = null;
@@ -380,9 +381,9 @@ export class Party {
 
   vote(guest, qid, on = true) {
     const item = this.findItem(qid);
-    if (!item) throw new PartyError(404, 'not_found', 'Esa canción ya no está en la cola.');
-    if (item.fed) throw new PartyError(409, 'fed', 'Esa canción va a sonar ya, no se puede votar.');
-    if (item.addedBy.id === guest.id) throw new PartyError(403, 'own_song', 'No puedes votar tu propia canción.');
+    if (!item) throw new PartyError(404, 'not_found', 'err.trackGone');
+    if (item.fed) throw new PartyError(409, 'fed', 'err.voteFed');
+    if (item.addedBy.id === guest.id) throw new PartyError(403, 'own_song', 'err.voteOwn');
     const has = item.votes.includes(guest.id);
     if (on && !has) item.votes.push(guest.id);
     if (!on && has) item.votes = item.votes.filter((v) => v !== guest.id);
@@ -413,8 +414,8 @@ export class Party {
 
   adminTop(qid) {
     const item = this.findItem(qid);
-    if (!item) throw new PartyError(404, 'not_found', 'Esa canción ya no está en la cola.');
-    if (item.fed) throw new PartyError(409, 'fed', 'Esa canción ya es la siguiente.');
+    if (!item) throw new PartyError(404, 'not_found', 'err.trackGone');
+    if (item.fed) throw new PartyError(409, 'fed', 'err.alreadyNext');
     const ranks = this.s.queue.filter((q) => q.manual != null).map((q) => q.manual);
     const min = ranks.length ? Math.min(...ranks) : 1;
     item.manual = min - 1;
@@ -423,15 +424,15 @@ export class Party {
   }
   adminUnpin(qid) {
     const item = this.findItem(qid);
-    if (!item) throw new PartyError(404, 'not_found', 'Esa canción ya no está en la cola.');
-    if (item.fed) throw new PartyError(409, 'fed', 'Esa canción ya es la siguiente.');
+    if (!item) throw new PartyError(404, 'not_found', 'err.trackGone');
+    if (item.fed) throw new PartyError(409, 'fed', 'err.alreadyNext');
     item.manual = null;
     item.pinned = false;
     this.dirty();
   }
   adminReorder(qids) {
-    if (this.settings.ordering === 'votes') throw new PartyError(409, 'ordered_by_votes', 'Con la cola por votos no se puede reordenar; usa «Poner la siguiente».');
-    if (!Array.isArray(qids)) throw new PartyError(400, 'bad_request', 'Lista no válida.');
+    if (this.settings.ordering === 'votes') throw new PartyError(409, 'ordered_by_votes', 'err.voteOrder');
+    if (!Array.isArray(qids)) throw new PartyError(400, 'bad_request', 'err.invalidList');
     const set = new Set();
     for (const id of qids) {
       const it = this.findItem(id);
@@ -453,7 +454,7 @@ export class Party {
   /** Deshace «Vaciar cola»: vuelven los mismos objetos (votos, addedAt, manual) y por tanto su puesto. */
   restoreCleared() {
     const lc = this.lastCleared;
-    if (!lc || this.now() - lc.at > RESTORE_TTL_MS) throw new PartyError(409, 'cant_restore', 'Ya no se puede deshacer.');
+    if (!lc || this.now() - lc.at > RESTORE_TTL_MS) throw new PartyError(409, 'cant_restore', 'err.undoExpired');
     let n = 0;
     for (const it of lc.items) if (!this.findItem(it.qid)) { this.s.queue.push(it); n++; }
     this.lastCleared = null;
@@ -464,8 +465,8 @@ export class Party {
   // ---------- likes a la que suena ----------
   likeNow(guest, on = true) {
     const np = this.s.nowPlaying;
-    if (!np) throw new PartyError(409, 'nothing_playing', 'No hay nada sonando.');
-    if (np.fromQueue?.addedBy?.id === guest.id) throw new PartyError(403, 'own_song', 'Es tu canción: los likes son para los demás.');
+    if (!np) throw new PartyError(409, 'nothing_playing', 'err.nothingPlaying');
+    if (np.fromQueue?.addedBy?.id === guest.id) throw new PartyError(403, 'own_song', 'err.likeOwn');
     np.playLikes = np.playLikes || [];
     const has = np.playLikes.includes(guest.id);
     if (on && !has) np.playLikes.push(guest.id);
@@ -531,7 +532,7 @@ export class Party {
     const { waitMs, own } = this.controlWait(guest);
     if (waitMs > 0) {
       const s = Math.ceil(waitMs / 1000);
-      throw new PartyError(429, 'cooldown', own ? `Espera ${s} s para volver a usar los controles.` : `Alguien acaba de usar los controles. Espera ${s} s.`, { retryInSec: s });
+      throw new PartyError(429, 'cooldown', own ? 'err.controlCooldown' : 'err.globalCooldown', { s }, { retryInSec: s });
     }
   }
   markControl(guest) {
@@ -554,7 +555,7 @@ export class Party {
   /** Registra o retira voto de salto. Devuelve {reached, votes, needed, voted}. */
   skipVote(guest, on = true) {
     const np = this.s.nowPlaying;
-    if (!np) throw new PartyError(409, 'nothing_playing', 'No hay nada sonando.');
+    if (!np) throw new PartyError(409, 'nothing_playing', 'err.nothingPlaying');
     np.skipVotes = np.skipVotes || [];
     const has = np.skipVotes.includes(guest.id);
     if (on && !has) np.skipVotes.push(guest.id);

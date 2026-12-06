@@ -81,7 +81,7 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
       // varias canciones seguidas: un solo aviso que se actualiza
       const a = adds.current; const now = Date.now();
       if (now - a.at > 3500) { a.names = new Set(); a.n = 0; }
-      a.at = now; a.n++; a.names.add((/^(.+?) añadió /.exec(t.text) || [])[1] || '');
+      a.at = now; a.n++; a.names.add((/^(.+?) (?:added|añadió) /.exec(t.text) || [])[1] || '');
       const [first, ...rest] = [...a.names];
       toast(a.n === 1 ? t.text : rest.length ? tr('admin.andOthersAddedSongs', { first, length: rest.length }) : tr('admin.addedSongs', { first, n: a.n }), { id: 'adds' });
     },

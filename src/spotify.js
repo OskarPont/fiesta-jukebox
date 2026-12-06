@@ -1,3 +1,4 @@
+import { tr } from './i18n.js';
 import { Mutex, sleep as realSleep } from './util.js';
 
 const API = 'https://api.spotify.com/v1';
@@ -14,18 +15,17 @@ export class SpotifyError extends Error {
   }
 }
 
-/** Texto en espanol para el usuario segun el tipo de error. */
 export function friendlyError(e) {
   switch (e?.kind) {
-    case 'rate_limited': return 'Spotify va saturado, prueba en unos segundos.';
-    case 'no_device': return 'No hay ningún dispositivo de Spotify activo. Avisa al anfitrión.';
-    case 'premium_required': return 'Spotify Premium es necesario para controlar la música.';
-    case 'disconnected': return 'Spotify está desconectado. Avisa al anfitrión.';
-    case 'not_configured': return 'Spotify no está configurado todavía.';
-    case 'network': return 'No se pudo hablar con Spotify. Prueba otra vez.';
-    case 'not_found': return 'El dispositivo de Spotify no responde. Abre Spotify en el altavoz de la fiesta.';
-    case 'no_volume': return 'Este dispositivo no deja cambiar el volumen desde fuera (pasa con iPhone). Cámbialo en el propio dispositivo.';
-    default: return 'Spotify no respondió bien. Prueba otra vez.';
+    case 'rate_limited': return 'spotify.rateLimited';
+    case 'no_device': return 'spotify.noDevice';
+    case 'premium_required': return 'spotify.premiumRequired';
+    case 'disconnected': return 'spotify.disconnected';
+    case 'not_configured': return 'spotify.notConfigured';
+    case 'network': return 'spotify.network';
+    case 'not_found': return 'spotify.notFound';
+    case 'no_volume': return 'spotify.noVolume';
+    default: return 'spotify.other';
   }
 }
 
@@ -264,8 +264,8 @@ export class Spotify {
   }
 
   /** Crea playlist privada con los uris dados. Devuelve {id, url, added}. */
-  async createPlaylist(name, uris, description = 'Creada por fiesta.') {
-    const body = { name, public: false, description };
+  async createPlaylist(name, uris, description, lang = 'en') {
+    const body = { name, public: false, description: description ?? tr(lang, 'misc.playlist') };
     let pl;
     try {
       pl = await this.call('POST', '/me/playlists', { body });
