@@ -6,6 +6,9 @@
 const ADJ = ['Neón', 'Cobalto', 'Salvaje', 'Lento', 'Dorado', 'Tropical', 'Eléctrico', 'Suave', 'Nocturno', 'Rápido', 'Azul', 'Brillante', 'Cálido', 'Lejano', 'Loco', 'Dulce'];
 const NOUN = ['Mareas', 'Verano', 'Ciudad', 'Fuego', 'Sueños', 'Domingo', 'Cometa', 'Selva', 'Espejo', 'Carretera', 'Luna', 'Terraza', 'Playa', 'Tormenta', 'Radio', 'Jardín'];
 const ARTISTS = ['Luna Cobalto', 'Los Faroles', 'Mara Quintana', 'DJ Pixelado', 'Nube Siete', 'Hermanos Tropicales', 'Vera Lumen', 'Kiko Sintético', 'La Orquesta Mínima', 'Sol de Medianoche'];
+const EN_ADJ = ['Silver', 'Velvet', 'Wild', 'Neon', 'Quiet', 'Tropical', 'Electric', 'Soft', 'Golden', 'Distant', 'Blue', 'Bright', 'Warm', 'Hidden', 'Midnight', 'Sweet'];
+const EN_NOUN = ['Tides', 'Summer', 'City', 'Embers', 'Dreams', 'Sunday', 'Comet', 'Jungle', 'Mirrors', 'Highway', 'Moon', 'Terrace', 'Beach', 'Storm', 'Radio', 'Garden'];
+const EN_ARTISTS = ['The Velvet Dials', 'Mira Thistlewave', 'Paper Kite Parade', 'Cobalt Lantern Club', 'The Sunday Antennas', 'Mosslight Arcade', 'Orbit Orchard', 'Juno Glasswing', 'Satin Signal Crew', 'The Apricot Relays'];
 const COLORS = [['#ff3d8b', '#7b2cff'], ['#c6ff3d', '#00b894'], ['#ffb02e', '#ff3d00'], ['#3dc8ff', '#2d3bff'], ['#ff6b6b', '#4d0f3b'], ['#9b5cff', '#101040']];
 
 function svgCover(i, label) {
@@ -22,17 +25,19 @@ function mkId(i) {
   return s.slice(0, 22);
 }
 
-export function buildCatalog() {
+export function buildCatalog(lang = 'es') {
   const out = [];
   for (let i = 0; i < 40; i++) {
-    const name = `${NOUN[i % NOUN.length]} ${ADJ[(i * 5 + 3 + Math.floor(i / 16)) % ADJ.length]}`;
-    const artist = ARTISTS[i % ARTISTS.length];
+    const adj = (i * 5 + 3 + Math.floor(i / 16)) % ADJ.length;
+    const noun = i % NOUN.length;
+    const name = lang === 'en' ? `${EN_ADJ[adj]} ${EN_NOUN[noun]}` : `${NOUN[noun]} ${ADJ[adj]}`;
+    const artist = (lang === 'en' ? EN_ARTISTS : ARTISTS)[i % ARTISTS.length];
     const id = mkId(i);
     const img = svgCover(i, name[0]);
     out.push({
       id, uri: `spotify:track:${id}`, type: 'track', name,
       artists: [{ name: artist }],
-      album: { name: `Álbum ${i % 7 + 1}`, images: [{ url: img, width: 640 }, { url: img, width: 300 }, { url: img, width: 64 }] },
+      album: { name: `${lang === 'en' ? 'Album' : 'Álbum'} ${i % 7 + 1}`, images: [{ url: img, width: 640 }, { url: img, width: 300 }, { url: img, width: 64 }] },
       duration_ms: (120 + ((i * 37) % 121)) * 1000,
       explicit: i % 9 === 4,
     });
@@ -58,13 +63,13 @@ class Resp {
 const err = (status, message, reason) => new Resp(status, { error: { status, message, ...(reason ? { reason } : {}) } });
 
 export function createMock({ now = Date.now, speed = 1 } = {}) {
-  const catalog = buildCatalog();
+  const catalog = buildCatalog(process.env.SPOTIFY_MOCK_CATALOG);
   const byId = new Map(catalog.map((t) => [t.id, t]));
   const S = {
     speed,
     deviceConnected: true,
     active: false,
-    devices: [{ id: 'mockdev1', name: 'Altavoz salón', type: 'Speaker', volume_percent: 60 }],
+    devices: [{ id: 'mockdev1', name: process.env.SPOTIFY_MOCK_CATALOG === 'en' ? 'Living room speaker' : 'Altavoz salón', type: 'Speaker', volume_percent: 60 }],
     current: null, playing: false, progressMs: 0, ts: now(),
     queue: [], filler: [], fillerIdx: 0, hasFiller: false,
     limitedUntil: 0, accessToken: 'mock-access-0', tokenN: 0, refreshValid: true,
