@@ -68,6 +68,7 @@ export function Party({ st, setState, online }: { st: any; setState: (f: any) =>
 function Now({ st, setState }: any) {
   const np = st.nowPlaying; const s = st.settings;
   const own = np?.fromQueue?.addedBy.id === st.me.id;
+  const mine = st.queue.findIndex((q: any) => q.mine && !q.fed);
   const [busy, setBusy] = useState(false);
   const likeBusy = useRef(false);
   const celebrated = useRef<string | null>(null);
@@ -102,40 +103,43 @@ function Now({ st, setState }: any) {
   };
 
   return (
-    <section aria-label="Ahora suena" className="mt-4">
-      <div className="flex items-end gap-4">
+    <section aria-label="Ahora suena" className="mt-4 lg:grid lg:grid-cols-[46%_minmax(0,1fr)] lg:gap-x-4">
+      <div className="flex items-center gap-3 lg:contents">
         <AnimatePresence mode="popLayout" initial={false}>
-          <motion.div key={np?.trackId || 'none'} initial={{ opacity: 0, rotate: -8, scale: 0.85 }} animate={{ opacity: 1, rotate: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={{ type: 'spring', stiffness: 200, damping: 20 }} className="relative w-[46%] shrink-0 rounded-lg">
+          <motion.div key={np?.trackId || 'none'} initial={{ opacity: 0, rotate: -8, scale: 0.85 }} animate={{ opacity: 1, rotate: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={{ type: 'spring', stiffness: 200, damping: 20 }} className="relative shrink-0 rounded-lg max-lg:w-[34%] lg:col-start-1 lg:row-start-1">
             <Cover src={np?.image} className="w-full rounded-lg" />
             {own && <BorderBeam size={90} duration={4} borderWidth={4} colorFrom="#fff" colorTo="#fff" />}
           </motion.div>
         </AnimatePresence>
+        <div className="min-w-0 flex-1 lg:col-span-2 lg:row-start-2">
+          <p className="flex items-center gap-2 font-semibold lg:mt-5"><Eq playing={!!np?.isPlaying} />{own ? '¡Suena tu canción!' : np && !np.isPlaying ? 'En pausa' : 'Ahora suena'}</p>
+          <h1 className="poster mt-1 text-[clamp(1.75rem,8.5vw,2.4rem)] break-words max-lg:line-clamp-2 lg:text-[clamp(2.6rem,13vw,4.25rem)]">{np ? np.name : 'Nada suena todavía'}</h1>
+          <p className="mt-1 leading-snug font-semibold lg:mt-2 lg:text-lg lg:leading-snug">{np ? artists(np.artists) : 'Añade una canción a la cola'}</p>
+          {np && <p className="leading-snug">{own ? 'La has pedido tú' : np.fromQueue ? `Pedida por ${np.fromQueue.addedBy.name}` : 'Relleno: playlist del anfitrión'}</p>}
+          {!own && mine >= 0 && <p className="font-semibold lg:hidden">Tu canción: {mine === 0 ? 'la siguiente' : `n.º ${mine + 1}`}</p>}
+        </div>
+      </div>
+      {np && <div className="mt-4 lg:col-span-2"><Progress np={np} scale={st.timeScale} /></div>}
+      <div className="mt-3 flex items-center gap-2 empty:hidden lg:contents">
         {np && (
           <motion.button type="button" whileTap={{ scale: 0.9 }} onClick={like} disabled={own} aria-pressed={own ? undefined : !!np.liked}
-            className={cn('flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 self-stretch rounded-lg border-2 border-song-ink disabled:cursor-default', np.liked || own ? 'bg-song-ink text-song-text' : 'hover:bg-song-ink/10')}>
+            className={cn('flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-full border-2 border-song-ink px-3 disabled:cursor-default lg:col-start-2 lg:row-start-1 lg:gap-2 lg:rounded-lg lg:px-0', np.liked || own ? 'bg-song-ink text-song-text' : 'hover:bg-song-ink/10')}>
             <span className="sr-only">{own ? 'Likes a tu canción: ' : np.liked ? 'Quitar me gusta, likes: ' : 'Me gusta esta canción, likes: '}</span>
-            <Heart className={cn('size-9', (np.liked || own) && 'fill-current')} aria-hidden="true" />
-            <motion.span key={np.likes} initial={{ scale: 1.5 }} animate={{ scale: 1 }} className="poster text-5xl tabular-nums">{np.likes || 0}</motion.span>
+            <Heart className={cn('size-5 lg:size-9', (np.liked || own) && 'fill-current')} aria-hidden="true" />
+            <motion.span key={np.likes} initial={{ scale: 1.5 }} animate={{ scale: 1 }} className="poster text-xl tabular-nums lg:text-5xl">{np.likes || 0}</motion.span>
           </motion.button>
         )}
-      </div>
-      <p className="mt-5 flex items-center gap-2 font-semibold"><Eq playing={!!np?.isPlaying} />{own ? '¡Suena tu canción!' : np && !np.isPlaying ? 'En pausa' : 'Ahora suena'}</p>
-      <h1 className="poster mt-1 text-[clamp(2.6rem,13vw,4.25rem)] break-words">{np ? np.name : 'Nada suena todavía'}</h1>
-      <p className="mt-2 text-lg leading-snug font-semibold">{np ? artists(np.artists) : 'Añade una canción a la cola'}</p>
-      {np && <p className="leading-snug">{own ? 'La has pedido tú' : np.fromQueue ? `Pedida por ${np.fromQueue.addedBy.name}` : 'Relleno: playlist del anfitrión'}</p>}
-      {np && <div className="mt-4"><Progress np={np} scale={st.timeScale} /></div>}
-      {(showPause || showSkip) && (
-        <div className="mt-4 flex gap-3">
-          {showPause && <Button variant="inkline" size="lg" className="min-w-0 flex-1 px-3" onClick={pause} disabled={off || (s.pauseMode === 'direct' && cd > 0)}>{np?.isPlaying ? <Pause className="fill-current" aria-hidden="true" /> : <Play className="fill-current" aria-hidden="true" />}{np?.isPlaying ? 'Pausa' : 'Seguir'}</Button>}
+        {(showPause || showSkip) && <div className="contents lg:col-span-2 lg:mt-4 lg:flex lg:gap-3">
+          {showPause && <Button variant="inkline" size="lg" className="min-w-0 flex-1 max-lg:gap-1 max-lg:px-1 max-lg:text-base lg:px-3" onClick={pause} disabled={off || (s.pauseMode === 'direct' && cd > 0)}>{np?.isPlaying ? <Pause className="fill-current" aria-hidden="true" /> : <Play className="fill-current" aria-hidden="true" />}{np?.isPlaying ? 'Pausa' : 'Seguir'}</Button>}
           {showSkip && (
-            <Button variant="ink" size="lg" className="min-w-0 flex-1 px-3 tabular-nums" onClick={skip} disabled={off || (s.skipMode === 'direct' && cd > 0)} aria-pressed={s.skipMode === 'vote' ? !!st.me.skipVoted : undefined}>
+            <Button variant="ink" size="lg" className="min-w-0 flex-1 max-lg:gap-1 max-lg:px-1 max-lg:text-base lg:px-3 tabular-nums" onClick={skip} disabled={off || (s.skipMode === 'direct' && cd > 0)} aria-pressed={s.skipMode === 'vote' ? !!st.me.skipVoted : undefined}>
               <SkipForward className="fill-current" aria-hidden="true" />
               {s.skipMode === 'vote' ? `${st.me.skipVoted ? 'Votado' : 'Saltar'} ${np ? np.skipVotes : 0}/${np ? np.skipNeeded : 0}` : 'Saltar'}
             </Button>
           )}
-        </div>
-      )}
-      {note && <p className="mt-2 font-semibold tabular-nums">Espera {cd} s para volver a usar los controles</p>}
+        </div>}
+      </div>
+      {note && <p className="mt-2 font-semibold tabular-nums lg:col-span-2">Espera {cd} s para volver a usar los controles</p>}
     </section>
   );
 }
