@@ -200,7 +200,7 @@ try {
   await step('arrastrar con ratón (dnd kit)', async () => {
     const h = a.locator('[data-grip]'); await h.first().waitFor(); const b = await titles();
     const i = b.length - (await h.count()); const p = await h.nth(0).boundingBox(); const q = await h.nth(2).boundingBox();
-    await a.mouse.move(p.x + 10, p.y + 20); await a.mouse.down(); await a.mouse.move(p.x + 10, p.y + 40, { steps: 4 }); await a.mouse.move(q.x + 10, q.y + 24, { steps: 14 }); await a.waitForTimeout(400); await a.mouse.up(); await a.waitForTimeout(1200);
+    await a.mouse.move(p.x + 10, p.y + 20); await a.mouse.down(); await a.mouse.move(p.x + 10, p.y + 40, { steps: 4 }); /* soltar claramente pasado el centro de la fila destino: justo en el centro, la detección por centro de dnd kit queda en el límite entre dos puestos */ await a.mouse.move(q.x + 10, q.y + q.height * 0.85, { steps: 14 }); await a.waitForTimeout(400); await a.mouse.up(); await a.waitForTimeout(1200);
     const c = await titles(); if (c[i + 2] !== b[i]) throw new Error(`${b.join()} -> ${c.join()}`);
   });
   await step('reordenar con teclado (dnd kit)', async () => {
