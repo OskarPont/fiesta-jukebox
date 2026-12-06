@@ -199,10 +199,14 @@ try {
   await step('deslizador con teclado', async () => { await a.getByRole('button', { name: 'Ajustes de la fiesta' }).click(); const s = a.getByRole('slider', { name: 'Canciones por invitado' }); await s.waitFor(); /* al cambiar de vista el panel lleva el foco a #main a los 30 ms: esperarlo para que no robe el foco al deslizador */ await poll(a, async () => a.evaluate(() => document.activeElement?.id === 'main'), 'El foco no llegó al contenido'); await s.press('ArrowRight'); await poll(a, async () => (await d.admin('GET', 'admin/status')).settings.maxQueuedPerGuest === 9, 'No se guardó el límite'); });
   await a.getByRole('button', { name: 'En directo' }).first().click();
   await step('arrastrar con ratón (dnd kit)', async () => {
-    const h = a.locator('[data-grip]'); await h.first().waitFor(); const b = await titles();
-    const i = b.length - (await h.count()); const p = await h.nth(0).boundingBox(); const q = await h.nth(2).boundingBox();
-    await a.mouse.move(p.x + 10, p.y + 20); await a.mouse.down(); await a.mouse.move(p.x + 10, p.y + 40, { steps: 4 }); /* soltar claramente pasado el centro de la fila destino: justo en el centro, la detección por centro de dnd kit queda en el límite entre dos puestos */ await a.mouse.move(q.x + 10, q.y + q.height * 0.85, { steps: 14 }); await a.waitForTimeout(400); await a.mouse.up(); await a.waitForTimeout(1200);
-    const c = await titles(); if (c[i + 2] !== b[i]) throw new Error(`${b.join()} -> ${c.join()}`);
+    // Se comprueba por nombres y no por puestos: la primera de la cola puede pasar a Spotify durante el paso, perder su asa y mover todos los índices.
+    const h = a.locator('[data-grip]'); await h.first().waitFor();
+    const name = async (g) => (await g.getAttribute('aria-label')).replace(/^Mover /, '');
+    const moved = await name(h.nth(0)); const target = await name(h.nth(2)); const b = await titles();
+    const p = await h.nth(0).boundingBox(); const q = await h.nth(2).boundingBox();
+    // la fila arrastrada queda justo encima de la de destino: mismo punto de agarre en las dos asas
+    await a.mouse.move(p.x + 10, p.y + 20); await a.mouse.down(); await a.mouse.move(p.x + 10, p.y + 40, { steps: 4 }); await a.mouse.move(q.x + 10, q.y + 20, { steps: 14 }); await a.waitForTimeout(400); await a.mouse.up(); await a.waitForTimeout(1200);
+    const c = await titles(); if (c.indexOf(moved) !== c.indexOf(target) + 1) throw new Error(`${moved} tras ${target}: ${b.join()} -> ${c.join()}`);
   });
   await step('reordenar con teclado (dnd kit)', async () => {
     const b = await titles(); const h = a.locator('[data-grip]'); const i = b.length - (await h.count());
