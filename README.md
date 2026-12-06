@@ -2,110 +2,120 @@
 
 # fiesta<span>.</span>
 
-**El jukebox colaborativo para tus fiestas.**<br>
-Tus invitados escanean un QR y ponen música en tu Spotify desde el móvil: sin app, sin cuenta, sin pasarse el móvil.
+**A self-hosted party jukebox for Spotify.**<br>
+Your guests scan a QR code and add songs to *your* Spotify from their phones: no app, no account, no passing your phone around.
 
 [![CI](https://github.com/OskarPont/fiesta-jukebox/actions/workflows/ci.yml/badge.svg)](https://github.com/OskarPont/fiesta-jukebox/actions/workflows/ci.yml)
-![Node 26 LTS](https://img.shields.io/badge/node-26%20LTS-3c873a)
-![Spotify Premium](https://img.shields.io/badge/Spotify-Premium-1db954)
-[![Licencia MIT](https://img.shields.io/badge/licencia-MIT-blue)](LICENSE)
+![Node 26](https://img.shields.io/badge/node-26-3c873a)
+![Self-hosted](https://img.shields.io/badge/self--hosted-Docker-2496ed)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+**English** · [Español](README.es.md)
 
 <br>
 
-<img src="docs/capturas/pantalla-resumen.jpg" alt="Pantalla de la fiesta en la TV: lo que suena, la cola, el QR con el PIN y el resumen de la noche" width="100%">
-
-<sub>La pantalla en la tele: lo que suena, lo que viene, el QR para entrar y el resumen de la noche.</sub>
+<img src="docs/screenshots/en/hero.png" alt="fiesta on a TV showing the song playing, the queue and a QR code to join, next to a guest's phone with the queue and votes" width="100%">
 
 </div>
 
 ---
 
-## Cómo funciona
+## Why does this exist if Spotify already has Jam?
 
-1. **Tú** abres el panel, conectas tu Spotify Premium y empiezas la fiesta.
-2. **La tele** muestra lo que suena, la cola y un QR con un PIN de 4 cifras.
-3. **Tus invitados** escanean, ponen su nombre y ya pueden buscar canciones, votar las que quieren antes y dar like a lo que suena.
+[Spotify Jam](https://support.spotify.com/us/article/jam/) is great when everyone at the party uses Spotify and trusts each other with the remote. A real party is messier: some guests use another app, some won't log in to anything, and one person always tries to skip every song they don't like.
 
-Todo se actualiza al instante en todos los móviles, en la tele y en tu panel.
+fiesta is built for that party:
 
-## Capturas
+| | Spotify Jam | fiesta |
+|---|---|---|
+| **To join, guests need** | the Spotify app and a Spotify account (a free account works in person) | a phone browser: scan the QR, type the 4-digit PIN and a name |
+| **What gets played next** | the order songs were added in, which the host can rearrange | **guests vote**, so the songs people want go first. The host can also switch to first-come, first-served |
+| **Skipping** | anyone can skip, or only the host | anyone, **by vote** (a share or a fixed number of guests), or only the host |
+| **Keeping it fair** | — | a **limit per guest**, cooldowns between requests, no repeats for N minutes, a maximum song length, explicit songs on or off |
+| **The room sees** | what's playing on the speaker | a **TV screen** with what's playing, what's coming up and the QR to join |
+| **The host can** | remove people, allow or block playback control | everything Jam does, plus pin a song as next, reorder, remove, ban, change the PIN, close the queue and save rule presets |
+| **After the party** | — | a **summary of the night** (song of the night, DJ of the night, top songs) and a Spotify **playlist** of what worked |
+| **Runs on** | Spotify's servers | **your own server**, with your data in one folder |
 
-> Las capturas son de la versión anterior al rediseño.
+What's the same: you still need **Spotify Premium** on the host account, because Spotify only lets Premium accounts control playback.
 
-### En el móvil de los invitados
+<sub>Jam facts are from Spotify's [support page](https://support.spotify.com/us/article/jam/) and [launch announcement](https://newsroom.spotify.com/2023-09-26/spotify-jam-personalized-collaborative-listening-session-free-premium-users/), checked in December 2026. If something changed, a PR is welcome.</sub>
+
+## How it works
+
+1. **You** open the host panel, connect your Spotify Premium account and start a party.
+2. **The TV** shows what's playing, the queue and a QR code with a 4-digit PIN.
+3. **Your guests** scan it, type a name, and can now search songs, vote for what plays next and like what's on.
+
+Everything updates live on every phone, on the TV and in your panel.
+
+## Screenshots
 
 <table>
   <tr>
-    <td align="center" width="25%"><img src="docs/capturas/invitado-tu-cancion.png" alt="Suena la canción del invitado: «¡Suena tu canción!» y los likes en vivo"><br><sub><b>¡Suena tu canción!</b><br>Su momento, con los likes en vivo</sub></td>
-    <td align="center" width="25%"><img src="docs/capturas/invitado-busqueda.png" alt="Búsqueda de canciones con resultados"><br><sub><b>Busca y añade</b><br>Con el teclado abierto y una mano</sub></td>
-    <td align="center" width="25%"><img src="docs/capturas/invitado-ayuda.png" alt="Panel «Cómo funciona» con las reglas de la fiesta"><br><sub><b>Cómo funciona</b><br>Las reglas, con las cifras reales</sub></td>
-    <td align="center" width="25%"><img src="docs/capturas/despedida.png" alt="Tarjeta de despedida con el resumen de la noche"><br><sub><b>Despedida</b><br>Canción y DJ de la noche, y tu noche</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/en/guest-party.png" alt="Guest view on a phone: now playing, likes and the queue with votes"><br><sub><b>The party</b><br>Now playing, the queue and your votes</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/en/guest-your-song.png" alt="The guest's song is playing, with live likes"><br><sub><b>Your song is playing!</b><br>Your moment, with live likes</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/en/guest-search.png" alt="Searching for a song on the phone"><br><sub><b>Search and add</b><br>One hand, keyboard open</sub></td>
   </tr>
 </table>
 
+<p align="center"><img src="docs/screenshots/en/tv.jpg" alt="The TV screen: now playing, up next, the QR code and the PIN" width="100%"><br><sub><b>On the TV</b>: readable from across the room, and it takes its colours from the album cover.</sub></p>
+
+<p align="center"><img src="docs/screenshots/en/host-live.png" alt="The host panel on a laptop: playback, the queue, the PIN and the guests" width="100%"><br><sub><b>Your panel</b>: playback, the queue, guests and the party rules.</sub></p>
+
 <details>
-<summary><b>Ver la pantalla principal entera</b> (lo que suena, la cola con tus puestos y el historial)</summary>
+<summary><b>More screenshots</b>: guest on a laptop, the host panel on a phone and the farewell card</summary>
 <br>
-<p align="center"><img src="docs/capturas/invitado-cola.png" alt="Pantalla principal del invitado con lo que suena, controles, búsqueda y la cola" width="320"></p>
+<p align="center"><img src="docs/screenshots/en/guest-desktop.png" alt="Guest view on a laptop, in two columns" width="100%"></p>
+<p align="center">
+  <img src="docs/screenshots/en/host-mobile.png" alt="The host panel on a phone" width="300">
+  &nbsp;
+  <img src="docs/screenshots/en/farewell.png" alt="The farewell card with the summary of the night" width="300">
+</p>
 </details>
 
-### En la tele
+## Features
 
-<p align="center"><img src="docs/capturas/pantalla.jpg" alt="Pantalla de la TV con lo que suena, «A continuación», el QR y el PIN" width="100%"></p>
+**For guests**
+- Join with a QR code and a PIN. No app, no account.
+- Search songs and add them to the queue, up to the limit you set.
+- **Vote ↑** to move a song up, and **like ♥** what's playing.
+- See where your song is in the queue, and get a **"Your song is playing!"** moment when it's on.
+- Skip or pause, if you allow it: directly, by vote, or host only.
+- A "How it works" sheet with your party's actual rules. When the party ends, a **farewell card** with the summary of the night.
+- English and Spanish, picked from the browser language, with a switch.
 
-### En tu panel
+**On the TV**
+- Now playing, up next, the QR code and the PIN, readable from a few metres away.
+- The screen takes its colours from the album cover.
+- Optional: a **summary of the night** strip with the song of the night, the DJ of the night and the top 3.
 
-<p align="center"><img src="docs/capturas/panel-escritorio.png" alt="Panel del anfitrión en escritorio: reproducción, cola, fiesta con PIN y QR, invitados e historial" width="100%"></p>
+**For you, the host**
+- A live view with playback and the queue on top, and every rule one tap away.
+- **Presets** for different kinds of party (a house party, a big party, a quiet dinner…): edit them, add your own, or restore the defaults.
+- Pin a song as next (everyone sees the pin), reorder the queue by dragging or with the keyboard, remove songs or clear the queue.
+- Guests: search, kick, ban and unban. Change the PIN, and sign everyone out if you need to.
+- **Past parties** with their summary, and **"Create playlist"** on Spotify with what worked best.
+- Keyboard shortcuts (press <kbd>?</kbd> in the panel).
 
-## Qué incluye
+## Try it locally (no Spotify needed)
 
-**Para los invitados**
-- Entrar con un QR y un PIN, sin app ni cuenta.
-- Buscar canciones y ponerlas en la cola, con un cupo por persona que tú decides.
-- **Votar con ↑** para que una canción suene antes, y **dar ♥** a la que está sonando.
-- Ver en qué puesto va su canción y vivir **«¡Suena tu canción!»** cuando le toca.
-- Saltar o pausar si tú lo permites: directo, por votos o solo tú.
-- Una ayuda «Cómo funciona» con las reglas de tu fiesta y, al terminar, una **despedida** con el resumen de la noche.
-
-**En la tele**
-- Lo que suena, «A continuación», el QR y el PIN, legibles a varios metros.
-- El color de la pantalla sigue a la carátula que suena.
-- Opcional: una franja con el **resumen de la noche**, con la canción y el DJ de la noche y el Top 3.
-
-**Para ti, el anfitrión**
-- Un **modo fiesta**: arriba la reproducción y la cola, y cada ajuste dentro de su tarjeta.
-- Reordenar la cola (arrastrando o con el teclado), subir canciones, quitarlas o vaciarla, todo **con deshacer**.
-- Invitados con buscador, expulsar, banear y desbanear.
-- Historial de cada fiesta con resumen, y **«Crear playlist»** en Spotify con lo que mejor funcionó.
-- Atajos de teclado (pulsa <kbd>?</kbd> en el panel).
-
-## Requisitos
-
-- Una cuenta de **Spotify Premium**: Spotify no deja controlar la reproducción sin Premium.
-- Un servidor con **Docker** y un dominio con **HTTPS** delante (Caddy, Nginx, Traefik…).
-- Para probarlo en tu ordenador basta con **Node 26** (la LTS actual): hay un modo con Spotify simulado.
-
-## Pruébalo en local (sin Spotify)
+With [Node 26](https://nodejs.org/):
 
 ```bash
+git clone https://github.com/OskarPont/fiesta-jukebox.git
+cd fiesta-jukebox
 npm ci
-npm run build
-SPOTIFY_MOCK=1 ADMIN_KEY=una-clave-local COOKIE_SECRET=un-secreto-local-de-32-caracteres npm start
+npm run demo
 ```
 
-Abre `http://127.0.0.1:3000/fiesta/admin/` y entra con la clave. Pulsa «Conectar Spotify» (en modo simulado conecta al momento) y empieza una fiesta.
+This starts a demo party with a **simulated Spotify** and a few fake guests who add, vote and like songs on their own. The terminal prints the links for the guest view, the host panel (with its key) and the TV screen.
 
-| Parte | Dirección |
-|---|---|
-| Invitados | `/fiesta/` |
-| Panel del anfitrión | `/fiesta/admin/` |
-| Pantalla (TV o proyector) | `/fiesta/pantalla/` |
+## Self-host it
 
-> En PowerShell, define las variables con `$env:SPOTIFY_MOCK='1'` (y las demás igual) antes de `npm start`.
+You need a **Spotify Premium** account, a server with **Docker**, and a domain with **HTTPS** in front (Caddy, Nginx, Traefik…).
 
-## Instálalo en tu servidor
-
-1. **Descarga y configura**
+1. **Download and configure**
 
    ```bash
    git clone https://github.com/OskarPont/fiesta-jukebox.git
@@ -113,31 +123,34 @@ Abre `http://127.0.0.1:3000/fiesta/admin/` y entra con la clave. Pulsa «Conecta
    cp .env.example .env
    ```
 
-   Rellena `.env`:
-   - Genera `ADMIN_KEY` y `COOKIE_SECRET` con `openssl rand -base64 32`, dos valores distintos.
-   - Pon tu `PUBLIC_URL`, por ejemplo `https://tu-dominio.com/fiesta`.
+   In `.env`:
+   - Set `ADMIN_KEY` and `COOKIE_SECRET` to two different values from `openssl rand -base64 32`.
+   - Set `PUBLIC_URL`, for example `https://your-domain.com/fiesta`.
 
-   El servidor no arranca si falta algo o si las claves son demasiado cortas.
+   The server refuses to start if something is missing or a key is too short.
 
-2. **Arranca**
+2. **Start it**
 
    ```bash
    docker compose up -d --build
    ```
 
-   El contenedor solo escucha en `127.0.0.1:3000`, así que no queda expuesto a internet.
+   The container only listens on `127.0.0.1:3000`, so it isn't exposed to the internet.
 
-3. **Pon HTTPS delante.** Ejemplo con Caddy, que consigue el certificado solo:
+3. **Put HTTPS in front.** With Caddy, which gets the certificate by itself:
 
    ```
-   tu-dominio.com {
+   your-domain.com {
        reverse_proxy /fiesta* 127.0.0.1:3000
    }
    ```
 
-   Con Nginx, desactiva el buffer para que el tiempo real funcione (`proxy_buffering off;`) y pasa `X-Forwarded-For`. Si tu proxy no está en la misma máquina ni en una red privada, pon su IP en `TRUST_PROXY`.
+   With Nginx:
+   - turn off buffering so live updates work (`proxy_buffering off;`);
+   - pass `X-Forwarded-For`;
+   - if your proxy is not on the same machine or a private network, put its IP in `TRUST_PROXY`.
 
-   Si usas una red de Docker propia, por ejemplo la de Nginx Proxy Manager, crea un `docker-compose.override.yml` (está en `.gitignore`):
+   If you use your own Docker network, for example Nginx Proxy Manager's, create a `docker-compose.override.yml` (it's in `.gitignore`):
 
    ```yaml
    services:
@@ -148,47 +161,60 @@ Abre `http://127.0.0.1:3000/fiesta/admin/` y entra con la clave. Pulsa «Conecta
      proxy: { external: true, name: nginx-proxy-manager_default }
    ```
 
-4. **Conecta Spotify.**
-   - En <https://developer.spotify.com/dashboard>, crea una app con tu cuenta Premium.
-   - Añade como *Redirect URI* exactamente `<PUBLIC_URL>/api/spotify/callback`.
-   - En el panel (`/fiesta/admin/`), pega el *Client ID* y el *Client Secret* y pulsa «Conectar Spotify».
+4. **Connect Spotify**
+   - In the [Spotify developer dashboard](https://developer.spotify.com/dashboard), create an app with your Premium account.
+   - Add exactly `<PUBLIC_URL>/api/spotify/callback` as a *Redirect URI*.
+   - In the host panel (`/fiesta/admin/`), paste the *Client ID* and *Client Secret* and press "Connect Spotify".
 
-   Las credenciales y los tokens se guardan en el volumen de datos, con permisos `600`, nunca en el repositorio.
+   Credentials and tokens are stored in the data volume with `600` permissions, never in the repository.
 
-5. **¡A bailar!**
-   - Abre Spotify en el altavoz o el ordenador de la fiesta y elígelo como dispositivo en el panel.
-   - Pulsa «Empezar fiesta».
-   - Abre la pantalla en la tele para que todos vean el QR.
+5. **Party**
+   - Open Spotify on the speaker or computer for the party, and pick it as the device in the panel.
+   - Start a party.
+   - Open `/fiesta/pantalla/` on the TV so everyone can see the QR code.
 
-## Seguridad
+| Part | Path |
+|---|---|
+| Guests | `/fiesta/` |
+| Host panel | `/fiesta/admin/` |
+| TV screen | `/fiesta/pantalla/` |
 
-- **Panel:** se protege con `ADMIN_KEY`, con límite de intentos, y una cookie firmada `HttpOnly` de 30 días. Para cerrar todas las sesiones de admin, cambia `COOKIE_SECRET`.
-- **Invitados:** entran con un PIN de 4 cifras que cambia en cada fiesta. Hay límite de intentos por IP y un bloqueo global si se acumulan fallos. Si sospechas algo, genera un PIN nuevo desde el panel.
-- **Baneos:** banear a alguien invalida su sesión, pero con el PIN podría volver a entrar con otra. Tras un baneo, cambia el PIN. Si te equivocas, puedes desbanear desde su menú.
-- **Peticiones:** las que hacen cambios solo se aceptan en JSON y desde tu propio origen. Hay una CSP estricta y no se genera HTML con datos de los usuarios.
-- **Contenedor:** corre sin root, con el sistema de archivos de solo lectura (salvo `data/`) y sin capacidades extra.
-- **Copias de seguridad:** los datos (fiestas e historial, ajustes y acceso a Spotify) viven en el volumen `fiesta-data`. Copia de seguridad: `docker compose cp fiesta:/app/data ./copia-fiesta`, y guárdala en un sitio privado.
+## Security
 
-Para avisar de un fallo de seguridad, mira [SECURITY.md](SECURITY.md).
+- **Host panel:** protected by `ADMIN_KEY`, with rate limiting and a signed `HttpOnly` cookie that lasts 30 days. To sign out every host session, change `COOKIE_SECRET`.
+- **Guests:**
+  - They join with a 4-digit PIN that changes every party.
+  - There are per-IP attempt limits and a global lockout after repeated failures.
+  - If something looks wrong, generate a new PIN from the panel.
+- **Bans:** banning someone ends their session, but with the PIN they could join again under another name. Change the PIN after a ban.
+- **Requests:**
+  - Requests that change something are only accepted as JSON and from your own origin.
+  - There is a strict CSP, and no HTML is built from user data.
+- **Container:** runs as non-root, with a read-only filesystem (except `data/`) and no extra capabilities.
+- **Backups:** everything (parties, history, settings and the Spotify connection) lives in the `fiesta-data` volume. To back it up, run `docker compose cp fiesta:/app/data ./fiesta-backup` and keep the copy somewhere private.
 
-## Por dentro
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
-- **Node 26 + Fastify**, con un frontend en JavaScript sin paso de build.
-- **Tiempo real con SSE**: los móviles, la tele y el panel se enteran de cada cambio al momento.
-- **Estado en JSON** dentro de `data/`, sin base de datos.
-- Diseño documentado en [DESIGN.md](DESIGN.md) y producto en [PRODUCT.md](PRODUCT.md).
+## Under the hood
 
-## Tests
+- **Server:** Node 26 and Fastify.
+- **Live updates:** Server-Sent Events, so phones, the TV and the panel hear about every change at once.
+- **Storage:** state is saved as JSON in `data/`. There is no database to run.
+- **Web app:** React, Vite, Tailwind and Radix, accessible with the keyboard and screen readers. Every view is checked with axe in the end-to-end tests.
+- **Docs:** the design system is in [DESIGN.md](DESIGN.md) and the product notes are in [PRODUCT.md](PRODUCT.md).
+
+## Development
 
 ```bash
-npm test                          # unitarios (sin red)
+npm test                      # unit tests (no network)
 npm run typecheck && npm run build
 npx playwright install chromium
-npm run e2e                       # navegador, accesibilidad (axe) y Spotify simulado
+npm run e2e                   # browser tests with accessibility checks and a simulated Spotify
+npm run screenshots           # regenerate the screenshots in docs/screenshots
 ```
 
-También puedes ver la interfaz con una fiesta de ejemplo (`npm run demo`) o las piezas sueltas (`npm run storybook`).
+Issues and pull requests are welcome.
 
-## Licencia
+## License
 
 [MIT](LICENSE)
