@@ -1,5 +1,6 @@
 // API, reloj del servidor y tiempo real. La raíz sale de <meta name="fiesta-base"> (vale con cualquier BASE_PATH).
 import { useEffect, useRef, useState } from 'react';
+import { t } from '@/lib/i18n';
 
 const meta = document.querySelector<HTMLMetaElement>('meta[name="fiesta-base"]')?.content ?? './';
 export const BASE = new URL(meta, document.baseURI).pathname;
@@ -15,10 +16,10 @@ export async function api<T = any>(path: string, method: 'GET' | 'POST' | 'PUT' 
   let res: Response;
   try {
     res = await fetch(API + path, { method, credentials: 'same-origin', headers: send ? { 'Content-Type': 'application/json' } : {}, body: send ? JSON.stringify(body ?? {}) : undefined });
-  } catch { throw new ApiError(0, 'network', 'Sin conexión. Revisa tu internet.'); }
+  } catch { throw new ApiError(0, 'network', t('common.offline')); }
   let data: any = null;
   try { data = await res.json(); } catch { /* sin cuerpo */ }
-  if (!res.ok) throw new ApiError(res.status, data?.error, data?.message || 'Algo ha fallado. Prueba otra vez.');
+  if (!res.ok) throw new ApiError(res.status, data?.error, data?.message || t('common.somethingWentWrongTryAgain'));
   return data;
 }
 
@@ -87,15 +88,12 @@ export function useTick(ms = 250) {
   useEffect(() => { const t = setInterval(() => { if (!document.hidden) set((n) => n + 1); }, ms); return () => clearInterval(t); }, [ms]);
 }
 
-export const store = {
-  get(k: string) { try { return localStorage.getItem(k); } catch { return null; } },
-  set(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* sin almacenamiento */ } },
-};
+export { store } from './store';
 export const fmtTime = (ms: number) => { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
-export const fmtAgo = (ts: number) => { const m = Math.round((serverTime() - ts) / 60000); return m < 1 ? 'ahora' : m < 60 ? `hace ${m} min` : `hace ${Math.floor(m / 60)} h`; };
+export const fmtAgo = (ts: number) => { const m = Math.round((serverTime() - ts) / 60000); return m < 1 ? t('common.justNow') : m < 60 ? t('common.minAgo', { m }) : t('common.hrAgo', { hours: Math.floor(m / 60) }); };
 export const artists = (a?: string[]) => (a || []).join(', ');
-export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-export const likesVotes = (l: number, v: number) => `${plural(l, 'like', 'likes')} · ${plural(v, 'voto', 'votos')}`;
+export const plural = (n: number, key: 'songs' | 'votes' | 'likes' | 'requests' | 'results') => t(`common.${key}`, { n });
+export const likesVotes = (l: number, v: number) => `${plural(l, 'likes')} · ${plural(v, 'votes')}`;
 export async function copyText(t: string) {
   if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(t);
   const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); document.execCommand('copy'); a.remove();

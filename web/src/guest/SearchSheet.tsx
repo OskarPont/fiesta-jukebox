@@ -1,3 +1,4 @@
+import { t as tr } from '@/lib/i18n';
 import { useEffect, useRef, useState } from 'react';
 import { Command as Cmdk } from 'cmdk';
 import { Dialog as D } from 'radix-ui';
@@ -10,14 +11,14 @@ import { Button } from '@/components/ui/button';
 
 type Kind = 'add' | 'done' | 'wait' | 'no';
 function stateOf(t: any, st: any, pending: Set<string>): { kind: Kind; note: string } {
-  if (pending.has(t.trackId) || st.queue.some((q: any) => q.trackId === t.trackId)) return { kind: 'done', note: 'Ya en la cola' };
-  if (t.blocked === 'explicit') return { kind: 'no', note: 'No se admiten explícitas' };
-  if (t.blocked === 'long') return { kind: 'no', note: `Dura más de ${st.settings.maxDurationMin} min` };
-  if (t.recentlyPlayed) return { kind: 'no', note: 'Sonó hace poco' };
-  if (!st.settings.allowAdd) return { kind: 'no', note: 'Cola cerrada' };
-  if (st.me.quota <= 0) return { kind: 'no', note: 'Límite alcanzado' };
+  if (pending.has(t.trackId) || st.queue.some((q: any) => q.trackId === t.trackId)) return { kind: 'done', note: tr('guest.alreadyInTheQueue') };
+  if (t.blocked === 'explicit') return { kind: 'no', note: tr('guest.explicitBlocked') };
+  if (t.blocked === 'long') return { kind: 'no', note: tr('guest.longerThanMin', { maxDurationMin: st.settings.maxDurationMin }) };
+  if (t.recentlyPlayed) return { kind: 'no', note: tr('guest.playedRecently') };
+  if (!st.settings.allowAdd) return { kind: 'no', note: tr('guest.queueClosed') };
+  if (st.me.quota <= 0) return { kind: 'no', note: tr('guest.limitReached') };
   const cd = Math.max(0, Math.ceil((st.me.addCooldownUntil - serverTime()) / 1000));
-  return cd > 0 ? { kind: 'wait', note: `Espera ${cd} s` } : { kind: 'add', note: '' };
+  return cd > 0 ? { kind: 'wait', note: tr('guest.waitS', { cd }) } : { kind: 'add', note: '' };
 }
 
 /** Altura que deja libre el teclado del móvil. */
@@ -72,7 +73,7 @@ export function SearchSheet({ st, open, onOpenChange, onCloseFocus }: { st: any;
     try {
       const r = await api('queue', 'POST', { uri: t.uri });
       const n = r?.position || 0;
-      toast.success(n === 1 ? 'Añadida · suena la siguiente' : n > 1 ? `Añadida · va la ${n}.ª` : 'Añadida a la cola');
+      toast.success(n === 1 ? tr('guest.addedUpNext') : n > 1 ? tr('guest.addedInTheQueue', { n }) : tr('guest.addedToTheQueue'));
       setPending((p) => new Set(p).add(t.trackId));
       setTimeout(() => setPending((p) => { const c = new Set(p); c.delete(t.trackId); return c; }), 4000);
     } catch (e: any) { toast.error(e.message); } finally { sending.current = false; }
@@ -84,17 +85,17 @@ export function SearchSheet({ st, open, onOpenChange, onCloseFocus }: { st: any;
         {wide && <D.Overlay className="fixed inset-0 z-40 bg-black/60" />}
         <D.Content aria-describedby={undefined} style={wide ? undefined : { height: height ?? '100dvh' }} onCloseAutoFocus={(e) => { e.preventDefault(); onCloseFocus(); }}
           className="fixed inset-x-0 top-0 z-40 mx-auto flex h-dvh max-w-[34rem] flex-col bg-background outline-none data-[state=closed]:animate-out max-lg:data-[state=closed]:slide-out-to-bottom data-[state=open]:animate-in max-lg:data-[state=open]:slide-in-from-bottom data-[state=open]:duration-300 lg:inset-auto lg:top-[8dvh] lg:left-1/2 lg:h-[80dvh]! lg:w-[42rem] lg:max-w-[calc(100vw-4rem)] lg:-translate-x-1/2 lg:overflow-hidden lg:rounded-xl lg:shadow-2xl lg:data-[state=closed]:fade-out-0 lg:data-[state=closed]:zoom-out-95 lg:data-[state=open]:fade-in-0 lg:data-[state=open]:zoom-in-95">
-          <D.Title className="sr-only">Pon una canción</D.Title>
-          <Cmdk shouldFilter={false} label="Buscar canciones" className="flex min-h-0 flex-1 flex-col">
+          <D.Title className="sr-only">{tr('guest.addASong')}</D.Title>
+          <Cmdk shouldFilter={false} label={tr('guest.searchSongs')} className="flex min-h-0 flex-1 flex-col">
             <div className="slab flex items-center gap-1 rounded-b-xl py-3 pr-3 pl-5 pt-[max(.75rem,env(safe-area-inset-top))]">
-              <Cmdk.Input value={q} onValueChange={setQ} autoFocus placeholder="Canción o artista" enterKeyHint="search" autoCapitalize="off" className="poster h-14 min-w-0 flex-1 bg-transparent text-4xl leading-none outline-none placeholder:text-song-ink/75" />
-              <D.Close asChild><button type="button" aria-label="Cerrar la búsqueda" className="grid size-12 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-song-ink/10"><X className="size-7" aria-hidden="true" /></button></D.Close>
+              <Cmdk.Input value={q} onValueChange={setQ} autoFocus placeholder={tr('guest.songOrArtist')} enterKeyHint="search" autoCapitalize="off" className="poster h-14 min-w-0 flex-1 bg-transparent text-4xl leading-none outline-none placeholder:text-song-ink/75" />
+              <D.Close asChild><button type="button" aria-label={tr('guest.closeSearch')} className="grid size-12 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-song-ink/10"><X className="size-7" aria-hidden="true" /></button></D.Close>
             </div>
             <p role="status" className="flex h-11 items-center gap-2 px-5 text-soft">
-              {busy ? <><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />Buscando…</> : error ? '' : res ? (res.length ? plural(res.length, 'resultado', 'resultados') : `Nada para «${term}». Prueba con otra búsqueda.`) : 'Escribe al menos dos letras.'}
+              {busy ? <><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />{tr('guest.searching')}</> : error ? '' : res ? (res.length ? plural(res.length, 'results') : tr('guest.noMatches', { term })) : tr('guest.typeAtLeastTwoLetters')}
             </p>
-            {error && <div className="px-5"><p role="alert" className="mb-3 font-semibold text-danger">{error}</p><Button variant="secondary" onClick={() => search(q.trim())}>Reintentar</Button></div>}
-            <Cmdk.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6" label="Resultados">
+            {error && <div className="px-5"><p role="alert" className="mb-3 font-semibold text-danger">{error}</p><Button variant="secondary" onClick={() => search(q.trim())}>{tr('guest.tryAgain')}</Button></div>}
+            <Cmdk.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6" label={tr('guest.results')}>
               {(res || []).map((t) => {
                 const s = stateOf(t, st, pending);
                 return (
@@ -102,7 +103,7 @@ export function SearchSheet({ st, open, onOpenChange, onCloseFocus }: { st: any;
                     className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-2.5 data-[selected=true]:bg-raised">
                     <Cover src={t.thumb || t.image} className="w-14 rounded-sm" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-lg leading-tight font-bold">{t.explicit && <abbr title="Explícita" className="mr-1.5 rounded-sm bg-raised-2 px-1.5 text-sm no-underline">E</abbr>}{t.name}</span>
+                      <span className="block truncate text-lg leading-tight font-bold">{t.explicit && <abbr title={tr('guest.explicit')} className="mr-1.5 rounded-sm bg-raised-2 px-1.5 text-sm no-underline">{tr('guest.explicitBadge')}</abbr>}{t.name}</span>
                       <span className="block truncate text-soft">{artists(t.artists)} · {fmtTime(t.durationMs)}</span>
                       {s.note && <span className="block text-[15px] font-semibold text-song-text tabular-nums">{s.note}</span>}
                     </span>

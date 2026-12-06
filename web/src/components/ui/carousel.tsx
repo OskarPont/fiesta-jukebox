@@ -1,5 +1,6 @@
 "use client"
 
+import { t } from "@/lib/i18n"
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import useEmblaCarousel, {
@@ -122,7 +123,7 @@ function Carousel({
         onKeyDownCapture={handleKeyDown}
         className={cn("relative", className)}
         role="region"
-        aria-roledescription="carousel"
+        aria-roledescription={t('common.carousel')}
         data-slot="carousel"
         {...props}
       >
@@ -159,7 +160,7 @@ function CarouselItem({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       role="group"
-      aria-roledescription="slide"
+      aria-roledescription={t('common.slide')}
       data-slot="carousel-item"
       className={cn(
         "min-w-0 shrink-0 grow-0 basis-full",
@@ -196,7 +197,7 @@ function CarouselPrevious({
       {...props}
     >
       <ArrowLeft />
-      <span className="sr-only">Previous slide</span>
+      <span className="sr-only">{t('common.previousSlide')}</span>
     </Button>
   )
 }
@@ -226,7 +227,7 @@ function CarouselNext({
       {...props}
     >
       <ArrowRight />
-      <span className="sr-only">Next slide</span>
+      <span className="sr-only">{t('common.nextSlide')}</span>
     </Button>
   )
 }

@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { Check, Play, Plus } from 'lucide-react';
@@ -7,10 +8,10 @@ import { Input } from '@/components/ui/input';
 import { Panel } from './Live';
 import { rulePanels } from './Settings';
 import { act } from './util';
-import { PresetDialog, rules, type PresetDraft } from './PresetDialog';
+import { PresetDialog, presetText, rules, type PresetDraft } from './PresetDialog';
 
 export function Start({ st, onPast, onProfile }: { st: any; onPast: () => void; onProfile: () => void }) {
-  const [name, setName] = useState(st.party.name || 'Fiesta');
+  const [name, setName] = useState(st.party.name || t('admin.party'));
   const presets = st.admin.presets;
   const [choice, setChoice] = useState('casa');
   const preset = presets.find((p) => p.id === choice) ?? presets.find((p) => p.id === 'casa') ?? presets[0];
@@ -21,13 +22,13 @@ export function Start({ st, onPast, onProfile }: { st: any; onPast: () => void; 
   const changed = Object.entries(settings).some(([k, v]) => v !== (preset?.settings ?? st.settings)[k]);
   const choose = (id: string) => { if (id !== preset?.id) { setChoice(id); setEdits({ values: {} }); } };
   const [busy, setBusy] = useState(false);
-  const start = async () => { setBusy(true); await act('party/start', 'POST', { name, settings }, '¡Fiesta en marcha!'); setBusy(false); };
+  const start = async () => { setBusy(true); await act('party/start', 'POST', { name, settings }, t('admin.partyStarted')); setBusy(false); };
   return (
-    <Panel id="sec-party" title="Prepara tu fiesta">
+    <Panel id="sec-party" title={t('admin.setUpYourParty')}>
       <form className="flex flex-col gap-5" onSubmit={(e) => { e.preventDefault(); if (!busy) start(); }}>
-        <label><span className="mb-2 block font-semibold">Nombre de la fiesta</span><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} className="h-13 rounded-lg px-4 text-lg md:text-lg" /></label>
-        <div><h3 id="preset-label" className="mb-2 font-semibold">Tipo de fiesta</h3>
-          {!presets.length && <p>No tienes presets. <Button type="button" variant="link" onClick={onProfile}>Créalos en Perfil</Button></p>}
+        <label><span className="mb-2 block font-semibold">{t('admin.partyName')}</span><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} className="h-13 rounded-lg px-4 text-lg md:text-lg" /></label>
+        <div><h3 id="preset-label" className="mb-2 font-semibold">{t('admin.partyType')}</h3>
+          {!presets.length && <p>{t('admin.noPresets')}<Button type="button" variant="link" onClick={onProfile}>{t('admin.createOneInProfile')}</Button></p>}
           <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div role="radiogroup" aria-labelledby="preset-label" className="contents" onKeyDown={(e) => {
               const dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -39,18 +40,18 @@ export function Start({ st, onPast, onProfile }: { st: any; onPast: () => void; 
             }}>
               {presets.map((p) => <motion.button layout key={p.id} type="button" role="radio" aria-checked={preset.id === p.id} tabIndex={preset.id === p.id ? 0 : -1} onClick={() => choose(p.id)}
                 className={cn('min-h-11 cursor-pointer rounded-lg border-2 p-4 text-left break-words', preset.id === p.id ? 'slab border-transparent' : 'bg-card hover:bg-raised')}>
-                <span className="flex items-center justify-between gap-2"><b className="poster text-2xl">{p.name}</b>{preset.id === p.id && <motion.span layoutId="preset-check" aria-hidden="true"><Check /></motion.span>}</span>
-                {p.desc}<span className="mt-2 block text-sm">{rules(p.settings)}</span>
+                <span className="flex items-center justify-between gap-2"><b className="poster text-2xl">{presetText(p).name}</b>{preset.id === p.id && <motion.span layoutId="preset-check" aria-hidden="true"><Check /></motion.span>}</span>
+                {presetText(p).desc}<span className="mt-2 block text-sm">{rules(p.settings)}</span>
               </motion.button>)}
             </div>
-            <Button type="button" variant="outline" className="h-auto min-h-24 flex-col rounded-lg border-2 border-dashed p-4" onClick={() => setEdit({ settings: preset?.settings ?? st.settings })}><Plus className="size-8" aria-hidden="true" />Nuevo preset</Button>
+            <Button type="button" variant="outline" className="h-auto min-h-24 flex-col rounded-lg border-2 border-dashed p-4" onClick={() => setEdit({ settings: preset?.settings ?? st.settings })}><Plus className="size-8" aria-hidden="true" />{t('admin.newPreset')}</Button>
           </div>
         </div>
-        <Button type="button" className="self-start" variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>Ajustar antes de empezar</Button>
+        <Button type="button" className="self-start" variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>{t('admin.adjustSettingsBeforeYouStart')}</Button>
         {open && <div className="grid items-start gap-5 lg:grid-cols-2">{rulePanels({ v: settings, set: (k, val) => setEdits((prev) => ({ id: preset?.id, values: { ...(prev.id === preset?.id && prev.values), [k]: val } })), ios: !!st.player.isIphone, active: st.activeGuests })}</div>}
-        {open && changed && <Button type="button" variant="secondary" className="self-start" onClick={() => setEdit({ settings })}>Guardar como preset nuevo</Button>}
-        <div className="flex flex-wrap items-center gap-3"><Button type="submit" variant="song" size="lg" disabled={busy}><Play className="fill-current" aria-hidden="true" />{busy ? 'Empezando…' : 'Empezar fiesta'}</Button>
-          {!!st.admin.parties.length && <Button type="button" variant="link" onClick={onPast}>Ver fiestas anteriores</Button>}
+        {open && changed && <Button type="button" variant="secondary" className="self-start" onClick={() => setEdit({ settings })}>{t('admin.saveAsANewPreset')}</Button>}
+        <div className="flex flex-wrap items-center gap-3"><Button type="submit" variant="song" size="lg" disabled={busy}><Play className="fill-current" aria-hidden="true" />{busy ? t('admin.starting') : t('admin.startParty')}</Button>
+          {!!st.admin.parties.length && <Button type="button" variant="link" onClick={onPast}>{t('admin.viewPastParties')}</Button>}
         </div>
       </form>
       {edit && <PresetDialog st={st} preset={edit} onClose={() => setEdit(null)} />}

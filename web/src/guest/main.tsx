@@ -1,3 +1,4 @@
+import { initPage, t, useT, type Message } from '@/lib/i18n';
 import '@/index.css';
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -8,15 +9,16 @@ import { api, ApiError, useLive } from '@/lib/api';
 import { Join, type JoinInfo } from './Join';
 import { Party } from './Party';
 
-const EXPIRED = 'Tu sesión ha caducado. Vuelve a entrar con el PIN.';
+const EXPIRED = 'guest.sessionExpired';
 const banned = (e: unknown) => e instanceof ApiError && e.code === 'banned';
 
 function App() {
+  useT();
   const [me, setMe] = useState<{ id: string; name: string } | null>(null);
   const [ready, setReady] = useState(false);
   const [info, setInfo] = useState<JoinInfo>({ notice: '', farewell: null, banned: false });
 
-  const leave = (notice: string, extra: Partial<JoinInfo> = {}) => { setMe(null); setInfo({ notice, farewell: null, banned: false, ...extra }); };
+  const leave = (notice: Message, extra: Partial<JoinInfo> = {}) => { setMe(null); setInfo({ notice, farewell: null, banned: false, ...extra }); };
   useEffect(() => {
     api('me').then((r) => setMe(r.guest)).catch((e) => { if (banned(e)) leave(e.message, { banned: true }); }).finally(() => setReady(true));
   }, []);
@@ -30,23 +32,24 @@ function App() {
     onKicked: async () => {
       if (state && !state.party.active) return;
       try { await api('me'); } catch (e) { if (banned(e)) { leave((e as Error).message, { banned: true }); return; } }
-      leave('El anfitrión te ha sacado de la fiesta.');
+      leave({ key: 'guest.theHostRemovedYouFromTheParty' });
     },
-    onUnauthorized: () => leave(EXPIRED),
+    onUnauthorized: () => leave({ key: EXPIRED }),
   });
 
   useEffect(() => {
     if (!state) return;
-    if (!state.party.active) leave('La fiesta ha terminado. ¡Gracias por venir!', { farewell: state.farewell || null });
-    else if (!state.me) leave(EXPIRED);
+    if (!state.party.active) leave({ key: 'guest.partyEnded' }, { farewell: state.farewell || null });
+    else if (!state.me) leave({ key: EXPIRED });
   }, [state]);
 
   if (!ready) return null;
   if (!me) return <Join info={info} onJoin={(g) => { setInfo({ notice: '', farewell: null, banned: false }); setMe(g); }} onBanned={(m) => leave(m, { banned: true })} />;
-  if (!state?.me) return <main className="grid min-h-dvh place-items-center text-soft" aria-busy="true">Entrando…</main>;
+  if (!state?.me) return <main className="grid min-h-dvh place-items-center text-soft" aria-busy="true">{t('guest.joining')}</main>;
   return <Party st={state} setState={setState} online={online} />;
 }
 
+initPage('guest');
 createRoot(document.getElementById('root')!).render(
   <MotionConfig reducedMotion="user">
     <App />

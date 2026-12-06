@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
@@ -13,7 +14,7 @@ export function Seg({ label, value, onChange, options, disabled }: { label: stri
   );
 }
 
-const sec = (n: number) => (n === 0 ? 'sin espera' : n >= 60 ? `${Math.floor(n / 60)} min${n % 60 ? ` ${n % 60} s` : ''}` : `${n} s`);
+const sec = (n: number) => (n === 0 ? t('admin.noWait') : n >= 60 ? `${Math.floor(n / 60)} min${n % 60 ? ` ${n % 60} s` : ''}` : `${n} s`);
 const Row = ({ label, desc, out, children }: { label: string; desc?: string; out?: ReactNode; children: ReactNode }) => (
   <div className="border-b py-4 last:border-0"><p className="flex justify-between gap-4"><span className="font-semibold">{label}</span>{out && <output className="font-bold text-song-text tabular-nums">{out}</output>}</p>{desc && <p className="text-soft">{desc}</p>}<div className="mt-2">{children}</div></div>
 );
@@ -27,7 +28,7 @@ export function Settings({ st }: { st: any }) {
   const set = (k: string, val: any) => {
     setDraft((d) => ({ ...d, [k]: val })); pending.current[k] = val;
     clearTimeout(timer.current);
-    timer.current = setTimeout(async () => { const body = pending.current; pending.current = {}; const r = await act('settings', 'PUT', body, 'Ajustes guardados'); if (!r) setDraft({}); }, 500);
+    timer.current = setTimeout(async () => { const body = pending.current; pending.current = {}; const r = await act('settings', 'PUT', body, t('admin.settingsSaved')); if (!r) setDraft({}); }, 500);
   };
   return <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-2">{rulePanels({ v, set, ios: !!st.player.isIphone, active: st.activeGuests })}</div>;
 }
@@ -42,28 +43,28 @@ export function rulePanels({ v, set, ios, active }: { v: Record<string, any>; se
   );
   const vote = v.skipMode === 'vote'; const direct = v.pauseMode === 'direct' || v.skipMode === 'direct';
   const needed = v.skipVoteMode === 'fixed' ? Math.max(1, Math.min(v.skipVoteFixed, active)) : Math.max(1, Math.ceil((active * v.skipVotePct) / 100));
-  const liveText = active === 0 ? 'Ahora no hay invitados activos: con 1 voto se saltaría.' : active === 1 ? 'Ahora: basta con el voto del único invitado activo.'
-    : needed >= active ? `Ahora: tienen que votar los ${active} invitados activos${v.skipVoteMode === 'fixed' && v.skipVoteFixed > active ? ` (pides ${v.skipVoteFixed}, pero solo hay ${active})` : ''}.` : `Ahora: ${needed} ${needed === 1 ? 'voto' : 'votos'} de ${active} invitados activos.`;
+  const liveText = active === 0 ? t('admin.noActiveVoters') : active === 1 ? t('admin.singleVoter')
+    : needed >= active ? t('admin.allGuestsMustVote', { active, limit: v.skipVoteMode === 'fixed' && v.skipVoteFixed > active ? t('admin.voteCap', { requested: v.skipVoteFixed, active }) : '' }) : t('admin.votesNeededNow', { needed, unit: t('common.voteLabel', { n: needed }), active });
 
   return [
-      <Panel key="queue" title="Reglas de la cola">
-        {sw('allowAdd', 'Cola abierta', 'Si la cierras, nadie puede añadir canciones.')}
-        <Row label="Orden de la cola"><Seg label="Orden de la cola" value={v.ordering} onChange={(x) => set('ordering', x)} options={[['votes', 'Por votos'], ['fifo', 'Orden de llegada']]} /></Row>
-        {range('maxQueuedPerGuest', 'Canciones por invitado', 'Cuántas puede tener pendientes a la vez.', 1, 20, 1, (n) => `${n}`)}
-        {range('addCooldownSec', 'Espera entre canciones añadidas', 'Por invitado.', 0, 300, 5, sec)}
-        {range('maxDurationMin', 'Duración máxima', undefined, 1, 60, 1, (n) => `${n} min`)}
-        {range('noRepeatMin', 'No repetir canciones', 'No se puede añadir algo que sonó hace menos de:', 0, 240, 5, (n) => (n === 0 ? 'se puede repetir' : `${n} min`))}
-        {sw('allowExplicit', 'Permitir canciones explícitas')}
+      <Panel key="queue" title={t('admin.queueRules')}>
+        {sw('allowAdd', t('admin.openQueue'), t('admin.closeTheQueueToStopNewRequests'))}
+        <Row label={t('admin.queueOrder')}><Seg label={t('admin.queueOrder')} value={v.ordering} onChange={(x) => set('ordering', x)} options={[['votes', t('admin.byVotes')], ['fifo', t('admin.firstComeFirstServed')]]} /></Row>
+        {range('maxQueuedPerGuest', t('admin.songsPerGuest'), t('admin.quotaHint'), 1, 20, 1, (n) => `${n}`)}
+        {range('addCooldownSec', t('admin.timeBetweenRequests'), t('admin.perGuestHint'), 0, 300, 5, sec)}
+        {range('maxDurationMin', t('admin.maximumSongLength'), undefined, 1, 60, 1, (n) => `${n} min`)}
+        {range('noRepeatMin', t('admin.repeatRequests'), t('admin.repeatHint'), 0, 240, 5, (n) => (n === 0 ? t('admin.repeatsAllowed') : `${n} min`))}
+        {sw('allowExplicit', t('admin.allowExplicitSongs'))}
       </Panel>,
-      <Panel key="guests" title="Qué pueden hacer los invitados">
-        <Row label="Pausar y reanudar" desc={ios ? 'Bloqueado con iPhone: iOS duerme Spotify al pausar y no se podría reanudar.' : 'Quién puede pausar la música.'}><Seg label="Pausar y reanudar" value={v.pauseMode} disabled={ios} onChange={(x) => set('pauseMode', x)} options={[['direct', 'Cualquiera'], ['admin', 'Solo yo']]} /></Row>
-        <Row label="Saltar canción"><Seg label="Saltar canción" value={v.skipMode} onChange={(x) => set('skipMode', x)} options={[['direct', 'Directo'], ['vote', 'Por votos'], ['admin', 'Solo yo']]} /></Row>
-        {vote && <Row label="¿Cuántos votos hacen falta?" desc="Cuentan quienes tienen la app abierta o la han usado en los últimos 10 min."><Seg label="Cuántos votos hacen falta" value={v.skipVoteMode} onChange={(x) => set('skipVoteMode', x)} options={[['pct', 'Parte de la gente'], ['fixed', 'Número fijo']]} /></Row>}
-        {vote && v.skipVoteMode === 'pct' && range('skipVotePct', 'Parte que tiene que votar', undefined, 10, 100, 5, (n) => `${n} %`)}
-        {vote && v.skipVoteMode === 'fixed' && range('skipVoteFixed', 'Votos que hacen falta', undefined, 1, 20, 1, (n) => `${n} ${n === 1 ? 'voto' : 'votos'}`)}
+      <Panel key="guests" title={t('admin.guestControls')}>
+        <Row label={t('admin.pauseAndResume')} desc={ios ? t('admin.iphonePauseHint') : t('admin.whoCanPauseTheMusic')}><Seg label={t('admin.pauseAndResume')} value={v.pauseMode} disabled={ios} onChange={(x) => set('pauseMode', x)} options={[['direct', t('admin.anyone')], ['admin', t('admin.justMe')]]} /></Row>
+        <Row label={t('admin.skipSong')}><Seg label={t('admin.skipSong')} value={v.skipMode} onChange={(x) => set('skipMode', x)} options={[['direct', t('admin.directSkip')], ['vote', t('admin.byVotes')], ['admin', t('admin.justMe')]]} /></Row>
+        {vote && <Row label={t('admin.howManyVotesDoesItTake')} desc={t('admin.activeGuestsHint')}><Seg label={t('admin.votesNeededToSkip')} value={v.skipVoteMode} onChange={(x) => set('skipVoteMode', x)} options={[['pct', t('admin.percentageOfGuests')], ['fixed', t('admin.fixedNumber')]]} /></Row>}
+        {vote && v.skipVoteMode === 'pct' && range('skipVotePct', t('admin.percentageNeeded'), undefined, 10, 100, 5, (n) => t('admin.percent', { n }))}
+        {vote && v.skipVoteMode === 'fixed' && range('skipVoteFixed', t('admin.votesNeeded'), undefined, 1, 20, 1, (n) => `${n} ${t('common.voteLabel', { n: n })}`)}
         {vote && <p role="status" className="my-4 rounded-lg bg-raised px-4 py-3">{liveText}</p>}
-        {direct && range('controlCooldownSec', 'Espera para pausar o saltar', 'Por invitado, en modo directo.', 0, 600, 5, sec)}
-        {direct && range('globalControlCooldownSec', 'Espera global', 'Evita guerras de pausa entre invitados.', 0, 300, 1, sec)}
+        {direct && range('controlCooldownSec', t('admin.waitBetweenPausesOrSkips'), t('admin.directWaitHint'), 0, 600, 5, sec)}
+        {direct && range('globalControlCooldownSec', t('admin.globalWait'), t('admin.globalWaitHint'), 0, 300, 1, sec)}
       </Panel>,
   ];
 }
