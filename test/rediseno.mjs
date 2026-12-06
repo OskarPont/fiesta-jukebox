@@ -203,7 +203,11 @@ try {
     const h = a.locator('[data-grip]'); await h.first().waitFor();
     const name = async (g) => (await g.getAttribute('aria-label')).replace(/^Mover /, '');
     const moved = await name(h.nth(0)); const target = await name(h.nth(2)); const b = await titles();
-    const p = await h.nth(0).boundingBox(); const q = await h.nth(2).boundingBox();
+    // al cambiar de vista el panel lleva el foco a #main a los 30 ms y puede desplazar la página: medir solo cuando el foco ya llegó y la fila está quieta
+    await poll(a, async () => a.evaluate(() => document.activeElement?.id === 'main'), 'El foco no llegó al contenido');
+    let p = await h.nth(0).boundingBox();
+    await poll(a, async () => { await a.waitForTimeout(250); const n = await h.nth(0).boundingBox(); const still = n.y === p.y; p = n; return still; }, 'La cola no deja de moverse');
+    const q = await h.nth(2).boundingBox();
     // la fila arrastrada queda justo encima de la de destino: mismo punto de agarre en las dos asas
     await a.mouse.move(p.x + 10, p.y + 20); await a.mouse.down(); await a.mouse.move(p.x + 10, p.y + 40, { steps: 4 }); await a.mouse.move(q.x + 10, q.y + 20, { steps: 14 }); await a.waitForTimeout(400); await a.mouse.up(); await a.waitForTimeout(1200);
     const c = await titles(); if (c.indexOf(moved) !== c.indexOf(target) + 1) throw new Error(`${moved} tras ${target}: ${b.join()} -> ${c.join()}`);
