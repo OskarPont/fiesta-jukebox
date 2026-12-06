@@ -46,15 +46,24 @@ test('despedida tras kickAll: cancion y DJ de la noche, y datos propios por toke
   assert.equal(fl.name, 'Noche'); assert.equal(fl.songs, 4); assert.ok(fl.endedAt);
   assert.deepEqual(fl.songOfNight, { name: 'Tema a', artists: ['X'], image: 'http://img/a', addedBy: 'Laura', likes: 3, votes: 0 });
   assert.deepEqual(fl.dj, { name: 'Laura', likes: 3, votes: 2 });
-  assert.deepEqual(fl.mine, { songs: 2, likes: 3, votes: 2, best: { name: 'Tema a', likes: 3, votes: 0 } });
+  assert.deepEqual(fl.mine, { songs: 2, pending: 0, likes: 3, votes: 2, best: { name: 'Tema a', likes: 3, votes: 0 } });
 
   const fm = party.farewellFor(m.token);
-  assert.deepEqual(fm.mine, { songs: 1, likes: 1, votes: 9, best: { name: 'Tema b', likes: 1, votes: 9 } });
+  assert.deepEqual(fm.mine, { songs: 1, pending: 0, likes: 1, votes: 9, best: { name: 'Tema b', likes: 1, votes: 9 } });
   // Pau no puso nada
-  assert.deepEqual(party.farewellFor(p.token).mine, { songs: 0, likes: 0, votes: 0, best: null });
+  assert.deepEqual(party.farewellFor(p.token).mine, { songs: 0, pending: 0, likes: 0, votes: 0, best: null });
   // token desconocido o ausente
   assert.equal(party.farewellFor('nope'), null);
   assert.equal(party.farewellFor(undefined), null);
+});
+
+test('despedida: solo cuenta como pendientes las canciones propias sin enviar a Spotify', () => {
+  const { party, join, state } = setup();
+  const l = join('Laura'); const m = join('Marc');
+  state.queue.push({ addedBy: l.guest }, { addedBy: l.guest }, { addedBy: l.guest, fed: true }, { addedBy: m.guest }, { addedBy: null });
+  party.stopParty();
+  assert.equal(party.farewellFor(l.token).mine.pending, 2);
+  assert.equal(party.farewellFor(m.token).mine.pending, 1);
 });
 
 test('despedida: best es null si sus canciones no tuvieron likes ni votos', () => {
@@ -63,7 +72,7 @@ test('despedida: best es null si sus canciones no tuvieron likes ni votos', () =
   play('a', l.guest, 0, 0);
   party.stopParty({ kickAll: true });
   const f = party.farewellFor(l.token);
-  assert.deepEqual(f.mine, { songs: 1, likes: 0, votes: 0, best: null });
+  assert.deepEqual(f.mine, { songs: 1, pending: 0, likes: 0, votes: 0, best: null });
   assert.equal(f.songOfNight, null); assert.equal(f.dj, null);
 });
 

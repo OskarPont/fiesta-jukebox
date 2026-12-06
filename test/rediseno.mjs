@@ -302,12 +302,18 @@ try {
   });
   await step('expulsar invitado', async () => { await a.getByRole('button', { name: 'Acciones para Oskar P' }).click(); await a.getByRole('menuitem', { name: 'Expulsar' }).click(); await axe(a, 'confirmación'); await a.getByRole('button', { name: 'Expulsar' }).click(); await g.getByText('El anfitrión te ha sacado').waitFor({ timeout: 6000 }); });
   await step('terminar fiesta y despedida', async () => {
+    await own.getByRole('button', { name: 'Pon una canción' }).click(); await own.getByPlaceholder('Canción o artista').fill('playa');
+    // dos canciones: si la cola está casi vacía, la primera pasa enseguida a «Ya va a sonar» y deja de contar como pendiente
+    for (let i = 0; i < 2; i++) { await own.locator('[role=option][aria-disabled=false]').first().click({ timeout: 6000 }); await own.waitForTimeout(400); }
+    await own.getByRole('button', { name: 'Cerrar la búsqueda' }).click();
+    await own.getByRole('region', { name: 'Lo que viene' }).getByText(/^Tu canción · /).first().waitFor({ timeout: 5000 });
     await a.getByRole('button', { name: 'Terminar fiesta' }).click();
     const dialog = a.getByRole('alertdialog');
     const n = (await d.admin('GET', 'admin/status')).activeGuests;
     const text = n === 0 ? 'No hay invitados activos.' : n === 1 ? 'Sale el único invitado activo.' : `Salen los ${n} invitados activos.`;
     await dialog.getByText(text).waitFor({ timeout: 5000 });
     await dialog.getByRole('button', { name: 'Terminar fiesta' }).click(); await own.getByText('¡Gracias por venir!').first().waitFor({ timeout: 8000 });
+    await poll(own, () => own.getByText(/^(Pediste \d+ y no (llegó|llegaron) a sonar|y \d+ se (quedó|quedaron) en la cola)$/).isVisible(), 'Falta la canción pendiente de Nora en su despedida');
   });
   await step('la noche de la fiesta terminada', async () => {
     await a.getByRole('heading', { name: 'La noche', exact: true }).and(a.locator(':focus')).waitFor({ timeout: 6000 });
