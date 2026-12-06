@@ -125,9 +125,10 @@ function Farewell({ f }: { f: any }) {
                 {m.songs ? <>
                   <p className="poster text-8xl"><NumberTicker value={m.songs} /></p>
                   <p className="poster text-4xl">{m.songs === 1 ? 'canción tuya' : 'canciones tuyas'}</p>
+                  {m.pending > 0 && <p className="text-lg">y {plural(m.pending, 'se quedó', 'se quedaron')} en la cola</p>}
                   <p className="mt-3 text-lg">{likesVotes(m.likes, m.votes)}</p>
                   {m.best && <p className="text-lg">La que más gustó: <b>{m.best.name}</b></p>}
-                </> : <p className="poster text-4xl">Esta vez no pusiste canciones</p>}
+                </> : <p className="poster text-4xl">{m.pending > 0 ? `Pediste ${plural(m.pending, 'y no llegó', 'y no llegaron')} a sonar` : 'Esta vez no pusiste canciones'}</p>}
               </Slide>
             )}
             {s && (
@@ -141,7 +142,10 @@ function Farewell({ f }: { f: any }) {
             {f.dj && <Slide title="DJ de la noche"><p className="poster text-6xl break-words">{f.dj.name}</p><p className="mt-3 text-lg">{likesVotes(f.dj.likes, f.dj.votes)}</p></Slide>}
           </CarouselContent>
         </Carousel>
-        <p className="font-semibold lg:text-center">Sonaron {plural(f.songs, 'canción', 'canciones')} en total.</p>
+        <footer className="lg:text-center">
+          <p className="font-semibold">Sonaron {plural(f.songs, 'canción', 'canciones')} en total.</p>
+          <p>¿Otra fiesta? Pídele el PIN al anfitrión.</p>
+        </footer>
       </div>
     </main>
   );

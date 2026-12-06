@@ -119,7 +119,9 @@ export class Party {
     // token -> id de invitado, para que su despedida sobreviva a la expulsion (los tokens solo se guardan en el servidor)
     const tokens = {};
     for (const [token, g] of Object.entries(this.s.guests)) if (g.partyId === this.s.party.id) tokens[token] = g.id;
-    this.s.party.farewell = { tokens };
+    const pending = {};
+    for (const { fed, addedBy } of this.s.queue) if (!fed && addedBy?.id) pending[addedBy.id] = (pending[addedBy.id] || 0) + 1;
+    this.s.party.farewell = { tokens, pending };
     if (kickAll) this.s.guests = {};
     this.s.queue = this.s.queue.filter((i) => i.fed);
     this.dirty();
@@ -502,7 +504,7 @@ export class Party {
       songOfNight: s1 && { name: s1.name, artists: s1.artists, image: s1.image, addedBy: s1.addedBy, likes: s1.playLikes, votes: s1.queueLikes },
       dj: sm.bestDj && { name: sm.bestDj.name, likes: sm.bestDj.likes, votes: sm.bestDj.votes },
       mine: {
-        songs: own.length, likes, votes,
+        songs: own.length, pending: p.farewell?.pending?.[gid] ?? 0, likes, votes,
         best: top ? { name: top.name, likes: top.playLikes || 0, votes: top.queueLikes || 0 } : null,
       },
     };
