@@ -1,3 +1,4 @@
+import { reqLang, tr } from './i18n.js';
 import crypto from 'node:crypto';
 import { summarize } from './library.js';
 
@@ -18,7 +19,7 @@ const pubTrack = (q, viewerId) => ({
 });
 
 /** Parte comun (sin datos de un invitado concreto). */
-export function buildCommon(ctx) {
+export function buildCommon(ctx, lang = 'en') {
   const { store, party, spotify, config, engine, library } = ctx;
   const s = store.state;
   const np = s.nowPlaying;
@@ -33,10 +34,10 @@ export function buildCommon(ctx) {
   const daysLeft = expiresAt ? Math.floor((expiresAt - Date.now()) / 86400000) : null;
 
   const alerts = [];
-  if (daysLeft !== null && spotify.connected && daysLeft < 14) alerts.push({ level: 'warn', text: `La conexión con Spotify caduca en ${Math.max(0, daysLeft)} días. Pulsa "Reconectar Spotify".` });
-  if (party.joinBlockedUntil > Date.now() || (party.lastBlockAlertAt && Date.now() - party.lastBlockAlertAt < 10 * 60000)) alerts.push({ level: 'warn', text: 'Muchos PIN incorrectos seguidos: las entradas se bloquearon 2 minutos. Si no eres tú, cambia el PIN.' });
-  if (s.player.status === 'premium_required') alerts.push({ level: 'error', text: 'Spotify dice que hace falta Premium para controlar la reproducción.' });
-  for (const f of spotify.disabled) alerts.push({ level: 'warn', text: `Función desactivada por Spotify: ${f}.` });
+  if (daysLeft !== null && spotify.connected && daysLeft < 14) alerts.push({ level: 'warn', text: tr(lang, 'alert.expiry', { days: Math.max(0, daysLeft) }) });
+  if (party.joinBlockedUntil > Date.now() || (party.lastBlockAlertAt && Date.now() - party.lastBlockAlertAt < 10 * 60000)) alerts.push({ level: 'warn', text: tr(lang, 'alert.pinBlocked') });
+  if (s.player.status === 'premium_required') alerts.push({ level: 'error', text: tr(lang, 'alert.premium') });
+  for (const f of spotify.disabled) alerts.push({ level: 'warn', text: tr(lang, 'alert.disabled', { feature: f }) });
 
   return {
     party: s.party ? { active: !!s.party.active, name: s.party.name, startedAt: s.party.startedAt } : { active: false, name: null },
@@ -65,7 +66,7 @@ export function buildCommon(ctx) {
         added: g.added || 0, queued: party.guestQueued(g.id), joinedAt: g.joinedAt,
       })),
       spotify: {
-        configured: spotify.configured, connected: spotify.connected, mock: config.MOCK, userName: tok?.userName || null,
+        configured: spotify.configured, connected: spotify.connected, mock: config.MOCK, userName: config.MOCK && tok?.userName === 'Anfitrión (mock)' ? tr(lang, 'misc.mockHost') : tok?.userName || null,
         authorizedAt, expiresAt, daysLeft, redirectUri: config.REDIRECT_URI, hasCreds: !!spotify.creds?.clientId,
         clientIdHint: spotify.creds?.clientId ? spotify.creds.clientId.slice(0, 4) + '...' : null,
         rateLimitedMs: spotify.rateLimitedMs,
@@ -194,7 +195,7 @@ export class Hub {
       'X-Accel-Buffering': 'no',
     });
     res.write('retry: 2000\n\n');
-    const c = { res, ...viewer };
+    const c = { res, ...viewer, lang: reqLang(req) };
     const guest = viewer.guestToken ? this.ctx.party.getGuest(viewer.guestToken) : null;
     c.guestId = guest?.id || null;
     if (c.guestId) this.ctx.party.setConnected(c.guestId, 1);
@@ -203,7 +204,7 @@ export class Hub {
     req.raw.on('close', cleanup);
     res.on('close', cleanup);
     res.on('error', cleanup);
-    this.sendState(c, buildCommon(this.ctx));
+    this.sendState(c, buildCommon(this.ctx, c.lang));
     this.changed(true);
   }
 
@@ -232,17 +233,25 @@ export class Hub {
     this.timer = null;
     this.last = Date.now();
     if (!this.clients.size) { this.force = false; return; }
-    const common = buildCommon(this.ctx);
+    const lang = this.clients.values().next().value.lang;
+    const common = buildCommon(this.ctx, lang);
     const h = hashOf(common);
     if (!this.force && h === this.lastHash) return;
     this.force = false; this.lastHash = h;
-    for (const c of [...this.clients]) this.sendState(c, common);
+    const states = new Map([[lang, common]]);
+    for (const c of [...this.clients]) {
+      if (!states.has(c.lang)) states.set(c.lang, buildCommon(this.ctx, c.lang));
+      this.sendState(c, states.get(c.lang));
+    }
   }
 
   /** Aviso a todos. `by` = id del invitado al que se refiere (su cancion), para que cada app filtre lo suyo. */
-  toast(text, kind = 'info', by = null) {
-    const payload = `event: toast\ndata: ${JSON.stringify(by ? { text, kind, by } : { text, kind })}\n\n`;
-    for (const c of [...this.clients]) this.write(c, payload);
+  toast(key, vars, kind = 'info', by = null) {
+    for (const c of [...this.clients]) {
+      const text = tr(c.lang, key, vars);
+      const payload = `event: toast\ndata: ${JSON.stringify(by ? { text, kind, by } : { text, kind })}\n\n`;
+      this.write(c, payload);
+    }
   }
 
   /** Cierra conexiones de invitados (expulsion). pred(client) => bool */

@@ -1,3 +1,4 @@
+import { reqLang, tr } from './i18n.js';
 import { isIphone } from './engine.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,7 +39,7 @@ export async function createApp(cfg = config, { logger = false } = {}) {
   const engine = new Engine({
     store, party, spotify,
     onChange: (force) => hub.changed(force),
-    toast: (t, k, by) => hub.toast(t, k, by),
+    toast: (...args) => hub.toast(...args),
     hasClients: () => hub.hasClients(),
     getScale: () => (mock ? mock.ctl.state.speed : 1),
     feedLeadMs: cfg.FEED_LEAD_MS,
@@ -70,47 +71,47 @@ export async function createApp(cfg = config, { logger = false } = {}) {
     const m = req.method;
     if (m === 'POST' || m === 'PUT' || m === 'DELETE') {
       if (!originAllowed(cfg, req.headers.origin)) {
-        return reply.code(403).send({ error: 'bad_origin', message: 'Origen no permitido.' });
+        return reply.code(403).send({ error: 'bad_origin', message: tr(reqLang(req), 'err.badOrigin') });
       }
       if (m !== 'DELETE' && !/^application\/json/i.test(req.headers['content-type'] || '')) {
-        return reply.code(415).send({ error: 'bad_content_type', message: 'Se esperaba JSON.' });
+        return reply.code(415).send({ error: 'bad_content_type', message: tr(reqLang(req), 'err.jsonExpected') });
       }
     }
   });
 
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof PartyError) {
-      return reply.code(err.status).send({ error: err.code, message: err.message, ...err.data });
+      return reply.code(err.status).send({ error: err.code, message: tr(reqLang(req), err.key, err.vars), ...err.data });
     }
     if (err instanceof SpotifyError) {
       const st = err.kind === 'rate_limited' ? 429 : (err.kind === 'premium_required' || err.kind === 'no_volume') ? 403 : 503;
       req.log.warn({ kind: err.kind, status: err.status, msg: err.message }, 'spotify error');
-      const body = { error: 'spotify_' + err.kind, message: friendlyError(err) };
+      const body = { error: 'spotify_' + err.kind, message: tr(reqLang(req), friendlyError(err)) };
       if (err.retryAfterMs) body.retryInSec = Math.ceil(err.retryAfterMs / 1000);
       return reply.code(st).send(body);
     }
     if (err.statusCode && err.statusCode < 500) {
-      return reply.code(err.statusCode).send({ error: 'bad_request', message: err.statusCode === 400 ? 'Petición no válida.' : 'No se pudo procesar la petición.' });
+      return reply.code(err.statusCode).send({ error: 'bad_request', message: tr(reqLang(req), err.statusCode === 400 ? 'err.badRequest' : 'err.requestFailed') });
     }
     req.log.error(err);
-    return reply.code(500).send({ error: 'server_error', message: 'Algo ha fallado. Prueba otra vez.' });
+    return reply.code(500).send({ error: 'server_error', message: tr(reqLang(req), 'err.serverError') });
   });
 
-  const fail = (status, error, message) => { throw new PartyError(status, error, message); };
+  const fail = (status, error, key, vars) => { throw new PartyError(status, error, key, vars); };
   const isAdmin = (req) => verifyAdminCookie(cfg.COOKIE_SECRET, req.cookies[ADMIN_COOKIE]);
   const guestOf = (req) => party.getGuest(req.cookies[GUEST_COOKIE]);
   function needGuest(req) {
     const g = guestOf(req);
     if (!g) {
-      if (party.isBanned(req.cookies[GUEST_COOKIE])) fail(403, 'banned', 'No puedes entrar a esta fiesta.');
-      fail(401, 'no_session', 'Entra con el PIN de la fiesta.');
+      if (party.isBanned(req.cookies[GUEST_COOKIE])) fail(403, 'banned', 'err.banned');
+      fail(401, 'no_session', 'err.noSession');
     }
     party.touch(g);
     return g;
   }
-  function needAdmin(req) { if (!isAdmin(req)) fail(401, 'admin_required', 'Entra con la clave de administrador.'); }
+  function needAdmin(req) { if (!isAdmin(req)) fail(401, 'admin_required', 'err.adminRequired'); }
   function rate(kind, key) {
-    if (!limiters[kind].take(key)) fail(429, 'slow_down', 'Vas muy rápido, espera un segundo.');
+    if (!limiters[kind].take(key)) fail(429, 'slow_down', 'err.slowDown');
   }
   const changed = (force = true) => hub.changed(force);
 
@@ -134,13 +135,13 @@ export async function createApp(cfg = config, { logger = false } = {}) {
 
     api.post('/join', async (req, reply) => {
       const ip = req.ip;
-      if (!limiters.joinAll.allowed(ip) || !limiters.joinFail.allowed(ip)) fail(429, 'too_many', 'Demasiados intentos. Espera un minuto.');
+      if (!limiters.joinAll.allowed(ip) || !limiters.joinFail.allowed(ip)) fail(429, 'too_many', 'err.tooMany');
       limiters.joinAll.hit(ip);
       const { pin, name } = req.body || {};
       try {
         const r = party.join({ pin: typeof pin === 'string' ? pin : String(pin ?? ''), name, token: req.cookies[GUEST_COOKIE] });
         reply.setCookie(GUEST_COOKIE, r.token, cookieOpts(cfg, { maxAgeS: GUEST_TTL_S }));
-        if (r.created) hub.toast(`${r.guest.name} se ha unido`, 'join');
+        if (r.created) hub.toast('toast.join', { name: r.guest.name }, 'join');
         changed();
         return { guest: { id: r.guest.id, name: r.guest.name } };
       } catch (e) {
@@ -160,7 +161,7 @@ export async function createApp(cfg = config, { logger = false } = {}) {
       const asGuest = req.query?.view === 'guest';
       const admin = !asGuest && isAdmin(req);
       const guestToken = req.cookies[GUEST_COOKIE];
-      if (!admin && !party.getGuest(guestToken)) fail(401, 'no_session', 'Entra con el PIN de la fiesta.');
+      if (!admin && !party.getGuest(guestToken)) fail(401, 'no_session', 'err.noSession');
       hub.add(req, reply, { isAdmin: admin, guestToken: admin ? null : guestToken }, secHeaders);
     });
 
@@ -171,7 +172,7 @@ export async function createApp(cfg = config, { logger = false } = {}) {
       rate('search', g ? g.id : 'admin');
       const q = normQuery(req.query?.q);
       if (q.length < 2) return { results: [] };
-      if (q.length > 100) fail(400, 'bad_query', 'Búsqueda demasiado larga.');
+      if (q.length > 100) fail(400, 'bad_query', 'err.queryTooLong');
       let list = searchCache.get(q);
       if (!list) {
         list = await spotify.search(q);
@@ -187,7 +188,7 @@ export async function createApp(cfg = config, { logger = false } = {}) {
       const g = needGuest(req);
       rate('action', g.id);
       const item = party.addTrack(g, req.body?.uri);
-      hub.toast(`${g.name} añadió ${item.name}`, 'add', g.id);
+      hub.toast('toast.add', { name: g.name, song: item.name }, 'add', g.id);
       changed(); engine.poke();
       const position = party.orderedQueue().findIndex((i) => i.qid === item.qid) + 1;
       return { item: { qid: item.qid, name: item.name }, position };
@@ -225,44 +226,44 @@ export async function createApp(cfg = config, { logger = false } = {}) {
     });
 
     // ----- control -----
-    async function direct(g, fn, text, pauseToggle = false) {
+    async function direct(g, fn, key, pauseToggle = false) {
       const prev = { own: g.lastControlAt, glob: s.lastGlobalControlAt };
       if (pauseToggle) {
         // pausar/reanudar: solo un antirrebote global corto, sin cooldown por persona
         const wait = s.lastGlobalControlAt + 3000 - Date.now();
-        if (wait > 0) fail(429, 'cooldown', `Alguien acaba de usar los controles. Espera ${Math.ceil(wait / 1000)} s.`);
+        if (wait > 0) fail(429, 'cooldown', 'err.globalCooldown', { s: Math.ceil(wait / 1000) });
       } else party.checkDirectControl(g);
       party.markControl(g);
       try { await fn(); } catch (e) { g.lastControlAt = prev.own; s.lastGlobalControlAt = prev.glob; throw e; }
-      hub.toast(text, 'control');
+      hub.toast(key, { name: g.name }, 'control');
       changed();
     }
     api.post('/control/pause', async (req) => {
       const g = needGuest(req); rate('action', g.id);
-      if (s.settings.pauseMode === 'admin') fail(403, 'admin_only', 'Solo el anfitrión puede pausar.');
-      if (s.player.isIphone) fail(403, 'iphone', 'Con la música en un iPhone solo el anfitrión puede pausar.');
-      await direct(g, () => engine.pause(), `${g.name} pausó la música`, true);
+      if (s.settings.pauseMode === 'admin') fail(403, 'admin_only', 'err.hostPause');
+      if (s.player.isIphone) fail(403, 'iphone', 'err.iphonePause');
+      await direct(g, () => engine.pause(), 'toast.pause', true);
       return { ok: true };
     });
     api.post('/control/resume', async (req) => {
       const g = needGuest(req); rate('action', g.id);
-      if (s.settings.pauseMode === 'admin') fail(403, 'admin_only', 'Solo el anfitrión puede reanudar.');
-      if (s.player.isIphone) fail(403, 'iphone', 'Con la música en un iPhone solo el anfitrión puede pausar.');
-      await direct(g, () => engine.resume(), `${g.name} reanudó la música`, true);
+      if (s.settings.pauseMode === 'admin') fail(403, 'admin_only', 'err.hostResume');
+      if (s.player.isIphone) fail(403, 'iphone', 'err.iphonePause');
+      await direct(g, () => engine.resume(), 'toast.resume', true);
       return { ok: true };
     });
     api.post('/control/skip', async (req) => {
       const g = needGuest(req); rate('action', g.id);
       const mode = s.settings.skipMode;
-      if (mode === 'admin') fail(403, 'admin_only', 'Solo el anfitrión puede saltar canciones.');
+      if (mode === 'admin') fail(403, 'admin_only', 'err.hostSkip');
       if (mode === 'direct') {
-        await direct(g, () => engine.skip(), `${g.name} saltó la canción`);
+        await direct(g, () => engine.skip(), 'toast.skip');
         return { skipped: true };
       }
       const r = party.skipVote(g, true);
       if (r.reached) {
         try { await engine.skip(); } catch (e) { if (s.nowPlaying) s.nowPlaying.skipped = false; throw e; }
-        hub.toast('¡Se salta por votación!', 'skip');
+        hub.toast('toast.voteSkip', {}, 'skip');
         changed();
         return { skipped: true, votes: r.votes, needed: r.needed };
       }
@@ -279,10 +280,10 @@ export async function createApp(cfg = config, { logger = false } = {}) {
     // ================= ADMIN =================
     api.post('/admin/login', async (req, reply) => {
       const ip = req.ip;
-      if (!limiters.adminLogin.allowed(ip)) fail(429, 'too_many', 'Demasiados intentos. Espera un minuto.');
+      if (!limiters.adminLogin.allowed(ip)) fail(429, 'too_many', 'err.tooMany');
       limiters.adminLogin.hit(ip);
       const key = req.body?.key;
-      if (typeof key !== 'string' || !cfg.ADMIN_KEY || !safeEqual(key, cfg.ADMIN_KEY)) fail(403, 'bad_key', 'Clave incorrecta.');
+      if (typeof key !== 'string' || !cfg.ADMIN_KEY || !safeEqual(key, cfg.ADMIN_KEY)) fail(403, 'bad_key', 'err.badKey');
       reply.setCookie(ADMIN_COOKIE, makeAdminCookie(cfg.COOKIE_SECRET), cookieOpts(cfg, { maxAgeS: 30 * 24 * 3600 }));
       return { ok: true };
     });
@@ -294,15 +295,15 @@ export async function createApp(cfg = config, { logger = false } = {}) {
     await api.register(async (adm) => {
       adm.addHook('preHandler', async (req) => needAdmin(req));
 
-      adm.get('/status', async () => {
-        const common = buildCommon(ctx);
+      adm.get('/status', async (req) => {
+        const common = buildCommon(ctx, reqLang(req));
         return { ok: true, ...common.admin, activeGuests: common.activeGuests, skipNeeded: common.skipNeeded, party: s.party, player: s.player, settings: s.settings };
       });
 
       adm.post('/spotify/credentials', async (req) => {
         const { clientId, clientSecret } = req.body || {};
         const ok = (v) => typeof v === 'string' && /^[A-Za-z0-9]{16,64}$/.test(v.trim());
-        if (!ok(clientId) || !ok(clientSecret)) fail(400, 'bad_credentials', 'El Client ID y el Client Secret son cadenas de letras y números (32 caracteres). Cópialos tal cual.');
+        if (!ok(clientId) || !ok(clientSecret)) fail(400, 'bad_credentials', 'err.credentials');
         const changedId = store.creds?.clientId !== clientId.trim();
         store.saveCreds({ clientId: clientId.trim(), clientSecret: clientSecret.trim() });
         if (changedId && spotify.connected) spotify.disconnect();
@@ -324,7 +325,7 @@ export async function createApp(cfg = config, { logger = false } = {}) {
       });
       adm.post('/device', async (req) => {
         const id = req.body?.deviceId;
-        if (typeof id !== 'string' || !id || id.length > 100) fail(400, 'bad_request', 'Dispositivo no válido.');
+        if (typeof id !== 'string' || !id || id.length > 100) fail(400, 'bad_request', 'err.device');
         await engine.selectDevice(id);
         try {
           const d = (await spotify.getDevices()).find((x) => x.id === id);
@@ -334,13 +335,13 @@ export async function createApp(cfg = config, { logger = false } = {}) {
       });
 
       adm.post('/party/start', async (req) => {
-        if (req.body !== undefined && (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) || Object.keys(req.body).some((k) => k !== 'name' && k !== 'settings'))) fail(400, 'bad_request', 'Los datos de la fiesta no son válidos.');
+        if (req.body !== undefined && (!req.body || typeof req.body !== 'object' || Array.isArray(req.body) || Object.keys(req.body).some((k) => k !== 'name' && k !== 'settings'))) fail(400, 'bad_request', 'err.partyData');
         const { name, settings } = req.body ?? {};
-        if (name !== undefined && typeof name !== 'string') fail(400, 'bad_name', 'El nombre debe ser un texto.');
-        if (party.active) fail(409, 'already_active', 'Ya hay una fiesta en marcha.');
+        if (name !== undefined && typeof name !== 'string') fail(400, 'bad_name', 'err.nameType');
+        if (party.active) fail(409, 'already_active', 'err.alreadyActive');
         if (settings !== undefined) party.updateSettings(settings);
         if (s.party && !s.party.archived) { archiveCurrent(); }
-        party.startParty(name);
+        party.startParty(name, reqLang(req));
         s.showSummary = false;
         searchCache.map?.clear();
         engine.nudge(100);
@@ -378,14 +379,14 @@ export async function createApp(cfg = config, { logger = false } = {}) {
       for (const act of ['pause', 'resume', 'skip']) {
         adm.post(`/control/${act}`, async () => {
           await engine[act]();
-          hub.toast(act === 'skip' ? 'El anfitrión saltó la canción' : act === 'pause' ? 'El anfitrión pausó la música' : 'El anfitrión reanudó la música', 'control');
+          hub.toast(act === 'skip' ? 'toast.hostSkip' : act === 'pause' ? 'toast.hostPause' : 'toast.hostResume', {}, 'control');
           changed();
           return { ok: true };
         });
       }
       adm.post('/volume', async (req) => {
         const pct = req.body?.pct;
-        if (typeof pct !== 'number' || !(pct >= 0 && pct <= 100)) fail(400, 'bad_request', 'Volumen entre 0 y 100.');
+        if (typeof pct !== 'number' || !(pct >= 0 && pct <= 100)) fail(400, 'bad_request', 'err.volume');
         await engine.setVolume(pct);
         return { ok: true };
       });
@@ -417,13 +418,13 @@ export async function createApp(cfg = config, { logger = false } = {}) {
         if (!partyId || partyId === 'current') {
           if (s.party?.active) return { party: s.party, history: party.partyHistory() };
           const last = library.data.parties[0];
-          if (!last) fail(404, 'no_party', 'Todavía no hay ninguna fiesta.');
+          if (!last) fail(404, 'no_party', 'err.noPartiesYet');
           return { party: last, history: last.history };
         }
         const p = library.getParty(String(partyId));
         if (!p) {
           if (s.party?.id === partyId) return { party: s.party, history: party.partyHistory() };
-          fail(404, 'not_found', 'No encuentro esa fiesta.');
+          fail(404, 'not_found', 'err.partyNotFound');
         }
         return { party: p, history: p.history };
       }
@@ -433,8 +434,8 @@ export async function createApp(cfg = config, { logger = false } = {}) {
         const minLikes = Number.isInteger(b.minLikes) && b.minLikes >= 0 && b.minLikes <= 1000 ? b.minLikes : 0;
         const { trackIds } = b;
         if (trackIds !== undefined) {
-          if (!Array.isArray(trackIds) || trackIds.length > 2000 || !trackIds.every((id) => typeof id === 'string')) fail(400, 'bad_tracks', 'Elige como mucho 2000 canciones de la lista.');
-          if (!trackIds.length) fail(409, 'empty', 'Con esos filtros no sale ninguna canción.');
+          if (!Array.isArray(trackIds) || trackIds.length > 2000 || !trackIds.every((id) => typeof id === 'string')) fail(400, 'bad_tracks', 'err.tracks');
+          if (!trackIds.length) fail(409, 'empty', 'err.emptySelection');
         }
         return { trackIds, likeType, order, minLikes, includeFiller: b.includeFiller !== false };
       }
@@ -459,18 +460,19 @@ export async function createApp(cfg = config, { logger = false } = {}) {
       });
 
       adm.post('/playlist', async (req) => {
-        if (spotify.disabled.has('playlists')) fail(503, 'disabled', 'Guardar playlists no está disponible ahora mismo.');
+        if (spotify.disabled.has('playlists')) fail(503, 'disabled', 'err.playlistsDisabled');
         const { party: p, history } = historyFor(req.body?.partyId);
         const opts = playlistOpts(req.body);
         const list = selectForPlaylist(withNowPlaying(history), opts);
-        if (!list.length) fail(409, 'empty', 'Con esos filtros no sale ninguna canción.');
-        const day = new Date(p.startedAt || Date.now()).toLocaleDateString('es-ES');
-        const name = String(req.body?.name || '').trim().slice(0, 100) || `${p.name || 'Fiesta'} (${day})`;
+        if (!list.length) fail(409, 'empty', 'err.emptySelection');
+        const lang = reqLang(req);
+        const day = new Date(p.startedAt || Date.now()).toLocaleDateString(lang === 'es' ? 'es-ES' : 'en-GB');
+        const name = String(req.body?.name || '').trim().slice(0, 100) || `${p.name || tr(lang, 'misc.party')} (${day})`;
         try {
-          return await spotify.createPlaylist(name, list.map((h) => h.uri), `Creada por fiesta. el ${day}.`);
+          return await spotify.createPlaylist(name, list.map((h) => h.uri), tr(lang, 'misc.playlistDated', { day }));
         } catch (e) {
           if (e instanceof SpotifyError && (e.status === 403 || e.status === 404)) {
-            throw new PartyError(502, 'playlist_failed', 'Spotify no dejó crear la playlist. Prueba a reconectar Spotify desde el panel.');
+            throw new PartyError(502, 'playlist_failed', 'err.playlistFailed');
           }
           throw e;
         }
@@ -483,20 +485,20 @@ export async function createApp(cfg = config, { logger = false } = {}) {
       });
 
       function checkPresetBody(body, keys) {
-        if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((k) => !keys.includes(k))) fail(400, 'bad_preset', 'Los datos del preset no son válidos.');
+        if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((k) => !keys.includes(k))) fail(400, 'bad_preset', 'err.presetData');
       }
       function findPreset(id) {
         const preset = s.presets.find((p) => p.id === id);
-        if (!preset) fail(404, 'no_preset', 'No se encuentra ese preset.');
+        if (!preset) fail(404, 'no_preset', 'err.presetNotFound');
         return preset;
       }
       function readPreset(body, preset) {
         checkPresetBody(body, ['name', 'desc', 'settings']);
         const name = body.name === undefined ? preset?.name : typeof body.name === 'string' && body.name.trim();
-        if (!name || name.length > 30) fail(400, 'bad_name', 'Elige un nombre de 1 a 30 caracteres.');
-        if (s.presets.some((p) => p !== preset && p.name.toLowerCase() === name.toLowerCase())) fail(400, 'bad_name', 'Ya tienes un preset con ese nombre.');
+        if (!name || name.length > 30) fail(400, 'bad_name', 'err.presetName');
+        if (s.presets.some((p) => p !== preset && p.name.toLowerCase() === name.toLowerCase())) fail(400, 'bad_name', 'err.presetDuplicate');
         const desc = body.desc === undefined ? preset?.desc ?? '' : body.desc;
-        if (typeof desc !== 'string' || desc.length > 80) fail(400, 'bad_desc', 'Usa una descripción de hasta 80 caracteres.');
+        if (typeof desc !== 'string' || desc.length > 80) fail(400, 'bad_desc', 'err.presetDescription');
         const settings = preset && body.settings === undefined ? preset.settings : { ...(preset?.settings ?? DEFAULT_SETTINGS), ...validateSettings(body.settings) };
         return { name, desc, settings };
       }
@@ -505,7 +507,7 @@ export async function createApp(cfg = config, { logger = false } = {}) {
         return s.presets;
       }
       adm.post('/presets', async (req) => {
-        if (s.presets.length >= 20) fail(400, 'preset_limit', 'Puedes guardar hasta 20 presets.');
+        if (s.presets.length >= 20) fail(400, 'preset_limit', 'err.presetLimit');
         s.presets.push({ id: randId(), ...readPreset(req.body) });
         return savePresets();
       });
@@ -527,7 +529,7 @@ export async function createApp(cfg = config, { logger = false } = {}) {
       });
 
       adm.get('/qr.svg', async (req, reply) => {
-        if (!party.active) fail(404, 'no_party', 'No hay fiesta en marcha.');
+        if (!party.active) fail(404, 'no_party', 'err.noActiveParty');
         const svg = await QRCode.toString(`${cfg.PUBLIC_URL}/?p=${s.party.pin}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
         return reply.header('Content-Type', 'image/svg+xml').header('Cache-Control', 'no-store').send(svg);
       });
@@ -576,14 +578,14 @@ export async function createApp(cfg = config, { logger = false } = {}) {
           case 'expire': c.expireAccessToken(); break;
           case 'revoke': c.revokeRefresh(); break;
           case 'resetsearch': searchCache.map.clear(); break;
-          default: fail(404, 'unknown', 'acción desconocida');
+          default: fail(404, 'unknown', 'err.unknownAction');
         }
         engine.nudge(50);
         return { ok: true };
       });
     }
 
-    api.setNotFoundHandler((req, reply) => reply.code(404).send({ error: 'not_found', message: 'No existe.' }));
+    api.setNotFoundHandler((req, reply) => reply.code(404).send({ error: 'not_found', message: tr(reqLang(req), 'err.notFound') }));
   }, { prefix: API });
 
   // ================= estaticos =================
@@ -598,8 +600,8 @@ export async function createApp(cfg = config, { logger = false } = {}) {
     setHeaders: (res, p) => { if (/\.(js|css|html)$/.test(p)) res.header('Cache-Control', 'no-cache'); },
   });
   app.setNotFoundHandler((req, reply) => {
-    if (req.url.startsWith(API)) return reply.code(404).send({ error: 'not_found', message: 'No existe.' });
-    return reply.code(404).type('text/plain; charset=utf-8').send('No encontrado');
+    if (req.url.startsWith(API)) return reply.code(404).send({ error: 'not_found', message: tr(reqLang(req), 'err.notFound') });
+    return reply.code(404).type('text/plain; charset=utf-8').send('Not found');
   });
 
   // limpieza periodica
@@ -620,7 +622,7 @@ export async function createApp(cfg = config, { logger = false } = {}) {
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const problems = assertConfig();
-  if (problems.length) { console.error('Configuración incompleta:\n- ' + problems.join('\n- ')); process.exit(1); }
+  if (problems.length) { console.error('Incomplete configuration (see .env.example):\n- ' + problems.join('\n- ')); process.exit(1); }
   const { app, engine } = await createApp(config, { logger: true });
   await app.listen({ port: config.PORT, host: '0.0.0.0' });
   engine.start();

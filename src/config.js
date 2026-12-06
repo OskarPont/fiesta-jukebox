@@ -45,9 +45,9 @@ export const config = {
 
 export function assertConfig() {
   const problems = [];
-  if (config.ADMIN_KEY.length < 12) problems.push('ADMIN_KEY debe tener al menos 12 caracteres');
-  if (config.COOKIE_SECRET.length < 16) problems.push('COOKIE_SECRET debe tener al menos 16 caracteres');
-  if (!config.MOCK && !env.PUBLIC_URL) problems.push('PUBLIC_URL es obligatoria: la URL pública con la que entran los invitados (p. ej. https://midominio.com/fiesta)');
-  if (config.TRUST_PROXY === true) problems.push('TRUST_PROXY=true permite falsear la IP del cliente: indica la IP o subred de tu proxy, o déjalo vacío');
+  if (config.ADMIN_KEY.length < 12) problems.push('ADMIN_KEY must be at least 12 characters long');
+  if (config.COOKIE_SECRET.length < 16) problems.push('COOKIE_SECRET must be at least 16 characters long');
+  if (!config.MOCK && !env.PUBLIC_URL) problems.push('PUBLIC_URL is required: the public URL guests use to join (e.g. https://your-domain.com/fiesta)');
+  if (config.TRUST_PROXY === true) problems.push('TRUST_PROXY=true lets clients fake their IP: set the IP or subnet of your proxy, or leave it empty');
   return problems;
 }

@@ -90,7 +90,19 @@ try {
   });
   await step('voto de salto', async () => { await g.getByRole('button', { name: /^Saltar 0/ }).click(); await g.getByRole('button', { name: /^Votado 1/ }).waitFor({ timeout: 4000 }); });
   await axe(g, 'invitado'); await shot(g, '03-invitado'); await shot(g, '04-invitado-entero', { fullPage: true });
-  await step('buscar y añadir', async () => { await g.getByRole('button', { name: 'Pon una canción' }).click(); await g.getByPlaceholder('Canción o artista').fill('luna'); await g.getByRole('option').first().waitFor({ timeout: 5000 }); await axe(g, 'búsqueda'); await shot(g, '05-busqueda'); await g.locator('[role=option][aria-disabled=false]').first().click(); await g.getByText('Ya en la cola').first().waitFor({ timeout: 5000 }); });
+  await step('buscar y añadir avisa a cada pantalla en su idioma', async () => {
+    const es = await ctx('tv', true); const en = await ctx('tv', true, 'en-US');
+    try {
+      await Promise.all([es.goto(`${d.base}/pantalla/`), en.goto(`${d.base}/pantalla/`)]);
+      await es.getByAltText('Código QR para entrar a la fiesta').waitFor({ timeout: 6000 });
+      await en.getByAltText('Scan this QR code to join the party').waitFor({ timeout: 6000 });
+      await g.getByRole('button', { name: 'Pon una canción' }).click(); await g.getByPlaceholder('Canción o artista').fill('luna'); await g.getByRole('option').first().waitFor({ timeout: 5000 }); await axe(g, 'búsqueda'); await shot(g, '05-busqueda');
+      const [added] = await Promise.all([g.waitForResponse((r) => r.url().endsWith('/api/queue') && r.request().method() === 'POST', { timeout: 5000 }), g.locator('[role=option][aria-disabled=false]').first().click()]);
+      const { item } = await added.json();
+      await Promise.all([es.getByText(`Oskar añadió ${item.name}`, { exact: true }).waitFor({ timeout: 5000 }), en.getByText(`Oskar added ${item.name}`, { exact: true }).waitFor({ timeout: 5000 })]);
+      await g.getByText('Ya en la cola').first().waitFor({ timeout: 5000 });
+    } finally { await es.context().close(); await en.context().close(); }
+  });
   await step('cerrar búsqueda y ver mi canción', async () => { await g.getByRole('button', { name: 'Cerrar la búsqueda' }).click(); await g.getByText(/^Tu canción · /).waitFor({ timeout: 4000 }); });
   await step('Tu canción indica su puesto en la cola', async () => {
     const rows = g.getByRole('region', { name: 'Lo que viene' }).getByRole('listitem');
@@ -444,7 +456,12 @@ try {
       };
       await guest.goto(`${d.base}/?p=${status.party.pin}`);
       if (await guest.evaluate(() => localStorage.getItem('fiesta.lang')) !== null) throw new Error('Ya había un idioma guardado');
-      await guest.getByLabel('Your name').fill('Alex'); await guest.getByRole('button', { name: 'Join', exact: true }).click();
+      await guest.getByLabel('Party PIN').fill(status.party.pin === '0000' ? '1111' : '0000'); await guest.getByLabel('Your name').fill('Alex');
+      await guest.getByRole('button', { name: 'Join', exact: true }).click(); await guest.getByText(/^Wrong PIN\./).waitFor({ timeout: 4000 });
+      await guest.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'ES', exact: true }).click();
+      await guest.getByRole('button', { name: 'Entrar', exact: true }).click(); await guest.getByText(/^PIN incorrecto\./).waitFor({ timeout: 4000 });
+      await guest.getByRole('group', { name: 'Idioma' }).getByRole('button', { name: 'EN', exact: true }).click();
+      await guest.getByLabel('Party PIN').fill(status.party.pin); await guest.getByRole('button', { name: 'Join', exact: true }).click();
       await guest.getByRole('button', { name: 'Got it' }).click({ timeout: 6000 });
       await guest.getByRole('dialog').waitFor({ state: 'hidden', timeout: 6000 });
       await guest.getByRole('heading', { name: 'Up next' }).waitFor({ timeout: 6000 });
