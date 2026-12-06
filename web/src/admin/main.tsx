@@ -1,3 +1,5 @@
+import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { initPage, messageText, t as tr, useT, type Message } from '@/lib/i18n';
 import '@/index.css';
 import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -23,13 +25,14 @@ import { act, navigation, type View } from './util';
 const Night = lazy(() => import('./Night').then((m) => ({ default: m.Night })));
 
 const SPOTIFY_MSG: Record<string, [string, boolean]> = {
-  ok: ['Spotify conectado', true], denied: ['Has cancelado la autorización de Spotify', false], state: ['La autorización falló, prueba otra vez', false],
-  error: ['No se pudo conectar con Spotify. Revisa el Client ID, el secret y la Redirect URI', false], nocreds: ['Primero guarda el Client ID y el secret', false],
+  ok: [tr('admin.spotifyConnected'), true], denied: [tr('admin.youCancelledSpotifyAuthorisation'), false], state: [tr('admin.authorisationFailedTryAgain'), false],
+  error: [tr('admin.spotifyConnectionFailed'), false], nocreds: [tr('admin.saveYourClientIdAndSecretFirst'), false],
 };
 
 function App() {
+  useT();
   const [auth, setAuth] = useState<'?' | 'in' | 'out'>('?');
-  const [msg, setMsg] = useState('');
+  const [msg, setMsg] = useState<Message>('');
   const check = () => api('admin/status').then(() => setAuth('in')).catch((e) => { if (!(e instanceof ApiError && e.status === 401)) setMsg(e.message); setAuth('out'); });
   useEffect(() => {
     check();
@@ -41,7 +44,7 @@ function App() {
   return <Dash onOut={(m) => { setMsg(m); setAuth('out'); }} />;
 }
 
-function Login({ msg, onIn }: { msg: string; onIn: () => void }) {
+function Login({ msg, onIn }: { msg: Message; onIn: () => void }) {
   const [key, setKey] = useState(''); const [error, setError] = useState(msg); const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true);
@@ -51,11 +54,12 @@ function Login({ msg, onIn }: { msg: string; onIn: () => void }) {
     <main className="grid min-h-dvh lg:grid-cols-2">
       <div className="slab flex items-end p-8 lg:p-14"><h1 className="poster text-[clamp(5rem,18vw,15rem)] leading-[.8]">fiesta.</h1></div>
       <form onSubmit={submit} className="flex w-full max-w-md flex-col justify-center gap-5 p-8 lg:p-14" autoComplete="off">
-        <h2 className="poster text-4xl">Panel del anfitrión</h2>
-        <label><span className="mb-2 block font-semibold">Clave de administrador</span>
-          <Input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="current-password" placeholder="Pega tu clave" required aria-describedby="loginError" className="h-14 rounded-lg px-4 text-lg md:text-lg" /></label>
-        <p id="loginError" role="alert" className="font-semibold text-danger empty:hidden">{error}</p>
-        <Button type="submit" variant="song" size="lg" disabled={busy}>Entrar</Button>
+        <h2 className="poster text-4xl">{tr('admin.hostPanel')}</h2>
+        <label><span className="mb-2 block font-semibold">{tr('admin.adminKey')}</span>
+          <Input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="current-password" placeholder={tr('admin.pasteYourKey')} required aria-describedby="loginError" className="h-14 rounded-lg px-4 text-lg md:text-lg" /></label>
+        <p id="loginError" role="alert" className="font-semibold text-danger empty:hidden">{messageText(error)}</p>
+        <Button type="submit" variant="song" size="lg" disabled={busy}>{tr('admin.signIn')}</Button>
+        <LanguageSwitch />
       </form>
     </main>
   );
@@ -63,14 +67,14 @@ function Login({ msg, onIn }: { msg: string; onIn: () => void }) {
 
 const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable], [role=slider], [role=combobox], [role=menu], [role=radio], [role=radiogroup], [data-grip]');
 
-function Dash({ onOut }: { onOut: (m: string) => void }) {
+function Dash({ onOut }: { onOut: (m: Message) => void }) {
   const [view, setView] = useState<View>('home');
   const [pastId, setPastId] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
   const [keys, setKeys] = useState(false);
   const adds = useRef({ names: new Set<string>(), n: 0, at: 0 });
   const { state: st, online } = useLive({
-    enabled: true, probe: () => api('admin/status'), onUnauthorized: () => onOut('La sesión ha caducado.'),
+    enabled: true, probe: () => api('admin/status'), onUnauthorized: () => onOut({ key: 'admin.yourSessionHasExpired' }),
     onToast: (t) => {
       if (t.kind === 'join') return;
       if (t.kind !== 'add') { toast(t.text); return; }
@@ -79,7 +83,7 @@ function Dash({ onOut }: { onOut: (m: string) => void }) {
       if (now - a.at > 3500) { a.names = new Set(); a.n = 0; }
       a.at = now; a.n++; a.names.add((/^(.+?) añadió /.exec(t.text) || [])[1] || '');
       const [first, ...rest] = [...a.names];
-      toast(a.n === 1 ? t.text : rest.length ? `${first} y ${rest.length} más añadieron canciones` : `${first} añadió ${a.n} canciones`, { id: 'adds' });
+      toast(a.n === 1 ? t.text : rest.length ? tr('admin.andOthersAddedSongs', { first, length: rest.length }) : tr('admin.addedSongs', { first, n: a.n }), { id: 'adds' });
     },
   });
   useSongColor(st?.nowPlaying?.image);
@@ -120,12 +124,12 @@ function Dash({ onOut }: { onOut: (m: string) => void }) {
     return () => document.removeEventListener('keydown', f);
   });
 
-  if (!st?.admin) return <main className="grid min-h-dvh place-items-center text-soft" aria-busy="true">Cargando…</main>;
+  if (!st?.admin) return <main className="grid min-h-dvh place-items-center text-soft" aria-busy="true">{tr('admin.loading')}</main>;
   const sp = st.admin.spotify; const ready = sp.configured && sp.connected; const ps = st.player.status;
   const alerts = [...st.admin.alerts];
-  if (!online) alerts.unshift({ level: 'warn', text: 'Reconectando…' });
-  if (sp.connected && ps === 'no_device') alerts.push({ level: 'warn', text: st.player.isIphone ? 'Spotify se ha dormido en el iPhone. Ábrelo, dale a play y déjalo en pantalla.' : 'Spotify no encuentra un dispositivo activo. Abre Spotify en el altavoz o el PC de la fiesta y dale a play una vez.' });
-  if (sp.connected && ps === 'rate_limited') alerts.push({ level: 'warn', text: 'Spotify está saturado. Se reintenta solo.' });
+  if (!online) alerts.unshift({ level: 'warn', text: tr('common.reconnecting') });
+  if (sp.connected && ps === 'no_device') alerts.push({ level: 'warn', text: st.player.isIphone ? tr('admin.iphoneAsleep') : tr('admin.missingDevice') });
+  if (sp.connected && ps === 'rate_limited') alerts.push({ level: 'warn', text: tr('admin.spotifyBusy') });
 
   const logout = async () => { try { await api('admin/logout', 'POST'); } catch { /* da igual */ } onOut(''); };
   const nav = navigation(on);
@@ -135,15 +139,15 @@ function Dash({ onOut }: { onOut: (m: string) => void }) {
   return (
     <div className="pb-24 lg:pb-8">
       <header className="mx-auto flex max-w-[96rem] items-center gap-3 px-4 py-3 lg:px-8 lg:py-5">
-        <h1 className="flex min-w-0 items-baseline gap-3"><Logo className="text-4xl" /><span className="truncate font-semibold text-soft">{on ? st.party.name : 'Sin fiesta'}</span></h1>
-        <nav aria-label="Secciones" className="ml-6 hidden gap-1 lg:flex">
+        <h1 className="flex min-w-0 items-baseline gap-3"><Logo className="text-4xl" /><span className="truncate font-semibold text-soft">{on ? st.party.name : tr('admin.noActiveParty')}</span></h1>
+        <nav aria-label={tr('admin.sections')} className="ml-6 hidden gap-1 lg:flex">
           {nav.map(([v, label]) => { const cur = v === view || (v === 'live' && inLive); return <Button key={v} variant={cur ? 'default' : 'ghost'} aria-current={cur ? 'page' : undefined} onClick={() => go(v)}>{label}</Button>; })}
         </nav>
         <div className="ml-auto flex shrink-0 gap-1">
-          <Button variant="secondary" className="hidden lg:inline-flex" onClick={() => setPalette(true)} aria-keyshortcuts="Control+K"><CommandIcon aria-hidden="true" />Buscar acción<kbd className="rounded-sm bg-raised-2 px-1.5 text-sm">Ctrl K</kbd></Button>
-          <Button variant={view === 'profile' ? 'default' : 'ghost'} aria-label="Perfil" aria-current={view === 'profile' ? 'page' : undefined} onClick={() => go('profile')}><UserRound aria-hidden="true" /><span className="hidden lg:inline">Perfil</span></Button>
-          <Tip label="Abrir pantalla"><Button asChild variant="ghost" size="icon"><a href={`${BASE}pantalla/`} target="_blank" rel="noopener" aria-label="Abrir pantalla"><Monitor aria-hidden="true" /></a></Button></Tip>
-          <Tip label="Salir"><Button variant="ghost" size="icon" onClick={logout} aria-label="Salir"><LogOut aria-hidden="true" /></Button></Tip>
+          <Button variant="secondary" className="hidden lg:inline-flex" onClick={() => setPalette(true)} aria-keyshortcuts="Control+K"><CommandIcon aria-hidden="true" />{tr('admin.findAnAction')}<kbd className="rounded-sm bg-raised-2 px-1.5 text-sm">{tr('admin.ctrlK')}</kbd></Button>
+          <Button variant={view === 'profile' ? 'default' : 'ghost'} aria-label={tr('admin.profile')} aria-current={view === 'profile' ? 'page' : undefined} onClick={() => go('profile')}><UserRound aria-hidden="true" /><span className="hidden lg:inline">{tr('admin.profile')}</span></Button>
+          <Tip label={tr('admin.openScreen')}><Button asChild variant="ghost" size="icon"><a href={`${BASE}pantalla/`} target="_blank" rel="noopener" aria-label={tr('admin.openScreen')}><Monitor aria-hidden="true" /></a></Button></Tip>
+          <Tip label={tr('admin.signOut')}><Button variant="ghost" size="icon" onClick={logout} aria-label={tr('admin.signOut')}><LogOut aria-hidden="true" /></Button></Tip>
         </div>
       </header>
 
@@ -156,8 +160,8 @@ function Dash({ onOut }: { onOut: (m: string) => void }) {
         {view === 'new' && !on && ready && <Start st={st} onPast={() => go('past')} onProfile={() => go('profile')} />}
         {!ready && ((on && inLive) || view === 'new') && <Setup st={st} onSettings={() => go('profile')} />}
         {view === 'profile' && <Profile st={st} onLogout={logout} />}
-        {on && ready && inLive && <nav aria-label="En directo" className="mb-3 flex flex-wrap gap-2 lg:hidden">
-          {([['live', 'Reproductor'], ['queue', 'Cola'], ['guests', 'Gente']] as const).map(([v, label]) => <Button key={v} variant={view === v ? 'default' : 'secondary'} onClick={() => go(v)}>{label}</Button>)}
+        {on && ready && inLive && <nav aria-label={tr('admin.live')} className="mb-3 flex flex-wrap gap-2 lg:hidden">
+          {([['live', tr('admin.player')], ['queue', tr('admin.queue')], ['guests', tr('admin.guests')]] as const).map(([v, label]) => <Button key={v} variant={view === v ? 'default' : 'secondary'} onClick={() => go(v)}>{label}</Button>)}
         </nav>}
         {inLive && ready && on && (
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] xl:grid-cols-[25rem_minmax(0,1fr)_22rem]">
@@ -170,12 +174,12 @@ function Dash({ onOut }: { onOut: (m: string) => void }) {
           </div>
         )}
         {view === 'past' && !on && !pastId && <Past parties={st.admin.parties} onOpen={setPastId} />}
-        {((on && view === 'night') || (!on && view === 'past' && pastId)) && <Suspense fallback={<p className="text-soft" aria-busy="true">Cargando…</p>}><Night key={on ? 'current' : pastId} st={st} partyId={on ? undefined : pastId} onBack={on ? undefined : () => go('past')} onStart={() => go('new')} /></Suspense>}
+        {((on && view === 'night') || (!on && view === 'past' && pastId)) && <Suspense fallback={<p className="text-soft" aria-busy="true">{tr('admin.loading')}</p>}><Night key={on ? 'current' : pastId} st={st} partyId={on ? undefined : pastId} onBack={on ? undefined : () => go('past')} onStart={() => go('new')} /></Suspense>}
         {on && view === 'settings' && <Settings st={st} />}
       </main>
 
-      <nav aria-label="Secciones" className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {nav.map(([v, label, Icon]) => <button key={v} type="button" onClick={() => { go(v); scrollTo(0, 0); }} aria-current={(view === v || v === 'live' && inLive) ? 'page' : undefined} className={cn('flex h-16 cursor-pointer flex-col items-center justify-center gap-1 text-sm font-semibold narrow', (view === v || v === 'live' && inLive) ? 'text-song-text' : 'text-soft')}><Icon className="size-6" aria-hidden="true" />{v === 'settings' ? 'Ajustes' : label}</button>)}
+      <nav aria-label={tr('admin.sections')} className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {nav.map(([v, label, Icon]) => <button key={v} type="button" onClick={() => { go(v); scrollTo(0, 0); }} aria-current={(view === v || v === 'live' && inLive) ? 'page' : undefined} className={cn('flex h-16 cursor-pointer flex-col items-center justify-center gap-1 text-sm font-semibold narrow', (view === v || v === 'live' && inLive) ? 'text-song-text' : 'text-soft')}><Icon className="size-6" aria-hidden="true" />{v === 'settings' ? tr('admin.settings') : label}</button>)}
       </nav>
 
       <Palette st={st} open={palette} onOpenChange={setPalette} onView={go} onToggle={toggle} onSkip={skip} onKeys={() => setKeys(true)} onLogout={logout} />
@@ -184,6 +188,7 @@ function Dash({ onOut }: { onOut: (m: string) => void }) {
   );
 }
 
+initPage('admin');
 createRoot(document.getElementById('root')!).render(
   <MotionConfig reducedMotion="user"><App /><Toaster position="bottom-center" duration={3000} visibleToasts={3} offset={24} mobileOffset={84} /></MotionConfig>,
 );

@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import { cloneElement, useState, type ReactElement, type ReactNode } from 'react';
 import { autoUpdate, flip, FloatingPortal, offset, shift, useDismiss, useFloating, useFocus, useHover, useInteractions, useRole } from '@floating-ui/react';
 import { Disc3 } from 'lucide-react';
@@ -6,7 +7,7 @@ import { fmtTime, liveProgress, useTick } from '@/lib/api';
 
 export const Logo = ({ className }: { className?: string }) => <span className={cn('poster', className)}>fiesta<span className="text-song">.</span></span>;
 
-export const ArtBy = ({ art, by, className }: { art: string; by?: string; className?: string }) => <p className={cn('art-by text-soft', className)}><span>{art}</span><span>{by ? ` · de ${by}` : ''}</span></p>;
+export const ArtBy = ({ art, by, className }: { art: string; by?: string; className?: string }) => <p className={cn('art-by text-soft', className)}><span>{art}</span><span>{by ? t('common.by', { by }) : ''}</span></p>;
 
 export const Eq = ({ playing, className }: { playing: boolean; className?: string }) => (
   <span className={cn('eq', className)} data-paused={!playing} aria-hidden="true"><i /><i /><i /></span>

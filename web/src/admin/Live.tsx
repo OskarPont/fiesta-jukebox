@@ -1,3 +1,4 @@
+import { getLang, t } from '@/lib/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
@@ -30,7 +31,7 @@ export function Confirm({ trigger, title, text, ok, onOk, open, onOpenChange }: 
       {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
       <AlertDialogContent className="rounded-xl bg-card">
         <AlertDialogHeader><AlertDialogTitle className="poster text-3xl">{title}</AlertDialogTitle><AlertDialogDescription className="text-base">{text}</AlertDialogDescription></AlertDialogHeader>
-        <AlertDialogFooter><AlertDialogCancel asChild><Button variant="secondary">Cancelar</Button></AlertDialogCancel><Button variant="destructive" onClick={() => { set(false); onOk(); }}>{ok}</Button></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel asChild><Button variant="secondary">{t('common.cancel')}</Button></AlertDialogCancel><Button variant="destructive" onClick={() => { set(false); onOk(); }}>{ok}</Button></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   );
@@ -45,24 +46,24 @@ export function Player({ st, onToggle, onSkip }: { st: any; onToggle: () => void
   useEffect(() => { if (Date.now() - touched.current > 1500 && st.player.volume != null) setVol(st.player.volume); }, [st.player.volume]);
   const change = (v: number) => { setVol(v); touched.current = Date.now(); clearTimeout(timer.current); timer.current = setTimeout(() => act('volume', 'POST', { pct: v }), 250); };
   return (
-    <section aria-label="Reproducción" className="slab rounded-xl p-5 lg:p-6">
+    <section aria-label={t('admin.playback')} className="slab rounded-xl p-5 lg:p-6">
       <div className="flex items-end gap-4">
         <Cover src={np?.image} className="w-32 rounded-lg" />
-        {np && <p className="flex items-center gap-4 text-xl font-bold tabular-nums"><span className="flex items-center gap-1.5"><Heart className="size-6 fill-current" aria-hidden="true" />{np.playLikes || 0}<span className="sr-only">likes</span></span><span className="flex items-center gap-1"><ArrowUp className="size-6" strokeWidth={3} aria-hidden="true" />{np.queueLikes || 0}<span className="sr-only">votos</span></span></p>}
+        {np && <p className="flex items-center gap-4 text-xl font-bold tabular-nums"><span className="flex items-center gap-1.5"><Heart className="size-6 fill-current" aria-hidden="true" />{np.playLikes || 0}<span className="sr-only">{t('common.likesLabel')}</span></span><span className="flex items-center gap-1"><ArrowUp className="size-6" strokeWidth={3} aria-hidden="true" />{np.queueLikes || 0}<span className="sr-only">{t('common.voteCountLabel')}</span></span></p>}
       </div>
-      <p className="mt-4 flex items-center gap-2 font-semibold"><Eq playing={!!np?.isPlaying} />{np && !np.isPlaying ? 'En pausa' : 'Ahora suena'}</p>
-      <h2 className="poster mt-1 text-5xl break-words">{np ? np.name : 'Nada suena'}</h2>
-      {np && <><p className="mt-1.5 text-lg font-semibold">{artists(np.artists)}</p><p>{np.fromQueue ? `Pedida por ${np.fromQueue.addedBy.name}` : 'Relleno: playlist del anfitrión'}</p><div className="mt-4"><Progress np={np} scale={st.timeScale} /></div></>}
+      <p className="mt-4 flex items-center gap-2 font-semibold"><Eq playing={!!np?.isPlaying} />{np && !np.isPlaying ? t('common.paused') : t('common.nowPlaying')}</p>
+      <h2 className="poster mt-1 text-5xl break-words">{np ? np.name : t('admin.nothingPlaying')}</h2>
+      {np && <><p className="mt-1.5 text-lg font-semibold">{artists(np.artists)}</p><p>{np.fromQueue ? t('common.requestedBy', { name: np.fromQueue.addedBy.name }) : t('common.hostPlaylist')}</p><div className="mt-4"><Progress np={np} scale={st.timeScale} /></div></>}
       <div className="mt-4 flex gap-3">
-        <Button variant="ink" size="lg" className="flex-1" onClick={onToggle} aria-keyshortcuts="Space">{np?.isPlaying ? <Pause className="fill-current" aria-hidden="true" /> : <Play className="fill-current" aria-hidden="true" />}{np?.isPlaying ? 'Pausa' : 'Seguir'}</Button>
-        <Button variant="inkline" size="lg" className="flex-1" onClick={onSkip} aria-keyshortcuts="N"><SkipForward className="fill-current" aria-hidden="true" />Saltar</Button>
+        <Button variant="ink" size="lg" className="flex-1" onClick={onToggle} aria-keyshortcuts="Space">{np?.isPlaying ? <Pause className="fill-current" aria-hidden="true" /> : <Play className="fill-current" aria-hidden="true" />}{np?.isPlaying ? t('common.pause') : t('common.resume')}</Button>
+        <Button variant="inkline" size="lg" className="flex-1" onClick={onSkip} aria-keyshortcuts="N"><SkipForward className="fill-current" aria-hidden="true" />{t('common.skip')}</Button>
       </div>
       <div className="mt-3 flex items-center gap-3 [&_[data-slot=slider-range]]:bg-song-ink [&_[data-slot=slider-thumb]]:border-song-ink [&_[data-slot=slider-thumb]]:bg-song-ink [&_[data-slot=slider-track]]:bg-song-ink/25">
         {noVol ? <VolumeX className="size-6 shrink-0" aria-hidden="true" /> : <Volume2 className="size-6 shrink-0" aria-hidden="true" />}
-        {noVol ? <p className="py-2 text-[15px] font-semibold">{ios ? 'iPhone: cambia el volumen en el móvil. Deja Spotify abierto y el bloqueo automático en «Nunca».' : 'Este dispositivo no deja cambiar el volumen desde fuera.'}</p>
-          : <><Slider value={[vol]} onValueChange={(v) => change(v[0])} aria-label="Volumen" aria-valuetext={`${vol} %`} /><output className="w-12 text-right font-semibold tabular-nums">{vol}%</output></>}
+        {noVol ? <p className="py-2 text-[15px] font-semibold">{ios ? t('admin.iphoneVolumeHint') : t('admin.localVolumeOnly')}</p>
+          : <><Slider value={[vol]} onValueChange={(v) => change(v[0])} aria-label={t('admin.volume')} aria-valuetext={t('admin.volumePercent', { vol })} /><output className="w-12 text-right font-semibold tabular-nums">{vol}%</output></>}
       </div>
-      {st.player.deviceName && <p className="mt-1 truncate font-semibold">Suena en {st.player.deviceName}</p>}
+      {st.player.deviceName && <p className="mt-1 truncate font-semibold">{t('admin.playingOnDevice', { name: st.player.deviceName })}</p>}
     </section>
   );
 }
@@ -71,22 +72,22 @@ export function Player({ st, onToggle, onSkip }: { st: any; onToggle: () => void
 export function PartyCard({ st }: { st: any }) {
   const [kick, setKick] = useState(false);
   const n = st.activeGuests;
-  const leaving = n === 0 ? 'No hay invitados activos.' : n === 1 ? 'Sale el único invitado activo.' : `Salen los ${n} invitados activos.`;
+  const leaving = n === 0 ? t('admin.noActiveGuests') : n === 1 ? t('admin.lastGuestWillLeave') : t('admin.guestsWillLeave', { n });
   return (
-    <Panel id="sec-party" title="Entrada" sub={st.party.name}>
+    <Panel id="sec-party" title={t('admin.joinTheParty')} sub={st.party.name}>
       <div className="flex items-center gap-5">
-        <img src={`${API}admin/qr.svg?pin=${st.admin.pin}`} alt="QR de la fiesta" className="w-32 rounded-md bg-white" />
-        <p><span className="block font-semibold text-soft">PIN</span><b data-testid="pin" className="poster text-7xl text-song tabular-nums">{st.admin.pin}</b></p>
+        <img src={`${API}admin/qr.svg?pin=${st.admin.pin}`} alt={t('admin.partyQrCode')} className="w-32 rounded-md bg-white" />
+        <p><span className="block font-semibold text-soft">{t('admin.pin')}</span><b data-testid="pin" className="poster text-7xl text-song tabular-nums">{st.admin.pin}</b></p>
       </div>
       <div className="mt-5 flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={async () => { await copyText(joinLink(st)); toast.success('Enlace copiado'); }}><Copy aria-hidden="true" />Copiar enlace</Button>
+        <Button variant="secondary" onClick={async () => { await copyText(joinLink(st)); toast.success(t('admin.linkCopied')); }}><Copy aria-hidden="true" />{t('admin.copyLink')}</Button>
         {/* con «expulsar a todos» marcado tiene el mismo efecto que terminar para los invitados: se confirma igual (#78) */}
         {kick
-          ? <Confirm trigger={<Button variant="secondary"><RefreshCw aria-hidden="true" />Nuevo PIN</Button>} title="¿PIN nuevo y sacar a todos?" text={`${leaving} Tendrán que volver a entrar con el PIN nuevo.`} ok="Cambiar PIN y sacar a todos" onOk={() => act('party/pin', 'POST', { kickAll: true }, 'PIN nuevo')} />
-          : <Button variant="secondary" onClick={() => act('party/pin', 'POST', { kickAll: false }, 'PIN nuevo')}><RefreshCw aria-hidden="true" />Nuevo PIN</Button>}
+          ? <Confirm trigger={<Button variant="secondary"><RefreshCw aria-hidden="true" />{t('admin.newPin')}</Button>} title={t('admin.confirmNewPin')} text={t('admin.newPinWarning', { leaving })} ok={t('admin.changePinAndSignEveryoneOut')} onOk={() => act('party/pin', 'POST', { kickAll: true }, t('admin.pinChanged'))} />
+          : <Button variant="secondary" onClick={() => act('party/pin', 'POST', { kickAll: false }, t('admin.pinChanged'))}><RefreshCw aria-hidden="true" />{t('admin.newPin')}</Button>}
       </div>
-      <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3"><Checkbox checked={kick} onCheckedChange={(v) => setKick(v === true)} className="size-6 border-line" />Al cambiar el PIN, expulsar a todos</label>
-      <Confirm trigger={<Button variant="destructive" className="mt-3 w-full">Terminar fiesta</Button>} title="¿Terminar la fiesta?" text={`${leaving} La cola se vacía. El historial se guarda. No se puede deshacer.`} ok="Terminar fiesta" onOk={() => act('party/stop', 'POST', { kickAll: true }, 'Fiesta terminada')} />
+      <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3"><Checkbox checked={kick} onCheckedChange={(v) => setKick(v === true)} className="size-6 border-line" />{t('admin.kickOnPinChange')}</label>
+      <Confirm trigger={<Button variant="destructive" className="mt-3 w-full">{t('admin.endParty')}</Button>} title={t('admin.endTheParty')} text={t('admin.endPartyWarning', { leaving })} ok={t('admin.endParty')} onOk={() => act('party/stop', 'POST', { kickAll: true }, t('admin.partyEnded'))} />
     </Panel>
   );
 }
@@ -96,26 +97,26 @@ function Row({ q, i, n, fifo, firstPending, onMove }: { q: any; i: number; n: nu
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: q.qid, disabled: !fifo || q.fed });
   const id = encodeURIComponent(q.qid);
   const canTop = !q.pinned || !firstPending;
-  const del = async () => { if (await act(`queue/${id}`, 'DELETE')) undo(`Quitada: ${q.name}`, `queue/${id}/restore`, 'Restaurada'); };
+  const del = async () => { if (await act(`queue/${id}`, 'DELETE')) undo(t('admin.removed', { name: q.name }), `queue/${id}/restore`, t('admin.restored')); };
   return (
     <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} className={cn('flex items-center gap-3 border-b bg-card py-2.5 last:border-0 max-sm:gap-1', isDragging && 'relative z-10 rounded-lg bg-raised')}>
       {fifo && !q.fed
-        ? <button type="button" data-grip ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Mover ${q.name}`} className="grid h-11 w-8 shrink-0 cursor-grab touch-none place-items-center text-soft max-sm:w-11"><GripVertical className="size-6" aria-hidden="true" /></button>
+        ? <button type="button" data-grip ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={t('admin.move', { name: q.name })} className="grid h-11 w-8 shrink-0 cursor-grab touch-none place-items-center text-soft max-sm:w-11"><GripVertical className="size-6" aria-hidden="true" /></button>
         : <span className={cn('poster w-8 shrink-0 text-center text-3xl tabular-nums', q.fed ? 'text-song' : 'text-soft')} aria-hidden="true">{i + 1}</span>}
       <Cover src={q.thumb || q.image} className="w-12 rounded-sm max-sm:hidden" />
-      <div className="min-w-0 flex-1"><p className="truncate text-lg leading-tight font-bold">{q.pinned && <Pin aria-hidden="true" className="mr-1 inline size-4 text-song" />}{q.name}</p><ArtBy art={q.fed ? 'Ya va a sonar' : (q.pinned ? 'Fijada · ' : '') + artists(q.artists)} by={q.addedBy.name} /></div>
-      {q.votes > 0 && <span className="flex items-center gap-0.5 font-bold text-song-text tabular-nums"><ArrowUp className="size-5" strokeWidth={2.75} aria-hidden="true" />{q.votes}<span className="sr-only"> votos</span></span>}
+      <div className="min-w-0 flex-1"><p className="truncate text-lg leading-tight font-bold">{q.pinned && <Pin aria-hidden="true" className="mr-1 inline size-4 text-song" />}{q.name}</p><ArtBy art={q.fed ? t('common.comingUpNext') : (q.pinned ? t('admin.pinned') : '') + artists(q.artists)} by={q.addedBy.name} /></div>
+      {q.votes > 0 && <span className="flex items-center gap-0.5 font-bold text-song-text tabular-nums"><ArrowUp className="size-5" strokeWidth={2.75} aria-hidden="true" />{q.votes}<span className="sr-only">{t('common.queueVoteSuffix')}</span></span>}
       {!q.fed && <>
-        {canTop && <Tip label="Poner la siguiente"><Button variant="ghost" size="icon" className="max-sm:hidden" aria-label={`Poner la siguiente: ${q.name}`} onClick={() => act(`queue/${id}/top`)}><ListStart aria-hidden="true" /></Button></Tip>}
-        <Tip label="Quitar"><Button variant="ghost" size="icon" className="max-sm:hidden" aria-label={`Quitar de la cola: ${q.name}`} onClick={del}><Trash2 aria-hidden="true" /></Button></Tip>
+        {canTop && <Tip label={t('admin.pinAsNext')}><Button variant="ghost" size="icon" className="max-sm:hidden" aria-label={t('admin.pinNamedSong', { name: q.name })} onClick={() => act(`queue/${id}/top`)}><ListStart aria-hidden="true" /></Button></Tip>}
+        <Tip label={t('common.remove')}><Button variant="ghost" size="icon" className="max-sm:hidden" aria-label={t('admin.removeFromQueue', { name: q.name })} onClick={del}><Trash2 aria-hidden="true" /></Button></Tip>
         <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className={cn(!fifo && !q.pinned && 'sm:hidden')} aria-label={`Más acciones: ${q.name}`}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className={cn(!fifo && !q.pinned && 'sm:hidden')} aria-label={t('admin.moreActions', { name: q.name })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-52 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:text-base">
-            {canTop && <DropdownMenuItem onSelect={() => act(`queue/${id}/top`)}><ListStart />Poner la siguiente</DropdownMenuItem>}
-            {q.pinned && <DropdownMenuItem onSelect={() => act(`queue/${id}/unpin`)}><PinOff />Quitar chincheta</DropdownMenuItem>}
-            {fifo && i > 0 && <DropdownMenuItem onSelect={() => onMove(i, i - 1)}><ArrowUp />Subir un puesto</DropdownMenuItem>}
-            {fifo && i < n - 1 && <DropdownMenuItem onSelect={() => onMove(i, i + 1)}><ArrowDown />Bajar un puesto</DropdownMenuItem>}
-            <DropdownMenuItem onSelect={del}><Trash2 />Quitar</DropdownMenuItem>
+            {canTop && <DropdownMenuItem onSelect={() => act(`queue/${id}/top`)}><ListStart />{t('admin.pinAsNext')}</DropdownMenuItem>}
+            {q.pinned && <DropdownMenuItem onSelect={() => act(`queue/${id}/unpin`)}><PinOff />{t('admin.unpin')}</DropdownMenuItem>}
+            {fifo && i > 0 && <DropdownMenuItem onSelect={() => onMove(i, i - 1)}><ArrowUp />{t('admin.moveUpOnePlace')}</DropdownMenuItem>}
+            {fifo && i < n - 1 && <DropdownMenuItem onSelect={() => onMove(i, i + 1)}><ArrowDown />{t('admin.moveDownOnePlace')}</DropdownMenuItem>}
+            <DropdownMenuItem onSelect={del}><Trash2 />{t('common.remove')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </>}
@@ -140,24 +141,24 @@ export function Queue({ st }: { st: any }) {
   const end = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) move(list.findIndex((q) => q.qid === active.id), list.findIndex((q) => q.qid === over.id)); };
   const name = (id: any) => list.find((q) => q.qid === id)?.name;
   const pos = (id: any) => list.findIndex((q) => q.qid === id) + 1;
-  const clear = async () => { const r = await act('queue/clear'); if (r?.cleared) undo(`Cola vaciada: ${plural(r.cleared, 'canción', 'canciones')}`, 'queue/clear/restore', 'Cola restaurada'); };
+  const clear = async () => { const r = await act('queue/clear'); if (r?.cleared) undo(t('admin.queueCleared', { songs: plural(r.cleared, 'songs') }), 'queue/clear/restore', t('admin.queueRestored')); };
   return (
-    <Panel id="sec-queue" title="Cola" sub={plural(list.length, 'canción', 'canciones')} actions={list.length > 0 && <Button variant="ghost" onClick={clear}><Trash2 aria-hidden="true" />Vaciar</Button>}>
-      {!list.length && <p className="text-lg text-soft">La cola está vacía. Cuando alguien pida una canción aparecerá aquí.</p>}
+    <Panel id="sec-queue" title={t('admin.queue')} sub={plural(list.length, 'songs')} actions={list.length > 0 && <Button variant="ghost" onClick={clear}><Trash2 aria-hidden="true" />{t('admin.clear')}</Button>}>
+      {!list.length && <p className="text-lg text-soft">{t('admin.queueEmpty')}</p>}
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={end} accessibility={{
-        screenReaderInstructions: { draggable: 'Pulsa espacio para coger la canción, flechas para moverla y espacio para soltarla. Escape cancela.' },
+        screenReaderInstructions: { draggable: t('admin.dragInstructions') },
         announcements: {
-          onDragStart: ({ active }) => `${name(active.id)} cogida, puesto ${pos(active.id)} de ${list.length}`,
-          onDragOver: ({ active, over }) => (over ? `${name(active.id)}, puesto ${pos(over.id)} de ${list.length}` : undefined),
-          onDragEnd: ({ active, over }) => `${name(active.id)}, puesto ${pos(over ? over.id : active.id)} de ${list.length}`,
-          onDragCancel: ({ active }) => `${name(active.id)} vuelve a su sitio`,
+          onDragStart: ({ active }) => t('admin.dragStart', { name: name(active.id), position: pos(active.id), length: list.length }),
+          onDragOver: ({ active, over }) => (over ? t('admin.dragPosition', { name: name(active.id), position: pos(over.id), length: list.length }) : undefined),
+          onDragEnd: ({ active, over }) => t('admin.dragPosition', { name: name(active.id), position: pos(over ? over.id : active.id), length: list.length }),
+          onDragCancel: ({ active }) => t('admin.dragCancelled', { name: name(active.id) }),
         },
       }}>
         <SortableContext items={list.map((q) => q.qid)} strategy={verticalListSortingStrategy}>
           <ol>{list.map((q, i) => <Row key={q.qid} q={q} i={i} n={list.length} fifo={fifo} firstPending={i === firstPending} onMove={move} />)}</ol>
         </SortableContext>
       </DndContext>
-      {list.length > 0 && <p className="mt-4 text-soft">{fifo ? 'Por orden de llegada. Arrastra el asa para cambiar el orden.' : 'Ordenada por votos. Con «Poner la siguiente» una canción pasa delante de todas.'}</p>}
+      {list.length > 0 && <p className="mt-4 text-soft">{fifo ? t('admin.fifoHint') : t('admin.voteOrderHint')}</p>}
     </Panel>
   );
 }
@@ -171,17 +172,17 @@ function Guest({ g }: { g: any }) {
   return (
     <li className="flex items-center gap-3 border-b py-2 last:border-0">
       <span className={cn('poster grid size-11 shrink-0 place-items-center rounded-full text-xl', g.banned ? 'bg-danger/15 text-danger' : g.active ? 'slab' : 'bg-raised-2 text-soft')} aria-hidden="true">{[...g.name][0]?.toUpperCase()}</span>
-      <div className="min-w-0 flex-1"><p className="truncate text-lg leading-tight font-bold">{g.name}</p><p className="truncate text-[15px] text-soft">{g.banned ? 'Baneado' : <>{g.active ? <span className="sr-only">Activo, </span> : 'Inactivo · '}{plural(g.added, 'pedida', 'pedidas')} · {g.queued} en cola</>}</p></div>
+      <div className="min-w-0 flex-1"><p className="truncate text-lg leading-tight font-bold">{g.name}</p><p className="truncate text-[15px] text-soft">{g.banned ? t('admin.banned') : <>{g.active ? <span className="sr-only">{t('admin.active')}</span> : t('admin.inactive')}{plural(g.added, 'requests')} · {g.queued}{t('admin.inQueue')}</>}</p></div>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Acciones para ${g.name}`}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={t('admin.actionsFor', { name: g.name })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-44 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:text-base">
-          {g.banned ? <DropdownMenuItem onSelect={() => act(`guests/${id}/unban`, 'POST', undefined, 'Invitado desbaneado')}><Check />Desbanear</DropdownMenuItem>
-            : <><DropdownMenuItem onSelect={() => setAsk('kick')}><LogOut />Expulsar</DropdownMenuItem><DropdownMenuItem onSelect={() => setAsk('ban')}><Ban />Banear</DropdownMenuItem></>}
+          {g.banned ? <DropdownMenuItem onSelect={() => act(`guests/${id}/unban`, 'POST', undefined, t('admin.guestUnbanned'))}><Check />{t('admin.unban')}</DropdownMenuItem>
+            : <><DropdownMenuItem onSelect={() => setAsk('kick')}><LogOut />{t('admin.kickOut')}</DropdownMenuItem><DropdownMenuItem onSelect={() => setAsk('ban')}><Ban />{t('admin.ban')}</DropdownMenuItem></>}
         </DropdownMenuContent>
       </DropdownMenu>
-      <Confirm open={!!ask} onOpenChange={(o) => !o && setAsk(null)} title={ask === 'ban' ? `¿Banear a ${g.name}?` : `¿Expulsar a ${g.name}?`} ok={ask === 'ban' ? 'Banear' : 'Expulsar'}
-        text={ask === 'ban' ? 'Sale de la fiesta y se quitan sus canciones. Con el PIN podría volver desde otro navegador: cámbialo después.' : 'Sale de la fiesta, pero puede volver a entrar con el PIN.'}
-        onOk={() => act(`guests/${id}/${ask}`, 'POST', undefined, ask === 'ban' ? 'Invitado baneado' : 'Invitado expulsado')} />
+      <Confirm open={!!ask} onOpenChange={(o) => !o && setAsk(null)} title={ask === 'ban' ? t('admin.confirmBan', { name: g.name }) : t('admin.confirmKick', { name: g.name })} ok={ask === 'ban' ? t('admin.ban') : t('admin.kickOut')}
+        text={ask === 'ban' ? t('admin.banHint') : t('admin.kickHint')}
+        onOk={() => act(`guests/${id}/${ask}`, 'POST', undefined, ask === 'ban' ? t('admin.guestBanned') : t('admin.guestKickedOut'))} />
     </li>
   );
 }
@@ -191,12 +192,12 @@ export function Guests({ st }: { st: any }) {
   const gs: any[] = st.admin.guests;
   const many = gs.length > 10;
   const rank = (g: any) => (g.banned ? 2 : g.active ? 0 : 1);
-  const vis = gs.filter((g) => !many || norm(g.name).includes(norm(q.trim()))).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'es'));
+  const vis = gs.filter((g) => !many || norm(g.name).includes(norm(q.trim()))).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, getLang()));
   return (
-    <Panel id="sec-guests" title="Gente" sub={`${st.activeGuests} activos de ${gs.filter((g) => !g.banned).length}`}>
-      {many && <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar invitado" aria-label="Buscar invitado" className="mb-2 h-12 rounded-lg px-4 text-base md:text-base" />}
-      {!gs.length && <p className="text-lg text-soft">Todavía no ha entrado nadie. Comparte el QR o el enlace.</p>}
-      {gs.length > 0 && !vis.length && <p className="text-soft">Ningún invitado se llama así.</p>}
+    <Panel id="sec-guests" title={t('admin.guests')} sub={t('admin.activeCount', { activeGuests: st.activeGuests, total: gs.filter((g) => !g.banned).length })}>
+      {many && <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('admin.findAGuest')} aria-label={t('admin.findAGuest')} className="mb-2 h-12 rounded-lg px-4 text-base md:text-base" />}
+      {!gs.length && <p className="text-lg text-soft">{t('admin.guestsEmpty')}</p>}
+      {gs.length > 0 && !vis.length && <p className="text-soft">{t('admin.noGuestsMatchThatName')}</p>}
       <ul>{vis.map((g) => <Guest key={g.id} g={g} />)}</ul>
     </Panel>
   );
@@ -206,13 +207,13 @@ export function Guests({ st }: { st: any }) {
 export function Setup({ st, onSettings }: { st: any; onSettings: () => void }) {
   return (
     <section className="slab max-w-4xl rounded-xl p-8 lg:p-12">
-      <h2 className="poster text-[clamp(3rem,8vw,6rem)]">Conecta tu Spotify y empieza.</h2>
-      <p className="mt-4 max-w-[46ch] text-xl">Hace falta Spotify Premium. Después eliges el altavoz, le pones nombre a la fiesta y compartes el QR.</p>
+      <h2 className="poster text-[clamp(3rem,8vw,6rem)]">{t('admin.connectSpotifyToGetStarted')}</h2>
+      <p className="mt-4 max-w-[46ch] text-xl">{t('admin.setupHint')}</p>
       <div className="mt-7 flex flex-wrap gap-3">
-        {st.admin.spotify.configured ? <Button asChild variant="ink" size="lg"><a href={`${API}spotify/login`}>Conectar Spotify</a></Button> : <Button variant="ink" size="lg" onClick={onSettings}>Configurar Spotify</Button>}
-        {st.admin.spotify.configured && <Button variant="inkline" size="lg" onClick={onSettings}>Ver perfil</Button>}
+        {st.admin.spotify.configured ? <Button asChild variant="ink" size="lg"><a href={`${API}spotify/login`}>{t('admin.connectSpotify')}</a></Button> : <Button variant="ink" size="lg" onClick={onSettings}>{t('admin.setUpSpotify')}</Button>}
+        {st.admin.spotify.configured && <Button variant="inkline" size="lg" onClick={onSettings}>{t('admin.viewProfile')}</Button>}
       </div>
-      {st.admin.spotify.mock && <p className="mt-5 font-semibold">Modo de prueba: Spotify es simulado y conecta al momento.</p>}
+      {st.admin.spotify.mock && <p className="mt-5 font-semibold">{t('admin.demoSetup')}</p>}
     </section>
   );
 }

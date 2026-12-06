@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ComponentPropsWithoutRef } from "react"
 import { useInView, useMotionValue, useSpring } from "motion/react"
 
+import { useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
 
 interface NumberTickerProps extends ComponentPropsWithoutRef<"span"> {
@@ -22,6 +23,7 @@ export function NumberTicker({
   decimalPlaces = 0,
   ...props
 }: NumberTickerProps) {
+  const { lang } = useT()
   const ref = useRef<HTMLSpanElement>(null)
   const motionValue = useMotionValue(direction === "down" ? value : startValue)
   const springValue = useSpring(motionValue, {
@@ -46,18 +48,14 @@ export function NumberTicker({
     }
   }, [motionValue, isInView, delay, value, direction, startValue])
 
-  useEffect(
-    () =>
-      springValue.on("change", (latest) => {
-        if (ref.current) {
-          ref.current.textContent = Intl.NumberFormat("es-ES", {
-            minimumFractionDigits: decimalPlaces,
-            maximumFractionDigits: decimalPlaces,
-          }).format(Number(latest.toFixed(decimalPlaces)))
-        }
-      }),
-    [springValue, decimalPlaces]
-  )
+  useEffect(() => {
+    const format = new Intl.NumberFormat(lang, { minimumFractionDigits: decimalPlaces, maximumFractionDigits: decimalPlaces })
+    const update = (latest: number) => {
+      if (ref.current) ref.current.textContent = format.format(Number(latest.toFixed(decimalPlaces)))
+    }
+    update(springValue.get())
+    return springValue.on("change", update)
+  }, [lang, springValue, decimalPlaces])
 
   return (
     <span

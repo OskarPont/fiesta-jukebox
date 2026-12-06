@@ -23,11 +23,12 @@ async function poll(page, condition, message) {
   throw new Error(message);
 }
 
-async function ctx(kind, admin) {
+async function ctx(kind, admin, locale = 'es-ES') {
   const o = kind === 'mobile' ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true } : kind === 'tv' ? { viewport: { width: 1920, height: 1080 } } : { viewport: { width: 1440, height: 900 } };
-  const c = await browser.newContext({ ...o, locale: 'es-ES' });
+  const c = await browser.newContext({ ...o, locale });
   if (admin) await c.request.post(`${d.base}/api/admin/login`, { data: { key: d.key } });
   const p = await c.newPage();
+  check(await p.evaluate((locale) => navigator.languages[0] === locale, locale), `idioma del navegador ${locale}`);
   p.on('pageerror', (e) => errors.push(e.message));
   p.on('console', (m) => {
     if (m.type() !== 'error' || /status of 40[139]|status of 429/.test(m.text())) return;
@@ -417,6 +418,45 @@ try {
     await poll(a, async () => (await a.getByTestId('pin').textContent()) !== pin, 'No cambió el PIN');
     await guest.getByText('El anfitrión te ha sacado').waitFor({ timeout: 8000 });
     await guest.context().close();
+  });
+  await step('invitado, panel y pantalla en inglés', async () => {
+    const guest = await ctx('mobile', false, 'en-US');
+    const context = guest.context();
+    try {
+      const status = await d.admin('GET', 'admin/status');
+      const names = [status.party.name, 'Alex', ...status.guests.map((g) => g.name), ...d.cat.flatMap((track) => [track.name, ...track.artists.map((artist) => artist.name)])].filter(Boolean).sort((a, b) => b.length - a.length);
+      const verify = async (page, view) => {
+        await poll(page, async () => (await page.locator('html').getAttribute('lang')) === 'en', 'No se aplicó el inglés');
+        await poll(page, async () => {
+          let copy = await page.locator('body').innerText();
+          for (const name of names) copy = copy.replaceAll(name, '');
+          return !/canci[óo]n|fiesta en marcha|invitad|pon una|ahora suena|ajustes|\bcola\b|\bvotos?\b|saltar|entrar/i.test(copy);
+        }, `Queda texto en español en ${view}`);
+        await axe(page, `inglés: ${view}`); await shot(page, `40-en-${view}`);
+      };
+      await guest.goto(`${d.base}/?p=${status.party.pin}`);
+      if (await guest.evaluate(() => localStorage.getItem('fiesta.lang')) !== null) throw new Error('Ya había un idioma guardado');
+      await guest.getByLabel('Your name').fill('Alex'); await guest.getByRole('button', { name: 'Join', exact: true }).click();
+      await guest.getByRole('button', { name: 'Got it' }).click({ timeout: 6000 });
+      await guest.getByRole('dialog').waitFor({ state: 'hidden', timeout: 6000 });
+      await guest.getByRole('heading', { name: 'Up next' }).waitFor({ timeout: 6000 });
+      await verify(guest, 'invitado');
+
+      const panel = await context.newPage(); await panel.setViewportSize({ width: 1440, height: 900 }); await panel.goto(`${d.base}/admin/`);
+      await panel.getByLabel('Admin key').fill(d.key); await panel.getByRole('button', { name: 'Sign in' }).click();
+      await panel.getByTestId('pin').waitFor({ timeout: 6000 }); await verify(panel, 'panel');
+      const tv = await context.newPage(); await tv.setViewportSize({ width: 1920, height: 1080 }); await tv.goto(`${d.base}/pantalla/`);
+      await tv.getByAltText('Scan this QR code to join the party').waitFor({ timeout: 6000 }); await verify(tv, 'pantalla');
+
+      await step('el idioma cambia desde la ayuda y se conserva al recargar', async () => {
+        await guest.getByRole('button', { name: 'How it works' }).click();
+        await guest.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'ES', exact: true }).click();
+        await guest.getByRole('dialog', { name: 'Cómo funciona' }).waitFor({ timeout: 6000 });
+        await guest.getByRole('button', { name: 'Entendido' }).click(); await guest.reload();
+        await guest.getByRole('heading', { name: 'Lo que viene' }).waitFor({ timeout: 6000 });
+        await poll(guest, async () => (await guest.locator('html').getAttribute('lang')) === 'es', 'No se conservó el español');
+      });
+    } finally { await context.close(); }
   });
 } catch (e) { bad++; console.log('ERROR', e.message); }
 check(!errors.length, 'sin errores de consola', [...new Set(errors)].join(' | '));

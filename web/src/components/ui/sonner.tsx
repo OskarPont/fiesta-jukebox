@@ -7,12 +7,15 @@ import {
   OctagonXIcon,
   TriangleAlertIcon,
 } from "lucide-react"
+import { useT } from "@/lib/i18n"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  const { t } = useT()
   return (
     <Sonner
       theme="dark"
+      containerAriaLabel={t("common.notifications")}
       className="toaster group font-sans!"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
