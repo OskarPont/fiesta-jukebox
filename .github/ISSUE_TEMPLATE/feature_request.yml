@@ -1,0 +1,20 @@
+name: Feature request
+description: An idea to make parties better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What's the problem?
+      description: What happens at your party today that this would fix? Who is it for (guests, host, the TV)?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How could fiesta solve it?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you've considered

@@ -10,8 +10,8 @@ import { startDemo } from './demo.mjs';
 
 const { values: { lang } } = parseArgs({ options: { lang: { type: 'string', default: 'all' } } });
 const settings = {
-  en: { port: 3198, partyName: 'Friday Night', guestNames: ['Maya', 'Leo', 'Sofia', 'Sam', 'Noah'], locale: 'en-US', copy: en, query: 'the' },
-  es: { port: 3199, partyName: 'Cumple de Lucía', guestNames: ['Lucía', 'Marc', 'Carla', 'Pau', 'Íñigo'], locale: 'es-ES', copy: es, query: 'luna' },
+  en: { port: 3198, partyName: 'Friday Night', guestNames: ['Maya', 'Leo', 'Sofia', 'Sam', 'Noah'], locale: 'en-US', copy: en, query: 'the', tagline: 'The party jukebox for Spotify', sub: 'Guests scan a QR code and add songs from their phones. No app, no account.' },
+  es: { port: 3199, partyName: 'Cumple de Lucía', guestNames: ['Lucía', 'Marc', 'Carla', 'Pau', 'Íñigo'], locale: 'es-ES', copy: es, query: 'luna', tagline: 'El jukebox de tus fiestas con Spotify', sub: 'Tus invitados escanean un QR y ponen canciones desde el móvil. Sin app ni cuenta.' },
 };
 
 async function poll(page, condition, message, ms = 6000) {
@@ -23,7 +23,7 @@ async function poll(page, condition, message, ms = 6000) {
   throw new Error(message);
 }
 
-async function capture(browser, d, { guestNames, locale, copy, query }) {
+async function capture(browser, d, { guestNames, locale, copy, query, tagline, sub }) {
   const dir = fileURLToPath(new URL(`../docs/screenshots/${lang}/`, import.meta.url));
   fs.mkdirSync(dir, { recursive: true });
   const files = [];
@@ -57,6 +57,8 @@ async function capture(browser, d, { guestNames, locale, copy, query }) {
   };
   await partyReady(g);
   await shot(g, 'guest-party.png');
+  // color de acento de la canción que suena, para la imagen social
+  const accent = await g.getByRole('button', { name: copy['guest.addASong'], exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor);
   const wide = await pageAt(desktop, await g.context().storageState());
   await wide.goto(d.base + '/'); await partyReady(wide); await shot(wide, 'guest-desktop.png');
   await wide.context().close();
@@ -109,6 +111,19 @@ async function capture(browser, d, { guestNames, locale, copy, query }) {
   await hero.setContent(`<style>body{margin:0;background:${background}}img{position:absolute;box-sizing:border-box}.tv{top:120px;left:40px;width:1200px;border-radius:16px;box-shadow:0 24px 80px rgb(0 0 0/.5)}.phone{top:72px;right:40px;width:348px;border:9px solid ${frame};border-radius:44px;box-shadow:0 24px 80px rgb(0 0 0/.6)}</style>
     <img class="tv" src="${data('tv.jpg', 'jpeg')}"><img class="phone" src="${data('guest-party.png', 'png')}">`);
   await shot(hero, 'hero.png');
+
+  // imagen para compartir el repositorio (Settings → Social preview), 1280×640
+  const font = fs.readFileSync(fileURLToPath(import.meta.resolve('@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-standard-normal.woff2'))).toString('base64');
+  const social = await pageAt({ width: 1280, height: 640 });
+  await social.setContent(`<style>@font-face{font-family:B;src:url(data:font/woff2;base64,${font}) format('woff2');font-weight:200 800;font-stretch:75% 100%}
+    body{margin:0;height:640px;overflow:hidden;background:${background};color:${frame};font-family:B,sans-serif}
+    .t{position:absolute;left:80px;top:150px;width:700px}
+    h1{margin:0;font-size:168px;font-weight:800;font-stretch:75%;line-height:.9;letter-spacing:-.01em}h1 span{color:${accent}}
+    p{margin:28px 0 0;font-size:44px;font-weight:700;font-stretch:75%;line-height:1.05}small{display:block;margin-top:22px;font-size:26px;line-height:1.35;opacity:.75;max-width:600px}
+    img{position:absolute;right:96px;top:56px;width:300px;border:9px solid ${frame};border-radius:44px;transform:rotate(4deg);box-shadow:0 24px 80px rgb(0 0 0/.6)}</style>
+    <div class="t"><h1>fiesta<span>.</span></h1><p>${tagline}</p><small>${sub}</small></div><img src="${data('guest-party.png', 'png')}">`);
+  await social.evaluate(() => document.fonts.ready.then(() => true));
+  await shot(social, 'social.png');
   for (const file of files) console.log(`${path.relative(process.cwd(), file)} (${fs.statSync(file).size} B)`);
 }
 
