@@ -1,8 +1,7 @@
-# Seguridad
+# Security
 
-Si encuentras un fallo de seguridad, **no abras un issue público**. Avísame en privado desde la pestaña
-**Security → Report a vulnerability** de este repositorio (GitHub Private Vulnerability Reporting).
+If you find a security issue, **please don't open a public issue**. Report it privately from this repository's **Security → Report a vulnerability** tab (GitHub private vulnerability reporting).
 
-Incluye, si puedes, cómo reproducirlo y qué impacto tiene. Intentaré responder en una semana.
+If you can, include how to reproduce it and what the impact is. I'll try to reply within a week.
 
-Solo se da soporte a la última versión de la rama `main`.
+Only the latest version of the `main` branch is supported.

@@ -1,13 +1,25 @@
-# Diseño: fiesta. (rediseño)
+# Design: fiesta.
 
-**Idea:** el cartel de la canción. La carátula que suena pone un solo tono y toda la interfaz sale de él.
+**Idea:** the song as a poster. The album cover that's playing sets a single hue, and the whole interface is built from it.
 
-- **Color:** dos variables, `--h` (tono) y `--k` (intensidad), calculadas de la carátula en OKLCH (`web/src/lib/song-color.ts`). La luminosidad es fija, así que el contraste se mantiene con cualquier carátula. Rojo, verde y ámbar solo para estados.
-- **Tipografía:** Bricolage Grotesque (incluida en la app). Estrecha y pesada (`poster`) para títulos y cifras; normal para leer.
-- **Formas:** cápsula para lo que se pulsa; 24 px en paneles; carátulas de 8 a 16 px. Sin sombras decorativas ni degradados.
-- **Invitado:** «Pon una canción» fijo bajo el pulgar; la búsqueda ocupa toda la pantalla. Objetivos de 44 px o más.
-- **TV:** todo en `--u`, que vale en horizontal y en vertical.
-- **Panel:** En directo, La noche y Ajustes; Ctrl K para cualquier acción. Lo que se puede deshacer, se deshace en un aviso; lo que no, se confirma.
-- **Movimiento:** solo para entradas, cambios de puesto y tu canción. Respeta «reducir movimiento».
+- **Colour:**
+  - Two variables, `--h` (hue) and `--k` (intensity), are taken from the cover in OKLCH (`web/src/lib/song-color.ts`).
+  - Lightness is fixed, so contrast holds with any cover.
+  - Red, green and amber are only for states.
+- **Type:** Bricolage Grotesque, bundled with the app. Narrow and heavy (`poster`) for titles and numbers; regular for reading.
+- **Shapes:**
+  - a pill for anything you tap;
+  - 24 px corners on panels;
+  - 8 to 16 px corners on covers;
+  - no decorative shadows or gradients.
+- **Guest:**
+  - "Add a song" stays under your thumb, and search takes the whole screen.
+  - Targets are 44 px or larger.
+- **TV:** everything is sized in `--u`, which works in landscape and portrait.
+- **Host panel:**
+  - three views: Live, The night and Party settings;
+  - Ctrl K for any action;
+  - anything that can be undone is undone from a toast; anything that can't is confirmed first.
+- **Motion:** only for entrances, changes of position and your song. It respects "reduce motion".
 
-Reglas de UI UX Pro Max aplicadas: contraste 4,5:1, foco visible, 44 px, alternativa al arrastre, sin emojis como iconos. Su paleta (índigo y verde) y sus fuentes se descartaron por genéricas.
+UI rules applied: 4.5:1 contrast, visible focus, 44 px targets, an alternative to dragging, no emoji as icons.

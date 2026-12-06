@@ -8,53 +8,90 @@ web
 
 ## Users
 
-- **Invitados:** gente en una fiesta, con el móvil en la mano, de noche y a menudo con poca luz y ruido. Entran escaneando un QR y poniendo un PIN y su nombre, sin app ni cuenta. Su trabajo: buscar una canción y ponerla en la cola, votar las de los demás, dar like a la que suena y, si el anfitrión lo permite, pausar o saltar.
-- **Anfitrión:** quien monta la fiesta y pone su cuenta de Spotify Premium. Usa el panel (portátil o móvil) para empezar y terminar la fiesta, elegir el dispositivo, fijar las reglas, reordenar la cola en modo de llegada y expulsar o banear. También está de fiesta: no puede pasarse la noche pendiente del panel.
-- **Pantalla:** una TV o proyector en la sala que muestra lo que suena, lo que viene, el QR con el PIN y, al final, el resumen de la noche. Se mira de lejos, sin interacción.
+- **Guests:**
+  - People at a party, phone in hand, at night, often in low light and noise.
+  - They join by scanning a QR code and typing a PIN and their name, with no app or account.
+  - Their jobs: find a song and add it to the queue, vote for other people's songs and like what's playing. If the host allows it, they can also pause or skip.
+- **Host:**
+  - The person throwing the party, who connects their Spotify Premium account.
+  - They use the panel (laptop or phone) to:
+    - start and end the party;
+    - pick the device;
+    - set the rules;
+    - reorder the queue in first-come mode;
+    - kick or ban guests.
+  - They're at the party too: they can't spend the night watching the panel.
+- **TV screen:**
+  - A TV or projector in the room showing what's playing, what's next, the QR code with the PIN and, at the end, the summary of the night.
+  - It's seen from a distance, with no interaction.
 
-Escenas por igual: fiestas en casa con amigos (10–40 personas) y eventos o locales (bares, bodas) con más gente.
+Both settings matter equally:
+- house parties with friends (10–40 people);
+- events and venues (bars, weddings) with more people.
 
 ## Product Purpose
 
-Que la música de la fiesta sea de todos sin que el anfitrión pierda el control. Éxito: cualquiera pone su canción en segundos, la cola se siente justa, y el anfitrión manda sin vigilar el móvil toda la noche.
+Make the party's music everyone's, without the host losing control.
+
+Success means:
+- anyone adds their song in seconds;
+- the queue feels fair;
+- the host stays in charge without watching their phone all night.
 
 ## Positioning
 
-Un jukebox colaborativo sobre el Spotify del propio anfitrión: los invitados no instalan nada ni tienen cuenta, la cola es propia (votos, cupos por persona, tiempos de espera, salto por votación) y solo se le pasa a Spotify una canción cada vez, así que el anfitrión conserva el control fino que la cola compartida de Spotify no da.
+A collaborative jukebox on top of the host's own Spotify:
+- guests install nothing and need no account;
+- the queue is fiesta's own: votes, per-guest limits, cooldowns and skip by vote;
+- only one song at a time is handed to Spotify, so the host keeps the fine control that Spotify's shared queue doesn't give.
 
 ## Operating Context
 
-- Invitados: navegador del móvil, a menudo iPhone, brillo bajo, con prisa y distraídos; la sesión dura toda la noche.
-- Anfitrión: panel en portátil o móvil, consultas puntuales durante la fiesta; el resto del tiempo está con la gente.
-- Pantalla: TV a varios metros, 1080p o mayor, siempre encendida (de ahí el ligero movimiento antiquemado del QR).
-- Tiempo real por SSE: lo que hace un invitado lo ven los demás al momento.
+- **Guests:** a phone browser (often an iPhone), low brightness, in a hurry and distracted. The session lasts all night.
+- **Host:** the panel on a laptop or phone, checked now and then during the party. The rest of the time they're with people.
+- **TV:**
+  - several metres away, 1080p or more, always on;
+  - hence the slight anti-burn-in motion of the QR code.
+- **Live updates over SSE:** what one guest does, everyone else sees at once.
 
 ## Capabilities and Constraints
 
-- Requiere Spotify Premium; con un iPhone como altavoz, Apple no deja cambiar el volumen ni que los invitados pausen.
-- Funciones: entrada con PIN de 4 cifras y QR; búsqueda en Spotify; cola con votos o por orden de llegada; cupo y tiempo de espera por invitado; likes a la que suena y votos a las de la cola; pausar y saltar (directo, por votos o solo anfitrión); expulsar y banear; historial; resumen de la noche; playlists de la fiesta.
-- Tres superficies: `/` (invitados), `/admin/` (anfitrión), `/pantalla/` (TV).
-- Proyecto open source (MIT) y autoalojable: cada uno lo monta con su propio servidor y su Spotify.
-- Vite compila el frontend de React y Tailwind. El servidor Node + Fastify sirve `dist`.
+- **Spotify:** requires Spotify Premium. With an iPhone as the speaker, Apple doesn't let anyone change the volume or let guests pause.
+- **Features:**
+  - joining with a 4-digit PIN and a QR code;
+  - Spotify search;
+  - a queue ordered by votes or first-come;
+  - per-guest limits and cooldowns;
+  - likes for what's playing and votes for songs in the queue;
+  - pause and skip (directly, by vote or host only);
+  - kick and ban;
+  - history and the summary of the night;
+  - party playlists;
+  - rule presets.
+- **Three surfaces:** `/` (guests), `/admin/` (host) and `/pantalla/` (TV).
+- **Open source and self-hosted (MIT):** everyone runs it on their own server with their own Spotify.
+- **Build:** Vite builds the React and Tailwind frontend. The Node + Fastify server serves `dist`.
 
 ## Brand Commitments
 
-- Idioma: español cercano, tratando de tú; textos cortos y coloquiales, nunca corporativos.
-- El nombre «fiesta.» no es un compromiso fijo (puede cambiar).
+- **Language:**
+  - English by default, and Spanish when the browser is in Spanish, with a switch.
+  - Both are friendly and informal ("you"), with short, casual copy, never corporate.
+- The name "fiesta." isn't fixed and may change.
 
 ## Evidence on Hand
 
-- No hay testimonios, clientes, cifras de uso ni prensa: no inventarlos.
-- Las carátulas y los nombres de las canciones vienen de Spotify en tiempo real; en modo simulado (`SPOTIFY_MOCK=1`) el catálogo es inventado.
+- There are no testimonials, customers, usage numbers or press. Don't invent them.
+- Covers and song names come from Spotify in real time. In simulated mode (`SPOTIFY_MOCK=1`), the catalogue is made up.
 
 ## Product Principles
 
-1. Entrar y poner una canción debe costar segundos, con el móvil en una mano.
-2. La cola tiene que sentirse justa: nadie acapara, todos pueden empujar lo que les gusta.
-3. El anfitrión manda, pero con reglas que funcionan solas.
-4. Lo que suena es lo importante: la interfaz no compite con la música.
+1. Joining and adding a song must take seconds, with one hand.
+2. The queue has to feel fair: nobody hogs it, and everyone can push what they like.
+3. The host is in charge, with rules that run on their own.
+4. What's playing is what matters: the interface doesn't compete with the music.
 
 ## Accessibility & Inclusion
 
-- Uso de noche con poca luz: contraste suficiente para leer de un vistazo y objetivos táctiles grandes.
-- La pantalla se lee a varios metros.
+- **Night use in low light:** enough contrast to read at a glance, and large touch targets.
+- **The TV screen:** readable from several metres away.

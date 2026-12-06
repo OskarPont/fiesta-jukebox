@@ -1,0 +1,35 @@
+name: Bug report
+description: Something doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start a party with…
+        2. As a guest, tap…
+        3. See…
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where?
+      multiple: true
+      options: [Guest view, Host panel, TV screen, Server / setup]
+  - type: input
+    id: env
+    attributes:
+      label: Device and browser
+      placeholder: e.g. iPhone 15, Safari 19
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Server logs (`docker compose logs fiesta`) or screenshots. Remove any keys, tokens or PINs.

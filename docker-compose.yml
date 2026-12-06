@@ -5,8 +5,8 @@ services:
     restart: unless-stopped
     env_file: .env
     volumes: ["fiesta-data:/app/data"]
-    # Solo escucha en la propia máquina: pon delante un proxy inverso con HTTPS
-    # (Caddy, Nginx, Traefik...). Mira el README para un ejemplo.
+    # Listens on this machine only: put a reverse proxy with HTTPS in front
+    # (Caddy, Nginx, Traefik...). See the README for an example.
     ports: ["127.0.0.1:3000:3000"]
     read_only: true
     tmpfs: ["/tmp"]
