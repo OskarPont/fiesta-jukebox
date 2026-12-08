@@ -236,6 +236,18 @@ try {
   await step('crear playlist (simulada)', async () => { await a.getByRole('button', { name: 'Crear playlist en Spotify' }).click(); await a.getByRole('link', { name: 'Abrir en Spotify' }).waitFor({ timeout: 6000 }); });
   const m = await ctx('mobile', true); await m.goto(`${d.base}/admin/`); await m.getByTestId('pin').waitFor();
   await axe(m, 'panel móvil'); await shot(m, '16-panel-movil');
+  await step('móvil: lo que viene bajo el reproductor y vista activa marcada (#81)', async () => {
+    const live = m.getByRole('navigation', { name: 'En directo' });
+    if (await live.getByRole('button', { name: 'Reproductor' }).getAttribute('aria-current') !== 'page') throw new Error('Reproductor sin aria-current');
+    const peek = m.getByRole('region', { name: 'Lo que viene' }); await peek.waitFor({ timeout: 5000 });
+    const shown = await peek.locator('li p:first-child').allTextContents();
+    await peek.getByRole('button', { name: /^Ver toda la cola \(\d+\)$/ }).click();
+    const queue = m.locator('#sec-queue'); await queue.waitFor({ timeout: 5000 });
+    const all = await queue.locator('ol > li p:first-child').allTextContents();
+    if (!shown.length || shown.length > 3 || shown.join() !== all.slice(0, 3).join()) throw new Error(`${shown.join()} / ${all.join()}`);
+    await poll(m, async () => await live.getByRole('button', { name: 'Cola' }).getAttribute('aria-current') === 'page' && await live.getByRole('button', { name: 'Reproductor' }).getAttribute('aria-current') === null, 'Cola sin aria-current');
+    await live.getByRole('button', { name: 'Reproductor' }).click(); await peek.waitFor({ timeout: 5000 });
+  });
   await step('cola móvil con votos en ambos órdenes', async () => {
     await m.getByRole('navigation', { name: 'En directo' }).getByRole('button', { name: 'Cola' }).click();
     const original = (await d.admin('GET', 'admin/status')).settings.ordering;

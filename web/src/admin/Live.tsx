@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowDown, ArrowUp, Ban, Check, Copy, Ellipsis, GripVertical, Heart, ListStart, LogOut, Pause, Pin, PinOff, Play, RefreshCw, SkipForward, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { ArrowDown, ArrowUp, Ban, Check, Copy, Ellipsis, GripVertical, Heart, ListOrdered, ListStart, LogOut, Pause, Pin, PinOff, Play, RefreshCw, SkipForward, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { API, artists, copyText, plural } from '@/lib/api';
 import { ArtBy, Cover, Eq, Progress, Tip } from '@/components/bits';
@@ -159,6 +159,24 @@ export function Queue({ st }: { st: any }) {
         </SortableContext>
       </DndContext>
       {list.length > 0 && <p className="mt-4 text-soft">{fifo ? t('admin.fifoHint') : t('admin.voteOrderHint')}</p>}
+    </Panel>
+  );
+}
+
+// En el móvil, bajo el reproductor: las primeras de la cola sin cambiar de vista
+export function QueuePeek({ st, onAll }: { st: any; onAll: () => void }) {
+  const list: any[] = st.queue;
+  return (
+    <Panel id="sec-peek" title={t('admin.upNext')} sub={plural(list.length, 'songs')}>
+      {!list.length && <p className="text-lg text-soft">{t('admin.queueEmpty')}</p>}
+      <ol>{list.slice(0, 3).map((q, i) => (
+        <li key={q.qid} className="flex items-center gap-3 border-b py-2.5 last:border-0">
+          <span className={cn('poster w-8 shrink-0 text-center text-3xl tabular-nums', q.fed ? 'text-song' : 'text-soft')} aria-hidden="true">{i + 1}</span>
+          <div className="min-w-0 flex-1"><p className="truncate text-lg leading-tight font-bold">{q.pinned && <Pin aria-hidden="true" className="mr-1 inline size-4 text-song" />}{q.name}</p><ArtBy art={q.fed ? t('common.comingUpNext') : (q.pinned ? t('admin.pinned') : '') + artists(q.artists)} by={q.addedBy.name} /></div>
+          {q.votes > 0 && <span className="flex items-center gap-0.5 font-bold text-song-text tabular-nums"><ArrowUp className="size-5" strokeWidth={2.75} aria-hidden="true" />{q.votes}<span className="sr-only">{t('common.queueVoteSuffix')}</span></span>}
+        </li>
+      ))}</ol>
+      {list.length > 0 && <Button variant="secondary" className="mt-3 w-full" onClick={onAll}><ListOrdered aria-hidden="true" />{t('admin.seeWholeQueue', { n: list.length })}</Button>}
     </Panel>
   );
 }
