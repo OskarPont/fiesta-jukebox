@@ -1,5 +1,5 @@
 import { t } from '@/lib/i18n';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { motion } from 'motion/react';
 import { Check, Play, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -9,6 +9,9 @@ import { Panel } from './Live';
 import { rulePanels } from './Settings';
 import { act } from './util';
 import { PresetDialog, presetText, rules, type PresetDraft } from './PresetDialog';
+
+// columnas para que «Nuevo preset» (la última tarjeta) nunca quede sola en su fila
+const fit = (total: number, options: number[]) => Math.min(total, options.find((c) => total % c !== 1) ?? options[0]);
 
 export function Start({ st, onPast, onProfile }: { st: any; onPast: () => void; onProfile: () => void }) {
   const [name, setName] = useState(st.party.name || t('admin.party'));
@@ -29,7 +32,7 @@ export function Start({ st, onPast, onProfile }: { st: any; onPast: () => void; 
         <label><span className="mb-2 block font-semibold">{t('admin.partyName')}</span><Input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} className="h-13 rounded-lg px-4 text-lg md:text-lg" /></label>
         <div><h3 id="preset-label" className="mb-2 font-semibold">{t('admin.partyType')}</h3>
           {!presets.length && <p>{t('admin.noPresets')}<Button type="button" variant="link" onClick={onProfile}>{t('admin.createOneInProfile')}</Button></p>}
-          <div className="grid auto-rows-fr gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid auto-rows-fr gap-3 sm:grid-cols-[repeat(var(--cs),minmax(0,1fr))] lg:grid-cols-[repeat(var(--cl),minmax(0,1fr))] xl:grid-cols-[repeat(var(--cx),minmax(0,1fr))]" style={{ '--cs': fit(presets.length + 1, [2, 3]), '--cl': fit(presets.length + 1, [4, 3, 5]), '--cx': fit(presets.length + 1, [5, 4, 3]) } as CSSProperties}>
             <div role="radiogroup" aria-labelledby="preset-label" className="contents" onKeyDown={(e) => {
               const dir = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
               if (!dir) return;
@@ -39,7 +42,7 @@ export function Start({ st, onPast, onProfile }: { st: any; onPast: () => void; 
               next.focus(); next.click();
             }}>
               {presets.map((p) => <motion.button layout key={p.id} type="button" role="radio" aria-checked={preset.id === p.id} tabIndex={preset.id === p.id ? 0 : -1} onClick={() => choose(p.id)}
-                className={cn('min-h-11 cursor-pointer rounded-lg border-2 p-4 text-left break-words', preset.id === p.id ? 'slab border-transparent' : 'bg-card hover:bg-raised')}>
+                className={cn('flex min-h-11 cursor-pointer flex-col justify-start rounded-lg border-2 p-4 text-left break-words', preset.id === p.id ? 'slab border-transparent' : 'bg-card hover:bg-raised')}>
                 <span className="flex items-center justify-between gap-2"><b className="poster text-2xl">{presetText(p).name}</b>{preset.id === p.id && <motion.span layoutId="preset-check" aria-hidden="true"><Check /></motion.span>}</span>
                 {presetText(p).desc}<span className="mt-2 block text-sm">{rules(p.settings)}</span>
               </motion.button>)}
@@ -48,7 +51,7 @@ export function Start({ st, onPast, onProfile }: { st: any; onPast: () => void; 
           </div>
         </div>
         <Button type="button" className="self-start" variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>{t('admin.adjustSettingsBeforeYouStart')}</Button>
-        {open && <div className="grid items-start gap-5 lg:grid-cols-2">{rulePanels({ v: settings, set: (k, val) => setEdits((prev) => ({ id: preset?.id, values: { ...(prev.id === preset?.id && prev.values), [k]: val } })), ios: !!st.player.isIphone, active: st.activeGuests })}</div>}
+        {open && <div className="grid items-start gap-x-8 gap-y-5 lg:grid-cols-2">{rulePanels({ flat: true, v: settings, set: (k, val) => setEdits((prev) => ({ id: preset?.id, values: { ...(prev.id === preset?.id && prev.values), [k]: val } })), ios: !!st.player.isIphone, active: st.activeGuests })}</div>}
         {open && changed && <Button type="button" variant="secondary" className="self-start" onClick={() => setEdit({ settings })}>{t('admin.saveAsANewPreset')}</Button>}
         <div className="flex flex-wrap items-center gap-3"><Button type="submit" variant="song" size="lg" disabled={busy}><Play className="fill-current" aria-hidden="true" />{busy ? t('admin.starting') : t('admin.startParty')}</Button>
           {!!st.admin.parties.length && <Button type="button" variant="link" onClick={onPast}>{t('admin.viewPastParties')}</Button>}

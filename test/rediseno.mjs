@@ -188,7 +188,11 @@ try {
   await step('atajo espacio: seguir', async () => { await a.evaluate(() => document.activeElement?.blur()); await a.waitForTimeout(400); await a.keyboard.press('Space'); await a.getByRole('button', { name: 'Pausa' }).waitFor({ timeout: 6000 }); });
   await step('quitar y deshacer', async () => { const n = (await titles()).length; await a.getByRole('button', { name: /^Quitar de la cola/ }).last().click(); await a.getByRole('button', { name: 'Deshacer' }).click({ timeout: 4000 }); await a.waitForTimeout(800); if ((await titles()).length !== n) throw new Error('no se restauró'); });
   await step('vaciar y deshacer', async () => { const n = (await titles()).length; await a.getByRole('button', { name: 'Vaciar' }).click(); await a.getByText('Cola vaciada').waitFor({ timeout: 4000 }); await a.locator('li', { hasText: 'Cola vaciada' }).getByRole('button', { name: 'Deshacer' }).click(); await a.waitForTimeout(800); if ((await titles()).length !== n) throw new Error(`${(await titles()).length} de ${n}`); });
-  await step('orden de llegada desde ajustes', async () => { await a.getByRole('button', { name: 'Ajustes de la fiesta', exact: true }).click(); await a.getByRole('radio', { name: 'Orden de llegada' }).click(); await a.getByText('Ajustes guardados').first().waitFor({ timeout: 4000 }); });
+  await step('orden de llegada desde ajustes, con aviso discreto y sin toast (#82)', async () => {
+    await a.getByRole('button', { name: 'Ajustes de la fiesta', exact: true }).click(); await a.getByRole('radio', { name: 'Orden de llegada' }).click();
+    await a.getByRole('status').filter({ hasText: 'Cambios guardados' }).waitFor({ timeout: 4000 });
+    if (await a.locator('[data-sonner-toast]').filter({ hasText: /guardad/i }).count()) throw new Error('Sigue saliendo un toast al guardar ajustes');
+  });
   await axe(a, 'ajustes'); await shot(a, '13-ajustes', { fullPage: true });
   await step('flecha en altavoces: solo cambia el foco', async () => {
     await a.getByRole('button', { name: 'Perfil' }).click();
@@ -401,6 +405,11 @@ try {
   const dialog = a.getByRole('dialog');
   await step('crear, editar, borrar y restaurar presets en Perfil', async () => {
     const row = (name) => a.getByRole('listitem').filter({ has: a.getByRole('heading', { name, exact: true }) });
+    if (await row('Libre').getByRole('button', { name: 'Borrar' }).getAttribute('data-variant') !== 'ghost') throw new Error('Borrar sigue siendo rojo en la lista');
+    await a.getByRole('button', { name: '+ Nuevo preset', exact: true }).click();
+    await dialog.getByLabel('Nombre', { exact: true }).fill('Descartado'); await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await dialog.waitFor({ state: 'hidden', timeout: 5000 });
+    if ((await presets()).some((p) => p.name === 'Descartado')) throw new Error('Cancelar guardó el preset');
     await a.getByRole('button', { name: '+ Nuevo preset', exact: true }).click();
     await dialog.getByLabel('Nombre', { exact: true }).fill('Terraza'); await dialog.getByLabel('Descripción').fill('Al aire libre');
     await dialog.getByRole('button', { name: 'Guardar' }).click();
@@ -419,6 +428,33 @@ try {
     await poll(a, async () => (await presets()).map((p) => p.id).join() === 'libre,casa,grande,cena', 'No volvieron los cuatro presets');
   });
   await nav.getByRole('button', { name: 'Nueva fiesta' }).click();
+  await step('nueva fiesta: «Nuevo preset» en la rejilla y reglas sin panel dentro del panel (#82)', async () => {
+    const party = a.locator('#sec-party');
+    for (const size of [desktop, { width: 800, height: 900 }]) {
+      await a.setViewportSize(size);
+      await poll(a, async () => {
+        const plus = await party.getByRole('button', { name: 'Nuevo preset', exact: true }).boundingBox();
+        const tops = await party.getByRole('radio').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+        return plus && tops.length === 4 && tops.some((y) => Math.abs(y - Math.round(plus.y)) < 2);
+      }, `«Nuevo preset» queda solo en su fila a ${size.width}px`);
+    }
+    await a.setViewportSize(desktop);
+    await a.getByRole('button', { name: 'Ajustar antes de empezar' }).click();
+    await party.getByRole('heading', { name: 'Reglas de la cola' }).waitFor({ timeout: 5000 });
+    if (await party.locator('section h2').count()) throw new Error('Las reglas siguen siendo paneles dentro del panel');
+    await a.getByRole('button', { name: 'Ajustar antes de empezar' }).click();
+  });
+  await step('el diálogo de preset deja Cancelar y Guardar a la vista en el móvil (#82)', async () => {
+    await a.setViewportSize({ width: 390, height: 700 });
+    await a.locator('#sec-party').getByRole('button', { name: 'Nuevo preset', exact: true }).click();
+    for (const name of ['Cancelar', 'Guardar']) {
+      const b = await dialog.getByRole('button', { name, exact: true }).boundingBox();
+      if (!b || b.y < 0 || b.y + b.height > 700) throw new Error(`${name} no se ve sin desplazar: ${JSON.stringify(b)}`);
+    }
+    await axe(a, 'diálogo de preset en el móvil'); await shot(a, '19-preset-dialogo-movil');
+    await dialog.getByRole('button', { name: 'Cancelar' }).click(); await dialog.waitFor({ state: 'hidden', timeout: 5000 });
+    await a.setViewportSize(desktop);
+  });
   await step('empezar una cena con un límite propio', async () => {
     await a.getByRole('radio', { name: /^Cena tranquila/ }).click();
     await a.getByRole('button', { name: 'Ajustar antes de empezar' }).click();
