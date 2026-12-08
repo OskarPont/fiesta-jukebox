@@ -13,7 +13,7 @@ import { Logo, Tip } from '@/components/bits';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Toaster } from '@/components/ui/sonner';
-import { Guests, PartyCard, Player, Queue, Setup } from './Live';
+import { Guests, PartyCard, Player, Queue, QueuePeek, Setup } from './Live';
 import { Home, Past } from './Home';
 import { Profile } from './Profile';
 import { Start } from './Start';
@@ -161,12 +161,13 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
         {!ready && ((on && inLive) || view === 'new') && <Setup st={st} onSettings={() => go('profile')} />}
         {view === 'profile' && <Profile st={st} onLogout={logout} />}
         {on && ready && inLive && <nav aria-label={tr('admin.live')} className="mb-3 flex flex-wrap gap-2 lg:hidden">
-          {([['live', tr('admin.player')], ['queue', tr('admin.queue')], ['guests', tr('admin.guests')]] as const).map(([v, label]) => <Button key={v} variant={view === v ? 'default' : 'secondary'} onClick={() => go(v)}>{label}</Button>)}
+          {([['live', tr('admin.player')], ['queue', tr('admin.queue')], ['guests', tr('admin.guests')]] as const).map(([v, label]) => <Button key={v} variant={view === v ? 'default' : 'secondary'} aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}>{label}</Button>)}
         </nav>}
         {inLive && ready && on && (
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] xl:grid-cols-[25rem_minmax(0,1fr)_22rem]">
             <div className={cn('flex-col gap-5', view === 'live' ? 'flex' : 'hidden lg:flex')}>
               <Player st={st} onToggle={toggle} onSkip={skip} />
+              <div className="lg:hidden"><QueuePeek st={st} onAll={() => go('queue')} /></div>
               <PartyCard st={st} />
             </div>
             <div className={view === 'queue' ? '' : 'hidden lg:block'}><Queue st={st} /></div>
