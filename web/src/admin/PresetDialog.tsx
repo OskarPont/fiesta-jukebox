@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { api } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { rulePanels } from './Settings';
 
 export interface PresetDraft { id?: string; name?: string; desc?: string; settings: Record<string, any> }
@@ -38,14 +38,20 @@ export function PresetDialog({ st, preset, onClose }: { st: any; preset: PresetD
   };
   return (
     <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-      <DialogContent aria-describedby={undefined} onCloseAutoFocus={(e) => { if (opener instanceof HTMLElement) { e.preventDefault(); opener.focus(); } }} className="max-h-[90dvh] overflow-y-auto p-4 sm:max-w-4xl sm:p-6">
-        <DialogTitle className="poster pr-10 text-3xl">{preset.id ? t('admin.editPreset') : t('admin.newPreset')}</DialogTitle>
-        <form onSubmit={save} className="grid min-w-0 gap-4">
-          <label><span className="mb-1 block font-semibold">{t('admin.name')}</span><Input required value={name} onChange={(e) => setName(e.target.value)} maxLength={30} className="h-12" /></label>
-          <label><span className="mb-1 block font-semibold">{t('admin.description')}</span><Input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={80} className="h-12" /></label>
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-2">{rulePanels({ v: settings, set: (k, val) => setSettings((s) => ({ ...s, [k]: val })), ios: !!st.player.isIphone, active: st.activeGuests })}</div>
-          {error && <p role="alert" className="text-danger">{error}</p>}
-          <Button type="submit" variant="song" disabled={busy}>{t('common.save')}</Button>
+      <DialogContent aria-describedby={undefined} onCloseAutoFocus={(e) => { if (opener instanceof HTMLElement) { e.preventDefault(); opener.focus(); } }} className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-4xl">
+        <DialogTitle className="poster border-b p-4 pr-16 text-3xl sm:px-6">{preset.id ? t('admin.editPreset') : t('admin.newPreset')}</DialogTitle>
+        {/* el pie queda fijo: solo se desplaza el contenido */}
+        <form onSubmit={save} className="flex min-h-0 min-w-0 flex-col">
+          <div className="grid min-h-0 min-w-0 gap-4 overflow-y-auto p-4 sm:px-6">
+            <label><span className="mb-1 block font-semibold">{t('admin.name')}</span><Input required value={name} onChange={(e) => setName(e.target.value)} maxLength={30} className="h-12" /></label>
+            <label><span className="mb-1 block font-semibold">{t('admin.description')}</span><Input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={80} className="h-12" /></label>
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-4 lg:grid-cols-2">{rulePanels({ flat: true, v: settings, set: (k, val) => setSettings((s) => ({ ...s, [k]: val })), ios: !!st.player.isIphone, active: st.activeGuests })}</div>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-3 border-t p-4 sm:px-6">
+            {error && <p role="alert" className="mr-auto text-danger">{error}</p>}
+            <DialogClose asChild><Button type="button" variant="secondary" disabled={busy}>{t('common.cancel')}</Button></DialogClose>
+            <Button type="submit" variant="song" disabled={busy}>{t('common.save')}</Button>
+          </div>
         </form>
       </DialogContent>
     </Dialog>
