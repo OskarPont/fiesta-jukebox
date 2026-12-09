@@ -1,5 +1,8 @@
 export const MESSAGES = {
   en: {
+  'public.limit': 'Too many attempts. Try again later.',
+  'public.full': 'Party capacity reached.',
+  'public.missing': 'This party does not exist.',
     'err.settings': 'Invalid settings.',
     'err.unknownSetting': 'Unknown setting: {k}.',
     'err.settingValue': 'Invalid value for {k}.',
@@ -101,6 +104,9 @@ export const MESSAGES = {
     'misc.mockHost': 'Host (mock)',
   },
   es: {
+  'public.limit': 'Demasiados intentos. Inténtalo más tarde.',
+  'public.full': 'Se ha alcanzado el límite de fiestas.',
+  'public.missing': 'Esta fiesta no existe.',
     'err.settings': 'Ajustes no válidos.',
     'err.unknownSetting': 'Ajuste desconocido: {k}.',
     'err.settingValue': 'Valor no válido para {k}.',

@@ -7,6 +7,7 @@ test/shots
 config.json
 spotify.json
 *.log
+test/shots-publica/
 test/shots-likes
 docker-compose.override.yml
 .claude/

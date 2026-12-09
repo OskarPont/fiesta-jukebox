@@ -11,6 +11,8 @@
     "e2e": "node test/rediseno.mjs",
     "storybook": "storybook dev -p 6006 --no-open",
     "build-storybook": "storybook build",
+    "demo:public": "vite build && node scripts/demo.mjs --public",
+    "e2e:public": "node test/publica.mjs",
     "demo": "vite build && node scripts/demo.mjs",
     "screenshots": "vite build && node scripts/screenshots.mjs"
   },

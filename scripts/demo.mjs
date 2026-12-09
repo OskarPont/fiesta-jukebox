@@ -59,7 +59,24 @@ export async function startDemo({ port = 3100, seed = true, key = DEMO_KEY, part
   return out;
 }
 
-if (process.argv[1]?.endsWith('demo.mjs')) {
+export async function startPublicDemo({ port = 3100 } = {}) {
+  const { config } = await import('../src/config.js');
+  const { createPublicApp } = await import('../src/public.js');
+  const { randomBytes } = await import('node:crypto');
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), 'fiesta-public-'));
+  const base = `http://127.0.0.1:${port}/fiesta`;
+  const { app, close } = await createPublicApp({ ...config, MOCK: true, BASE_PATH: '/fiesta',
+    SECURE: false, ORIGIN: new URL(base).origin, PUBLIC_URL: base, DATA_DIR: data,
+    COOKIE_SECRET: randomBytes(32).toString('hex') });
+  await app.listen({ port, host: '127.0.0.1' });
+  return { app, base, stop: async () => { await close(); fs.rmSync(data, { recursive: true, force: true }); } };
+}
+
+if (process.argv[1]?.endsWith('demo.mjs') && process.argv.includes('--public')) {
+  const d = await startPublicDemo();
+  console.log(d.base + '/');
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => d.stop());
+} else if (process.argv[1]?.endsWith('demo.mjs')) {
   // en inglés por defecto; en español con: npm run demo -- --lang es
   const es = process.argv[process.argv.indexOf('--lang') + 1] === 'es';
   const d = await startDemo(es ? {} : { partyName: 'Friday Night', guestNames: ['Maya', 'Leo', 'Sofia', 'Sam', 'Noah'], catalog: 'en' });
