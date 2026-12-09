@@ -62,8 +62,9 @@ export class Party {
    * @param {Function} [opts.now]
    * @param {Function} [opts.onDirty] se llama tras cambios que hay que persistir
    */
-  constructor({ state, now = Date.now, onDirty = () => {} }) {
+  constructor({ state, newPin = randPin, now = Date.now, onDirty = () => {} }) {
     this.s = state;
+    this.newPin = newPin;
     this.now = now;
     this.dirty = onDirty;
     this.lastRemoved = null;      // { item, at } de la última baja del anfitrión (solo memoria)
@@ -94,7 +95,7 @@ export class Party {
   startParty(name, lang = 'en') {
     if (this.active) throw new PartyError(409, 'already_active', 'err.alreadyActive');
     const nm = cleanName(name, 40) || tr(lang, 'misc.party');
-    this.s.party = { id: randId(10), active: true, pin: randPin(), startedAt: this.now(), name: nm };
+    this.s.party = { id: randId(10), active: true, pin: this.newPin(), startedAt: this.now(), name: nm };
     this.s.guests = {};
     this.s.queue = this.s.queue.filter((i) => i.fed);
     this.s.history = [];
@@ -132,7 +133,7 @@ export class Party {
   regenPin({ kickAll = false } = {}) {
     if (!this.active) throw new PartyError(409, 'no_party', 'err.noActiveParty');
     let pin;
-    do { pin = randPin(); } while (pin === this.s.party.pin);
+    do { pin = this.newPin(); } while (pin === this.s.party.pin);
     this.s.party.pin = pin;
     if (kickAll) {
       for (const [t, g] of Object.entries(this.s.guests)) if (!g.banned) delete this.s.guests[t];

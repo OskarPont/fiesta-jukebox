@@ -26,6 +26,8 @@ export function parseTrustProxy(v) {
 
 export const config = {
   MOCK,
+  PUBLIC_MODE: env.FIESTA_MODE === 'public',
+  MAX_PARTIES: /^\d+$/.test(env.MAX_PARTIES || '') ? Number(env.MAX_PARTIES) : 200,
   PORT,
   BASE_PATH,
   PUBLIC_URL,

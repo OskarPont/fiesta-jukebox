@@ -22,9 +22,9 @@ import {
 } from './auth.js';
 import { normQuery, LRU, randId, randToken, safeEqual } from './util.js';
 
-export async function createApp(cfg = config, { logger = false } = {}) {
+export async function createApp(cfg = config, { logger = false, newPin } = {}) {
   const store = new Store(cfg.DATA_DIR).load();
-  const party = new Party({ state: store.state, onDirty: () => store.save() });
+  const party = new Party({ newPin, state: store.state, onDirty: () => store.save() });
   const library = new Library(cfg.DATA_DIR).load();
   const limiters = createLimiters();
   const searchCache = new LRU(300, 10 * 60 * 1000);
@@ -590,6 +590,8 @@ export async function createApp(cfg = config, { logger = false } = {}) {
 
   // ================= estaticos =================
   app.get(cfg.BASE_PATH, async (req, reply) => reply.redirect(cfg.BASE_PATH + '/'));
+  // la portada para crear fiestas solo existe en el modo público (la sirve public.js)
+  for (const p of ['/inicio', '/inicio/', '/inicio/index.html']) app.get(cfg.BASE_PATH + p, async (req, reply) => reply.code(404).type('text/plain; charset=utf-8').send('Not found'));
   await app.register(fastifyStatic, {
     root: cfg.PUBLIC_DIR,
     prefix: cfg.BASE_PATH + '/',
@@ -623,9 +625,10 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   const problems = assertConfig();
   if (problems.length) { console.error('Incomplete configuration (see .env.example):\n- ' + problems.join('\n- ')); process.exit(1); }
-  const { app, engine } = await createApp(config, { logger: true });
+  // el modo público se carga solo si hace falta (public.js usa createApp)
+  const { app, engine } = config.PUBLIC_MODE ? await (await import('./public.js')).createPublicApp(config, { logger: true }) : await createApp(config, { logger: true });
   await app.listen({ port: config.PORT, host: '0.0.0.0' });
-  engine.start();
+  engine?.start();
   console.log(`fiesta escuchando en ${config.PUBLIC_URL} (puerto ${config.PORT}, mock=${config.MOCK})`);
   const bye = async () => { try { await app.close(); } finally { process.exit(0); } };
   process.on('SIGTERM', bye); process.on('SIGINT', bye);
