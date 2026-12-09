@@ -35,7 +35,8 @@ function App() {
   return (
     <>
       {state.party.active ? <Stage st={state} sum={sum} /> : sum ? <Final s={sum} /> : <Poster text={tr('tv.waitingForHost')} />}
-      {hint && <p className="fixed right-[2vw] bottom-[calc(2*var(--u))] z-50 rounded-full bg-foreground px-5 py-2.5 font-semibold text-background">{tr('tv.clickForFullScreen')}</p>}
+      {/* arriba en el centro: abajo tapaba la franja del resumen */}
+      {hint && <p className={cn('fixed left-1/2 z-50 -translate-x-1/2 rounded-full bg-foreground px-5 py-2.5 font-semibold text-background', stopNote(state) ? 'top-[calc(9*var(--u))]' : 'top-[calc(2*var(--u))]')}>{tr('tv.clickForFullScreen')}</p>}
     </>
   );
 }
@@ -50,11 +51,15 @@ function Poster({ text, children }: { text: string; children?: ReactNode }) {
   );
 }
 
+const stopNote = (st: any) => {
+  const status = st.party?.active && st.player?.status;
+  return status === 'rate_limited' ? tr('common.spotifyBusy') : ['no_device', 'disconnected', 'not_configured', 'premium_required'].includes(status) ? tr('common.musicStopped') : '';
+};
+
 function Stage({ st, sum }: { st: any; sum: any }) {
   const np = st.nowPlaying;
   useSongColor(np?.image);
-  const status = st.player?.status;
-  const note = status === 'rate_limited' ? tr('common.spotifyBusy') : ['no_device', 'disconnected', 'not_configured', 'premium_required'].includes(status) ? tr('common.musicStopped') : '';
+  const note = stopNote(st);
   const name = np ? np.name : tr('tv.waitingForTheFirstSong');
   // títulos largos: menos cuerpo, nunca cortados
   const big = name.length > 34 ? 8 : name.length > 20 ? 11 : 15;
@@ -102,14 +107,15 @@ function Next({ queue }: { queue: any[] }) {
     return () => ro.disconnect();
   }, []);
   const shown = queue.slice(0, Math.min(max, 6)); const rest = queue.length - shown.length;
+  const full = shown.length === max; // lleno: las filas se reparten el alto que sobra (sin hueco antes del QR)
   return (
     <section className="flex min-h-0 flex-1 flex-col" aria-labelledby="nx">
       <h2 id="nx" className="poster text-[calc(5*var(--u))]">{tr('tv.upNext')}</h2>
       {!queue.length && <p className="mt-[calc(2*var(--u))] text-[calc(3.2*var(--u))] leading-tight text-soft">{tr('tv.queueEmpty')}</p>}
-      <ol ref={box} className="mt-[calc(1*var(--u))] min-h-0 flex-1 overflow-hidden">
+      <ol ref={box} className="mt-[calc(1*var(--u))] flex min-h-0 flex-1 flex-col overflow-hidden">
         <AnimatePresence initial={false} mode="popLayout">
           {shown.map((q, i) => (
-            <motion.li key={q.qid} layout initial={{ opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ type: 'spring', stiffness: 160, damping: 24 }} className="flex h-[calc(10.2*var(--u))] items-center gap-[calc(2*var(--u))] border-b">
+            <motion.li key={q.qid} layout initial={{ opacity: 0, x: 60 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ type: 'spring', stiffness: 160, damping: 24 }} className={cn('flex min-h-[calc(10.2*var(--u))] items-center gap-[calc(2*var(--u))] border-b', full ? 'flex-1' : 'h-[calc(10.2*var(--u))]')}>
               <span className="poster w-[calc(5*var(--u))] shrink-0 text-center text-[calc(7*var(--u))] text-song tabular-nums" aria-hidden="true">{i + 1}</span>
               <div className="min-w-0 flex-1"><span className="block truncate text-[calc(3.5*var(--u))] leading-tight font-bold narrow">{q.pinned && <Pin aria-hidden="true" className="mr-[calc(1*var(--u))] inline size-[calc(3*var(--u))] text-song" />}{q.name}</span>
                 <ArtBy className="text-[calc(2.6*var(--u))] leading-tight" art={q.fed ? tr('common.comingUpNext') : q.pinned ? tr('tv.pinnedByTheHost') : artists(q.artists)} by={q.addedBy.name} /></div>

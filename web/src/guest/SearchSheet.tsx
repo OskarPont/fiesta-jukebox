@@ -67,6 +67,9 @@ export function SearchSheet({ st, open, onOpenChange, onCloseFocus }: { st: any;
     return () => clearTimeout(id);
   }, [q]);
 
+  // con la búsqueda vacía: artistas de lo que suena y de la cola, para empezar con un toque
+  const ideas = [...new Set([st.nowPlaying, ...(st.queue || [])].flatMap((x) => x?.artists || []))].slice(0, 6) as string[];
+
   const add = async (t: any) => {
     if (sending.current || stateOf(t, st, pending).kind !== 'add') return;
     sending.current = true;
@@ -92,9 +95,13 @@ export function SearchSheet({ st, open, onOpenChange, onCloseFocus }: { st: any;
               <D.Close asChild><button type="button" aria-label={tr('guest.closeSearch')} className="grid size-12 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-song-ink/10"><X className="size-7" aria-hidden="true" /></button></D.Close>
             </div>
             <p role="status" className="flex h-11 items-center gap-2 px-5 text-soft">
-              {busy ? <><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />{tr('guest.searching')}</> : error ? '' : res ? (res.length ? plural(res.length, 'results') : tr('guest.noMatches', { term })) : tr('guest.typeAtLeastTwoLetters')}
+              {busy ? <><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />{tr('guest.searching')}</> : error ? '' : res ? (res.length ? plural(res.length, 'results') : tr('guest.noMatches', { term })) : q.trim() ? tr('guest.typeAtLeastTwoLetters') : tr('guest.searchHint')}
             </p>
             {error && <div className="px-5"><p role="alert" className="mb-3 font-semibold text-danger">{error}</p><Button variant="secondary" onClick={() => search(q.trim())}>{tr('guest.tryAgain')}</Button></div>}
+            {!q.trim() && !!ideas.length && <div className="px-5 pb-4">
+              <h3 className="mb-2 font-semibold">{tr('guest.searchIdeas')}</h3>
+              <ul className="flex flex-wrap gap-2">{ideas.map((a) => <li key={a}><Button variant="secondary" aria-label={tr('guest.searchArtist', { name: a })} onClick={() => setQ(a)}>{a}</Button></li>)}</ul>
+            </div>}
             <Cmdk.List className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-6" label={tr('guest.results')}>
               {(res || []).map((t) => {
                 const s = stateOf(t, st, pending);

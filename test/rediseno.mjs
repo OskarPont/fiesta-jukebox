@@ -89,6 +89,29 @@ try {
     } finally { await g.unroute(path); failedVoteUrl = undefined; }
   });
   await step('voto de salto', async () => { await g.getByRole('button', { name: /^Saltar 0/ }).click(); await g.getByRole('button', { name: /^Votado 1/ }).waitFor({ timeout: 4000 }); });
+  await step('invitado: pausa rellena y saltar en contorno, como en el panel (#77)', async () => {
+    const original = (await d.admin('GET', 'admin/status')).settings.pauseMode;
+    const variant = (b) => b.getAttribute('data-variant');
+    await d.admin('PUT', 'admin/settings', { pauseMode: 'direct' });
+    try {
+      const pause = g.getByRole('button', { name: /^(Pausa|Seguir)$/ }); await pause.waitFor({ timeout: 5000 });
+      if (await variant(pause) !== 'ink') throw new Error('La pausa del invitado no es la acción principal');
+      // la canción puede haber cambiado desde el voto anterior: vale cualquiera de los dos estados
+      const skip = g.getByRole('button', { name: /^(Saltar|Votado) \d/ });
+      // el estilo siempre va con el estado (votado: relleno; sin votar: contorno) y se ven los dos estados
+      const seen = new Set();
+      for (let i = 0; i < 6 && seen.size < 2; i++) {
+        const { voted, v } = await skip.evaluate((el) => ({ voted: /^Votado/.test(el.textContent.trim()), v: el.getAttribute('data-variant') }));
+        if (v !== (voted ? 'ink' : 'inkline')) throw new Error(voted ? 'El voto dado no se ve marcado' : 'Saltar compite con la pausa');
+        seen.add(voted); if (seen.size < 2) { await skip.click(); await g.waitForTimeout(700); }
+      }
+      if (seen.size < 2) throw new Error('No se vieron los dos estados de Saltar');
+      // sin pausa para invitados, saltar es la única acción y va rellena
+      await d.admin('PUT', 'admin/settings', { pauseMode: 'admin' });
+      await g.getByRole('button', { name: /^(Pausa|Seguir)$/ }).waitFor({ state: 'detached', timeout: 5000 });
+      if (await variant(g.getByRole('button', { name: /^(Saltar|Votado) \d/ })) !== 'ink') throw new Error('Saltar, sola, debe ser la principal');
+    } finally { await d.admin('PUT', 'admin/settings', { pauseMode: original }); }
+  });
   await axe(g, 'invitado'); await shot(g, '03-invitado'); await shot(g, '04-invitado-entero', { fullPage: true });
   await step('buscar y añadir avisa a cada pantalla en su idioma', async () => {
     const es = await ctx('tv', true); const en = await ctx('tv', true, 'en-US');
@@ -96,7 +119,13 @@ try {
       await Promise.all([es.goto(`${d.base}/pantalla/`), en.goto(`${d.base}/pantalla/`)]);
       await es.getByAltText('Código QR para entrar a la fiesta').waitFor({ timeout: 6000 });
       await en.getByAltText('Scan this QR code to join the party').waitFor({ timeout: 6000 });
-      await g.getByRole('button', { name: 'Pon una canción' }).click(); await g.getByPlaceholder('Canción o artista').fill('luna'); await g.getByRole('option').first().waitFor({ timeout: 5000 }); await axe(g, 'búsqueda'); await shot(g, '05-busqueda');
+      await g.getByRole('button', { name: 'Pon una canción' }).click();
+      // búsqueda vacía (#77): una pista y artistas de esta noche para empezar con un toque
+      await g.getByRole('status').filter({ hasText: 'Busca por canción o artista.' }).waitFor({ timeout: 4000 });
+      const idea = g.getByRole('button', { name: /^Buscar / }).first(); const artist = (await idea.textContent()).trim();
+      await idea.click(); await g.getByRole('option').first().waitFor({ timeout: 5000 });
+      if (await g.getByPlaceholder('Canción o artista').inputValue() !== artist) throw new Error(`La idea no rellenó la búsqueda con ${artist}`);
+      await g.getByPlaceholder('Canción o artista').fill('luna'); await g.getByRole('option').first().waitFor({ timeout: 5000 }); await axe(g, 'búsqueda'); await shot(g, '05-busqueda');
       const [added] = await Promise.all([g.waitForResponse((r) => r.url().endsWith('/api/queue') && r.request().method() === 'POST', { timeout: 5000 }), g.locator('[role=option][aria-disabled=false]').first().click()]);
       const { item } = await added.json();
       await Promise.all([es.getByText(`Oskar añadió ${item.name}`, { exact: true }).waitFor({ timeout: 5000 }), en.getByText(`Oskar added ${item.name}`, { exact: true }).waitFor({ timeout: 5000 })]);
@@ -175,17 +204,26 @@ try {
       await a.getByRole('button', { name: `Poner la siguiente: ${song}` }).click();
       await poll(a, async () => (await titles()).slice(0, 2).includes(song), 'La canción no subió');
       for (const [page, name, row, label] of views) {
-        await poll(page, async () => await row.locator('.lucide-pin[aria-hidden=true]').isVisible() && await row.getByText(label).isVisible(), `Falta la chincheta en ${name}`);
+        await poll(page, async () => await row.locator('.lucide-pin:not(button .lucide-pin)').isVisible() && await row.getByText(label).isVisible(), `Falta la chincheta en ${name}`);
         await axe(page, `chincheta en ${name}`);
       }
       await a.getByRole('button', { name: `Más acciones: ${song}` }).click();
       await a.getByRole('menuitem', { name: 'Quitar chincheta' }).click();
       for (const [page, name, row, label] of views) {
-        await poll(page, async () => await row.isVisible() && !await row.locator('.lucide-pin').count() && !await row.getByText(label).count(), `No se quitó la chincheta en ${name}`);
+        await poll(page, async () => await row.isVisible() && !await row.locator('.lucide-pin:not(button .lucide-pin)').count() && !await row.getByText(label).count(), `No se quitó la chincheta en ${name}`);
       }
     } finally { await tv.context().close(); }
   });
   await step('atajo espacio: seguir', async () => { await a.evaluate(() => document.activeElement?.blur()); await a.waitForTimeout(400); await a.keyboard.press('Space'); await a.getByRole('button', { name: 'Pausa' }).waitFor({ timeout: 6000 }); });
+  await step('panel: «Poner la siguiente» con alfiler y aviso, y sin «↑ 0» en lo que suena (#77)', async () => {
+    // icono de alfiler con su aviso al pasar el ratón o al llegar con el teclado
+    await a.getByRole('button', { name: /^Poner la siguiente:/ }).first().focus();
+    await a.getByRole('tooltip').filter({ hasText: 'Poner la siguiente' }).waitFor({ timeout: 4000 });
+    await a.evaluate(() => document.activeElement?.blur());
+    const votes = (await d.admin('GET', 'admin/status')).nowPlaying?.queueLikes || 0;
+    const shown = await a.getByRole('region', { name: 'Reproducción' }).getByText('votos', { exact: true }).count();
+    if (shown !== (votes > 0 ? 1 : 0)) throw new Error(`votos en lo que suena: ${votes}, mostrados: ${shown}`);
+  });
   await step('quitar y deshacer', async () => { const n = (await titles()).length; await a.getByRole('button', { name: /^Quitar de la cola/ }).last().click(); await a.getByRole('button', { name: 'Deshacer' }).click({ timeout: 4000 }); await a.waitForTimeout(800); if ((await titles()).length !== n) throw new Error('no se restauró'); });
   await step('vaciar y deshacer', async () => { const n = (await titles()).length; await a.getByRole('button', { name: 'Vaciar' }).click(); await a.getByText('Cola vaciada').waitFor({ timeout: 4000 }); await a.locator('li', { hasText: 'Cola vaciada' }).getByRole('button', { name: 'Deshacer' }).click(); await a.waitForTimeout(800); if ((await titles()).length !== n) throw new Error(`${(await titles()).length} de ${n}`); });
   await step('orden de llegada desde ajustes, con aviso discreto y sin toast (#82)', async () => {
@@ -288,7 +326,19 @@ try {
   const tl = await ctx('tv'); await tl.goto(`${d.base}/pantalla/`); await tl.getByText('hay que abrirla desde el panel').waitFor(); await axe(tl, 'pantalla sin sesión'); await shot(tl, '20-tv-bloqueada');
   await tl.context().close();
   const t = await ctx('tv', true); await t.goto(`${d.base}/pantalla/`); await t.getByAltText('Código QR para entrar a la fiesta').waitFor(); await axe(t, 'pantalla'); await t.waitForTimeout(12000); await shot(t, '21-tv');
+  await step('pantalla: con la cola llena no queda hueco antes del QR (#77)', async () => {
+    const gap = await t.evaluate(() => { const ol = document.querySelector('#nx')?.parentElement?.querySelector('ol'); const li = ol?.lastElementChild; return ol && li ? { gap: ol.getBoundingClientRect().bottom - li.getBoundingClientRect().bottom, more: !!ol.parentElement.querySelector('ol + p') } : null; });
+    if (!gap) throw new Error('No hay cola en la pantalla');
+    if (gap.more && gap.gap > 2) throw new Error(`Hueco de ${Math.round(gap.gap)} px antes del QR`);
+  });
   await d.admin('POST', 'admin/summary/show', { on: true }); await t.getByRole('region', { name: 'Resumen de la noche' }).waitFor(); await axe(t, 'pantalla con resumen'); await shot(t, '22-tv-resumen');
+  await step('pantalla: el aviso de pantalla completa no tapa el resumen (#77)', async () => {
+    await t.reload(); const hint = t.getByText('Haz clic para pantalla completa'); await hint.waitFor({ timeout: 6000 });
+    const band = await t.getByRole('region', { name: 'Resumen de la noche' }).boundingBox(); const h = await hint.boundingBox();
+    if (!band || !h || h.y + h.height > band.y) throw new Error(`El aviso tapa el resumen: ${JSON.stringify({ h, band })}`);
+    // sin clic: el clic pide pantalla completa y luego no se puede cambiar el tamaño de la ventana
+    await hint.waitFor({ state: 'hidden', timeout: 15000 });
+  });
   await t.setViewportSize({ width: 1280, height: 720 }); await shot(t, '23-tv-720'); await t.setViewportSize({ width: 1080, height: 1920 }); await shot(t, '24-tv-vertical'); await t.setViewportSize({ width: 1920, height: 1080 });
 
   // ---------- la canción propia, expulsión y final ----------
@@ -372,7 +422,9 @@ try {
   });
   await step('volver al formulario para empezar otra fiesta', async () => {
     await a.getByRole('button', { name: 'Empezar otra fiesta' }).click();
-    await a.getByRole('textbox', { name: 'Nombre de la fiesta' }).waitFor({ timeout: 5000 });
+    const name = a.getByRole('textbox', { name: 'Nombre de la fiesta' }); await name.waitFor({ timeout: 5000 });
+    // un nombre neutro con la fecha, no el de la fiesta que acaba de terminar (#77)
+    if (!/^Fiesta del \d{1,2} de \p{L}+$/u.test(await name.inputValue())) throw new Error(`Nombre propuesto: ${await name.inputValue()}`);
   });
   await axe(own, 'despedida'); await shot(own, '08-despedida'); await axe(t, 'pantalla final'); await shot(t, '25-tv-final'); await axe(a, 'panel sin fiesta'); await shot(a, '18-panel-sin-fiesta');
   await step('las tarjetas reflejan los presets del servidor', async () => {

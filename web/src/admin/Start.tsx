@@ -1,4 +1,4 @@
-import { t } from '@/lib/i18n';
+import { getLocale, t } from '@/lib/i18n';
 import { useState, type CSSProperties } from 'react';
 import { motion } from 'motion/react';
 import { Check, Play, Plus } from 'lucide-react';
@@ -14,7 +14,8 @@ import { PresetDialog, presetText, rules, type PresetDraft } from './PresetDialo
 const fit = (total: number, options: number[]) => Math.min(total, options.find((c) => total % c !== 1) ?? options[0]);
 
 export function Start({ st, onPast, onProfile }: { st: any; onPast: () => void; onProfile: () => void }) {
-  const [name, setName] = useState(st.party.name || t('admin.party'));
+  // un nombre neutro con la fecha, no el de la fiesta anterior
+  const [name, setName] = useState(() => t('admin.defaultPartyName', { date: new Date().toLocaleDateString(getLocale(), { day: 'numeric', month: 'long' }) }));
   const presets = st.admin.presets;
   const [choice, setChoice] = useState('casa');
   const preset = presets.find((p) => p.id === choice) ?? presets.find((p) => p.id === 'casa') ?? presets[0];

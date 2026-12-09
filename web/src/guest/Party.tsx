@@ -132,9 +132,9 @@ function Now({ st, setState }: any) {
           </motion.button>
         )}
         {(showPause || showSkip) && <div className="contents lg:col-span-2 lg:mt-4 lg:flex lg:gap-3">
-          {showPause && <Button variant="inkline" size="lg" className="min-w-0 flex-1 max-lg:gap-1 max-lg:px-1 max-lg:text-base lg:px-3" onClick={pause} disabled={off || (s.pauseMode === 'direct' && cd > 0)}>{np?.isPlaying ? <Pause className="fill-current" aria-hidden="true" /> : <Play className="fill-current" aria-hidden="true" />}{np?.isPlaying ? t('common.pause') : t('common.resume')}</Button>}
+          {showPause && <Button variant="ink" size="lg" className="min-w-0 flex-1 max-lg:gap-1 max-lg:px-1 max-lg:text-base lg:px-3" onClick={pause} disabled={off || (s.pauseMode === 'direct' && cd > 0)}>{np?.isPlaying ? <Pause className="fill-current" aria-hidden="true" /> : <Play className="fill-current" aria-hidden="true" />}{np?.isPlaying ? t('common.pause') : t('common.resume')}</Button>}
           {showSkip && (
-            <Button variant="ink" size="lg" className="min-w-0 flex-1 max-lg:gap-1 max-lg:px-1 max-lg:text-base lg:px-3 tabular-nums" onClick={skip} disabled={off || (s.skipMode === 'direct' && cd > 0)} aria-pressed={s.skipMode === 'vote' ? !!st.me.skipVoted : undefined}>
+            <Button variant={!showPause || (s.skipMode === 'vote' && st.me.skipVoted) ? 'ink' : 'inkline'} size="lg" className="min-w-0 flex-1 max-lg:gap-1 max-lg:px-1 max-lg:text-base lg:px-3 tabular-nums" onClick={skip} disabled={off || (s.skipMode === 'direct' && cd > 0)} aria-pressed={s.skipMode === 'vote' ? !!st.me.skipVoted : undefined}>
               <SkipForward className="fill-current" aria-hidden="true" />
               {s.skipMode === 'vote' ? `${st.me.skipVoted ? t('guest.voted') : t('common.skip')} ${np ? np.skipVotes : 0}/${np ? np.skipNeeded : 0}` : t('common.skip')}
             </Button>

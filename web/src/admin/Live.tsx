@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowDown, ArrowUp, Ban, Check, Copy, Ellipsis, GripVertical, Heart, ListOrdered, ListStart, LogOut, Pause, Pin, PinOff, Play, RefreshCw, SkipForward, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { ArrowDown, ArrowUp, Ban, Check, Copy, Ellipsis, GripVertical, Heart, ListOrdered, LogOut, Pause, Pin, PinOff, Play, RefreshCw, SkipForward, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { API, artists, copyText, plural } from '@/lib/api';
 import { ArtBy, Cover, Eq, Progress, Tip } from '@/components/bits';
@@ -49,7 +49,7 @@ export function Player({ st, onToggle, onSkip }: { st: any; onToggle: () => void
     <section aria-label={t('admin.playback')} className="slab rounded-xl p-5 lg:p-6">
       <div className="flex items-end gap-4">
         <Cover src={np?.image} className="w-32 rounded-lg" />
-        {np && <p className="flex items-center gap-4 text-xl font-bold tabular-nums"><span className="flex items-center gap-1.5"><Heart className="size-6 fill-current" aria-hidden="true" />{np.playLikes || 0}<span className="sr-only">{t('common.likesLabel')}</span></span><span className="flex items-center gap-1"><ArrowUp className="size-6" strokeWidth={3} aria-hidden="true" />{np.queueLikes || 0}<span className="sr-only">{t('common.voteCountLabel')}</span></span></p>}
+        {np && <p className="flex items-center gap-4 text-xl font-bold tabular-nums"><span className="flex items-center gap-1.5"><Heart className="size-6 fill-current" aria-hidden="true" />{np.playLikes || 0}<span className="sr-only">{t('common.likesLabel')}</span></span>{np.queueLikes > 0 && <span className="flex items-center gap-1"><ArrowUp className="size-6" strokeWidth={3} aria-hidden="true" />{np.queueLikes}<span className="sr-only">{t('common.voteCountLabel')}</span></span>}</p>}
       </div>
       <p className="mt-4 flex items-center gap-2 font-semibold"><Eq playing={!!np?.isPlaying} />{np && !np.isPlaying ? t('common.paused') : t('common.nowPlaying')}</p>
       <h2 className="poster mt-1 text-5xl break-words">{np ? np.name : t('admin.nothingPlaying')}</h2>
@@ -107,12 +107,13 @@ function Row({ q, i, n, fifo, firstPending, onMove }: { q: any; i: number; n: nu
       <div className="min-w-0 flex-1"><p className="truncate text-lg leading-tight font-bold">{q.pinned && <Pin aria-hidden="true" className="mr-1 inline size-4 text-song" />}{q.name}</p><ArtBy art={q.fed ? t('common.comingUpNext') : (q.pinned ? t('admin.pinned') : '') + artists(q.artists)} by={q.addedBy.name} /></div>
       {q.votes > 0 && <span className="flex items-center gap-0.5 font-bold text-song-text tabular-nums"><ArrowUp className="size-5" strokeWidth={2.75} aria-hidden="true" />{q.votes}<span className="sr-only">{t('common.queueVoteSuffix')}</span></span>}
       {!q.fed && <>
-        {canTop && <Tip label={t('admin.pinAsNext')}><Button variant="ghost" size="icon" className="max-sm:hidden" aria-label={t('admin.pinNamedSong', { name: q.name })} onClick={() => act(`queue/${id}/top`)}><ListStart aria-hidden="true" /></Button></Tip>}
+        {/* el mismo alfiler que marca la canción fijada; con texto en cada fila se cortaban los títulos */}
+        {canTop && <Tip label={t('admin.pinAsNext')}><Button variant="ghost" size="icon" className="max-sm:hidden" aria-label={t('admin.pinNamedSong', { name: q.name })} onClick={() => act(`queue/${id}/top`)}><Pin aria-hidden="true" /></Button></Tip>}
         <Tip label={t('common.remove')}><Button variant="ghost" size="icon" className="max-sm:hidden" aria-label={t('admin.removeFromQueue', { name: q.name })} onClick={del}><Trash2 aria-hidden="true" /></Button></Tip>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className={cn(!fifo && !q.pinned && 'sm:hidden')} aria-label={t('admin.moreActions', { name: q.name })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-52 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:text-base">
-            {canTop && <DropdownMenuItem onSelect={() => act(`queue/${id}/top`)}><ListStart />{t('admin.pinAsNext')}</DropdownMenuItem>}
+            {canTop && <DropdownMenuItem onSelect={() => act(`queue/${id}/top`)}><Pin />{t('admin.pinAsNext')}</DropdownMenuItem>}
             {q.pinned && <DropdownMenuItem onSelect={() => act(`queue/${id}/unpin`)}><PinOff />{t('admin.unpin')}</DropdownMenuItem>}
             {fifo && i > 0 && <DropdownMenuItem onSelect={() => onMove(i, i - 1)}><ArrowUp />{t('admin.moveUpOnePlace')}</DropdownMenuItem>}
             {fifo && i < n - 1 && <DropdownMenuItem onSelect={() => onMove(i, i + 1)}><ArrowDown />{t('admin.moveDownOnePlace')}</DropdownMenuItem>}
