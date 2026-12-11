@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Toaster } from '@/components/ui/sonner';
 import { Guests, PartyCard, Player, Queue, QueuePeek, Setup } from './Live';
 import { Home, Past } from './Home';
+import { useRelay } from '@/lib/spotify-relay';
 import { Profile } from './Profile';
 import { Start } from './Start';
 import { Settings } from './Settings';
@@ -86,6 +87,7 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
       toast(a.n === 1 ? t.text : rest.length ? tr('admin.andOthersAddedSongs', { first, length: rest.length }) : tr('admin.addedSongs', { first, n: a.n }), { id: 'adds' });
     },
   });
+  useRelay(st?.admin?.spotify);
   useSongColor(st?.nowPlaying?.image);
 
   const on = st?.party.active;

@@ -13,17 +13,18 @@ import { Store } from './store.js';
 import { Library, selectForPlaylist, summarize } from './library.js';
 import { Party, PartyError, validateSettings } from './party.js';
 import { Spotify, SpotifyError, friendlyError } from './spotify.js';
+import { RelayHub, RelaySpotify } from './relay.js';
 import { createMock } from './spotify-mock.js';
 import { Engine } from './engine.js';
-import { Hub, securityHeaders, buildCommon, adminHist } from './sse.js';
+import { Hub, openStream, securityHeaders, buildCommon, adminHist } from './sse.js';
 import {
   ADMIN_COOKIE, GUEST_COOKIE, GUEST_TTL_S, makeAdminCookie, verifyAdminCookie,
   createLimiters, cookieOpts, originAllowed,
 } from './auth.js';
 import { normQuery, LRU, randId, randToken, safeEqual } from './util.js';
 
-export async function createApp(cfg = config, { logger = false, newPin } = {}) {
-  const store = new Store(cfg.DATA_DIR).load();
+export async function createApp(cfg = config, { logger = false, newPin, relay = false } = {}) {
+  const store = new Store(cfg.DATA_DIR).load({ spotify: !relay });
   const party = new Party({ newPin, state: store.state, onDirty: () => store.save() });
   const library = new Library(cfg.DATA_DIR).load();
   const limiters = createLimiters();
@@ -32,7 +33,9 @@ export async function createApp(cfg = config, { logger = false, newPin } = {}) {
   let mock = null;
   let http;
   if (cfg.MOCK) { mock = createMock({ speed: cfg.MOCK_SPEED }); http = mock.http; }
-  const spotify = new Spotify({ store, config: cfg, http, mock: cfg.MOCK, log: (...a) => app.log.warn(a.join(' ')) });
+  const relayHub = relay ? new RelayHub() : null;
+  const spotify = relay ? new RelaySpotify({ config: cfg, relay: relayHub })
+    : new Spotify({ store, config: cfg, http, mock: cfg.MOCK, log: (...a) => app.log.warn(a.join(' ')) });
 
   const ctx = { store, party, spotify, config: cfg, engine: null, library };
   const hub = new Hub({ ctx, hbMs: cfg.HB_MS });
@@ -63,7 +66,7 @@ export async function createApp(cfg = config, { logger = false, newPin } = {}) {
   });
 
   const API = `${cfg.BASE_PATH}/api`;
-  const secHeaders = securityHeaders();
+  const secHeaders = securityHeaders(relay);
 
   app.addHook('onRequest', async (req, reply) => {
     for (const [k, v] of Object.entries(secHeaders)) reply.header(k, v);
@@ -73,7 +76,8 @@ export async function createApp(cfg = config, { logger = false, newPin } = {}) {
       if (!originAllowed(cfg, req.headers.origin)) {
         return reply.code(403).send({ error: 'bad_origin', message: tr(reqLang(req), 'err.badOrigin') });
       }
-      if (m !== 'DELETE' && !/^application\/json/i.test(req.headers['content-type'] || '')) {
+      const mockRequest = relay && cfg.MOCK && req.url.startsWith(API + '/_mock/spotify/');
+      if (!mockRequest && m !== 'DELETE' && !/^application\/json/i.test(req.headers['content-type'] || '')) {
         return reply.code(415).send({ error: 'bad_content_type', message: tr(reqLang(req), 'err.jsonExpected') });
       }
     }
@@ -173,6 +177,7 @@ export async function createApp(cfg = config, { logger = false, newPin } = {}) {
       const q = normQuery(req.query?.q);
       if (q.length < 2) return { results: [] };
       if (q.length > 100) fail(400, 'bad_query', 'err.queryTooLong');
+      if (relay && !spotify.connected) throw new SpotifyError({ kind: 'host_offline' });
       let list = searchCache.get(q);
       if (!list) {
         list = await spotify.search(q);
@@ -295,12 +300,36 @@ export async function createApp(cfg = config, { logger = false, newPin } = {}) {
     await api.register(async (adm) => {
       adm.addHook('preHandler', async (req) => needAdmin(req));
 
+      if (relay) {
+        adm.get('/relay', async (req, reply) => {
+          const res = openStream(reply, secHeaders);
+          const heartbeat = setInterval(() => res.write(':hb\n\n'), cfg.HB_MS);
+          const detach = relayHub.attach(rpc => res.write(`event: rpc\ndata: ${JSON.stringify(rpc)}\n\n`), () => {
+            clearInterval(heartbeat); res.end(); engine.nudge(); changed();
+          });
+          res.once('close', detach);
+          res.once('error', detach);
+          engine.nudge(); changed();
+        });
+        adm.post('/relay/:id', { bodyLimit: 256 * 1024 }, async (req) => {
+          const b = req.body;
+          if (Object.keys(b || {}).some(key => !['status', 'retryAfter', 'body'].includes(key)) ||
+              !Number.isInteger(b?.status) || b.status < 200 || b.status > 599 ||
+              (b.body !== undefined && (typeof b.body !== 'string' || Buffer.byteLength(b.body) > 200 * 1024)) ||
+              (b.retryAfter !== undefined && (typeof b.retryAfter !== 'string' || !/^\d{1,9}$/.test(b.retryAfter)))) {
+            fail(400, 'bad_request', 'err.badRequest');
+          }
+          if (!relayHub.answer(req.params.id, b)) fail(404, 'not_found', 'err.notFound');
+          return { ok: true };
+        });
+      }
+
       adm.get('/status', async (req) => {
         const common = buildCommon(ctx, reqLang(req));
         return { ok: true, ...common.admin, activeGuests: common.activeGuests, skipNeeded: common.skipNeeded, party: s.party, player: s.player, settings: s.settings };
       });
 
-      adm.post('/spotify/credentials', async (req) => {
+      if (!relay) adm.post('/spotify/credentials', async (req) => {
         const { clientId, clientSecret } = req.body || {};
         const ok = (v) => typeof v === 'string' && /^[A-Za-z0-9]{16,64}$/.test(v.trim());
         if (!ok(clientId) || !ok(clientSecret)) fail(400, 'bad_credentials', 'err.credentials');
@@ -312,7 +341,7 @@ export async function createApp(cfg = config, { logger = false, newPin } = {}) {
         return { ok: true };
       });
 
-      adm.post('/spotify/disconnect', async () => {
+      if (!relay) adm.post('/spotify/disconnect', async () => {
         spotify.disconnect();
         s.player.status = 'disconnected';
         changed();
@@ -536,7 +565,7 @@ export async function createApp(cfg = config, { logger = false, newPin } = {}) {
     }, { prefix: '/admin' });
 
     // ----- OAuth Spotify -----
-    api.get('/spotify/login', async (req, reply) => {
+    if (!relay) api.get('/spotify/login', async (req, reply) => {
       needAdmin(req);
       if (cfg.MOCK) { spotify.mockConnect(); engine.nudge(50); changed(); return reply.redirect(`${cfg.BASE_PATH}/admin/?spotify=ok`); }
       if (!spotify.configured) return reply.redirect(`${cfg.BASE_PATH}/admin/?spotify=nocreds`);
@@ -544,7 +573,7 @@ export async function createApp(cfg = config, { logger = false, newPin } = {}) {
       reply.setCookie('fiesta_oauth', state, cookieOpts(cfg, { maxAgeS: 600, path: `${cfg.BASE_PATH}/api/spotify` }));
       return reply.redirect(spotify.authUrl(state));
     });
-    api.get('/spotify/callback', async (req, reply) => {
+    if (!relay) api.get('/spotify/callback', async (req, reply) => {
       needAdmin(req);
       const { code, state, error } = req.query || {};
       const saved = req.cookies.fiesta_oauth;
@@ -565,6 +594,29 @@ export async function createApp(cfg = config, { logger = false, newPin } = {}) {
 
     // ----- utilidades solo en mock -----
     if (cfg.MOCK) {
+      if (relay) {
+        // El adaptador HTTP usa credenciales ficticias propias, incluso si el navegador aloja otra fiesta.
+        let mockBearer = 'mock-access-0';
+        const respond = async (reply, result) => {
+          const retry = result.headers.get('retry-after');
+          if (retry) reply.header('retry-after', retry);
+          return reply.code(result.status).type('application/json').send(await result.text());
+        };
+        api.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string' }, (_req, body, done) => done(null, body));
+        api.post('/_mock/spotify/token', async (req, reply) => {
+          const params = new URLSearchParams(req.body);
+          if (params.get('grant_type') === 'refresh_token' && !params.has('refresh_token')) params.set('refresh_token', 'mock-refresh');
+          const result = await mock.http('https://accounts.spotify.com/api/token', { method: 'POST', body: params });
+          const body = await result.text();
+          if (result.ok) mockBearer = JSON.parse(body).access_token;
+          return reply.code(result.status).type('application/json').send(body);
+        });
+        api.all('/_mock/spotify/v1/*', async (req, reply) => {
+          const url = 'https://api.spotify.com/v1/' + req.params['*'] + new URL(req.url, 'http://localhost').search;
+          return respond(reply, await mock.http(url, { method: req.method,
+            headers: { authorization: req.headers.authorization || 'Bearer ' + mockBearer }, body: req.body }));
+        });
+      }
       api.get('/_mock/state', async () => ({ mock: mock.ctl.snapshot(), state: { fed: s.fed, queue: s.queue.map((q) => q.name), nowPlaying: s.nowPlaying?.name, pausedByUs: s.pausedByUs, status: s.player.status } }));
       api.post('/_mock/:action', async (req) => {
         const c = mock.ctl; const v = req.body?.value;
@@ -591,7 +643,7 @@ export async function createApp(cfg = config, { logger = false, newPin } = {}) {
   // ================= estaticos =================
   app.get(cfg.BASE_PATH, async (req, reply) => reply.redirect(cfg.BASE_PATH + '/'));
   // la portada para crear fiestas solo existe en el modo público (la sirve public.js)
-  for (const p of ['/inicio', '/inicio/', '/inicio/index.html']) app.get(cfg.BASE_PATH + p, async (req, reply) => reply.code(404).type('text/plain; charset=utf-8').send('Not found'));
+  for (const p of ['/inicio', '/inicio/', '/inicio/index.html', '/conectar', '/conectar/', '/conectar/index.html']) app.get(cfg.BASE_PATH + p, async (req, reply) => reply.code(404).type('text/plain; charset=utf-8').send('Not found'));
   await app.register(fastifyStatic, {
     root: cfg.PUBLIC_DIR,
     prefix: cfg.BASE_PATH + '/',
@@ -613,6 +665,7 @@ export async function createApp(cfg = config, { logger = false, newPin } = {}) {
   }, 5 * 60 * 1000);
   gc.unref();
 
+  if (relay) app.addHook('preClose', async () => { engine.stop(); relayHub.close(); hub.close(); });
   app.addHook('onClose', async () => {
     engine.stop(); hub.close(); clearInterval(gc); store.flush(); library.flush();
   });

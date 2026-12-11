@@ -12,6 +12,7 @@ import { ArtBy, Cover, Eq, Progress } from '@/components/bits';
 import { Button } from '@/components/ui/button';
 import { Marquee } from '@/components/ui/marquee';
 import { NumberTicker } from '@/components/ui/number-ticker';
+import { useRelay } from '@/lib/spotify-relay';
 
 // Toda la escala va en vh: se lee igual en un monitor que en un proyector.
 function App() {
@@ -20,6 +21,7 @@ function App() {
   const [hint, setHint] = useState(true);
   useEffect(() => { api('admin/status').then(() => setAuth('ok')).catch((e) => setAuth(e instanceof ApiError && e.status === 401 ? 'locked' : 'ok')); }, []);
   const { state } = useLive({ enabled: auth === 'ok', probe: () => api('admin/status'), onUnauthorized: () => setAuth('locked'), onToast: (t) => toast(t.text) });
+  useRelay(state?.admin?.spotify);
   useEffect(() => {
     const full = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); setHint(false); };
     let t: any;
@@ -53,7 +55,7 @@ function Poster({ text, children }: { text: string; children?: ReactNode }) {
 
 const stopNote = (st: any) => {
   const status = st.party?.active && st.player?.status;
-  return status === 'rate_limited' ? tr('common.spotifyBusy') : ['no_device', 'disconnected', 'not_configured', 'premium_required'].includes(status) ? tr('common.musicStopped') : '';
+  return status === 'rate_limited' ? tr('common.spotifyBusy') : ['host_offline', 'no_device', 'disconnected', 'not_configured', 'premium_required'].includes(status) ? tr('common.musicStopped') : '';
 };
 
 function Stage({ st, sum }: { st: any; sum: any }) {

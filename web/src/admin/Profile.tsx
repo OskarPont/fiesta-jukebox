@@ -4,7 +4,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Copy, Link2, Pencil, RefreshCw, Speaker, Trash2, Unplug } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { api, API, copyText } from '@/lib/api';
+import { clientKey, connect, disconnect, useAccount, type RelayConfig } from '@/lib/spotify-relay';
+import { api, API, copyText, store } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Confirm, Panel } from './Live';
@@ -42,6 +43,30 @@ function Device({ st }: { st: any }) {
       {on && <p className="mt-3 text-soft">{t('admin.missingDeviceHint')}</p>}
     </Panel>
   );
+}
+
+function RelayProfile({ sp }: { sp: RelayConfig }) {
+  const account = useAccount();
+  const [id, setId] = useState(() => store.get(clientKey) || account?.clientId || (sp.mock ? 'mock' : ''));
+  const [busy, setBusy] = useState(false);
+  const start = async () => {
+    setBusy(true);
+    try { await connect(sp, id.trim()); }
+    catch { toast.error(t('admin.spotifyConnectionFailed')); setBusy(false); }
+  };
+  return <Panel title={t('admin.spotify')} sub={account ? t('admin.connectedAs', { name: account.userName }) : t('admin.disconnected')}>
+    {account ? <Button variant="destructive" onClick={disconnect}><Unplug />{t('admin.disconnect')}</Button> :
+      <div className="grid gap-4">
+        <label><span className="mb-1 block font-semibold">{t('admin.clientId')}</span>
+          <Input value={id} onChange={e => { setId(e.target.value); store.set(clientKey, e.target.value); }} spellCheck={false} /></label>
+        <div>{t('admin.redirectInstructions')}<div className="flex flex-wrap items-center gap-2">
+          <code className="break-all">{sp.redirectUri}</code><Button variant="secondary" size="sm" onClick={() =>
+            copyText(sp.redirectUri).then(() => toast.success(t('admin.copied'))).catch(fail)}><Copy />{t('admin.copy')}</Button>
+        </div></div>
+        <Button variant="song" disabled={!id.trim() || busy} onClick={start}><Link2 />{t('admin.connectSpotify')}</Button>
+      </div>}
+    <p className="mt-4 text-soft">{t('admin.keepHostOpen')}</p>
+  </Panel>;
 }
 
 function Spotify({ st }: { st: any }) {
@@ -84,7 +109,7 @@ export function Profile({ st, onLogout }: { st: any; onLogout: () => void }) {
   const [edit, setEdit] = useState<PresetDraft | null>(null);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-2">
-      <div className="grid gap-5"><Spotify st={st} /><Device st={st} /></div>
+      <div className="grid gap-5">{st.admin.spotify.mode === 'relay' ? <RelayProfile sp={st.admin.spotify} /> : <Spotify st={st} />}<Device st={st} /></div>
       <div className="grid gap-5">
         <Panel title={t('common.language')}><LanguageSwitch /></Panel>
         <Panel title={t('admin.presets')} actions={<Button variant="secondary" onClick={() => setEdit({ settings: st.settings })}>{t('admin.addPreset')}</Button>}>

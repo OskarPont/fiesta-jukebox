@@ -52,7 +52,7 @@ export class Engine {
     if (k === 'rate_limited') this.setStatus('rate_limited');
     else if (k === 'no_device') this.setStatus('no_device');
     else if (k === 'premium_required') this.setStatus('premium_required');
-    else if (k === 'disconnected') this.setStatus('disconnected');
+    else if (k === 'disconnected' || k === 'host_offline') this.setStatus(k);
     else if (k === 'not_configured') this.setStatus('not_configured');
     else if (k === 'restriction') { /* ignorar: p. ej. pausar algo ya pausado */ }
     else this.log('[engine] error de Spotify:', e?.message);
@@ -130,7 +130,7 @@ export class Engine {
   async _tickInner() {
     const s = this.s; const sp = this.spotify;
     if (!sp.configured) { this.setStatus('not_configured'); return; }
-    if (!sp.connected) { this.setStatus('disconnected'); return; }
+    if (!sp.connected) { this.setStatus(sp.relay ? 'host_offline' : 'disconnected'); return; }
     if (sp.rateLimitedMs > 0) { this.setStatus('rate_limited'); return; }
 
     let pl;
@@ -321,7 +321,7 @@ export class Engine {
   // ---------- acciones ----------
   _guard() {
     if (!this.spotify.configured) throw new SpotifyError({ kind: 'not_configured' });
-    if (!this.spotify.connected) throw new SpotifyError({ kind: 'disconnected' });
+    if (!this.spotify.connected) throw new SpotifyError({ kind: this.spotify.relay ? 'host_offline' : 'disconnected' });
   }
 
   skip() {
