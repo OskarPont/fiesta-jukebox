@@ -17,7 +17,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { SearchSheet } from './SearchSheet';
 
-const DOWN = ['no_device', 'disconnected', 'not_configured', 'premium_required'];
+const DOWN = ['host_offline', 'no_device', 'disconnected', 'not_configured', 'premium_required'];
 const err = (e: any) => toast.error(e.message);
 const secsTo = (t: number) => Math.max(0, Math.ceil((t - serverTime()) / 1000));
 // sin worker: la CSP no deja crear blobs

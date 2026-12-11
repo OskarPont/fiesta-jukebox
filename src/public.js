@@ -21,7 +21,7 @@ export function tenantConfig(cfg, code) {
   code = code.toLowerCase();
   const suffix = '/p/' + code;
   return { ...cfg, BASE_PATH: cfg.BASE_PATH + suffix, PUBLIC_URL: cfg.PUBLIC_URL + suffix,
-    REDIRECT_URI: cfg.PUBLIC_URL + suffix + '/api/spotify/callback',
+    REDIRECT_URI: cfg.PUBLIC_URL + '/conectar/',
     DATA_DIR: path.join(cfg.DATA_DIR, 'parties', code), ADMIN_KEY: hostKey(cfg.COOKIE_SECRET, code),
     COOKIE_SECRET: hmac(cfg.COOKIE_SECRET, 'tenant:' + code) };
 }
@@ -37,7 +37,7 @@ export async function createPublicApp(cfg, { logger = false } = {}) {
   const creates = new WindowLimiter({ max: 5, windowMs: 600000 });
   const lookups = new WindowLimiter({ max: 20, windowMs: 60000 });
   const gc = setInterval(() => { creates.prune(); lookups.prune(); }, 600000).unref();
-  app.addHook('preClose', async () => { for (const t of tenants.values()) t.hub.close(); });
+  app.addHook('preClose', async () => { for (const t of tenants.values()) { t.engine.stop(); t.hub.close(); t.spotify.relay.close(); } });
   app.addHook('onClose', async () => {
     clearInterval(gc);
     await Promise.all([...tenants.values()].map(t => t.app.close()));
@@ -53,7 +53,7 @@ export async function createPublicApp(cfg, { logger = false } = {}) {
   async function load(code, fresh) {
     const tc = tenantConfig(cfg, code);
     // registro solo a partir de «warn»: errores sí, peticiones e IPs no
-    const tenant = await createApp(tc, { newPin, logger });
+    const tenant = await createApp(tc, { newPin, logger, relay: true });
     try {
       await tenant.app.ready();
       if (fresh) writeJsonAtomic(path.join(tc.DATA_DIR, 'tenant.json'), { createdAt: Date.now() });
@@ -74,7 +74,7 @@ export async function createPublicApp(cfg, { logger = false } = {}) {
 
   await app.register(cookie);
   app.addHook('onRequest', async (req, reply) => {
-    reply.headers(securityHeaders());
+    reply.headers(securityHeaders(true));
     if (req.url.startsWith(base + '/api/')) reply.header('Cache-Control', 'no-store');
   });
   function fail(req, reply, status, error, key) {
@@ -127,6 +127,7 @@ export async function createPublicApp(cfg, { logger = false } = {}) {
   for (const suffix of ['', '/*']) app.all(prefix + ':code' + suffix, { onRequest: dispatch }, () => {});
   await app.register(files, { root: path.join(cfg.PUBLIC_DIR, 'assets'), prefix: base + '/assets/' });
   app.get(base + '/icon.svg', (_, reply) => reply.sendFile('icon.svg', cfg.PUBLIC_DIR));
+  app.get(base + '/conectar/', (_, reply) => reply.sendFile('conectar/index.html', cfg.PUBLIC_DIR));
   app.get(base + '/inicio/', (_, reply) => reply.sendFile('inicio/index.html', cfg.PUBLIC_DIR));
   if (base) app.get(base, (_, reply) => reply.redirect(base + '/inicio/'));
   app.get(base + '/', (_, reply) => reply.redirect(base + '/inicio/'));

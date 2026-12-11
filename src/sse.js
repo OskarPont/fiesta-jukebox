@@ -2,9 +2,9 @@ import { reqLang, tr } from './i18n.js';
 import crypto from 'node:crypto';
 import { summarize } from './library.js';
 
-export function securityHeaders() {
+export function securityHeaders(relay = false) {
   return {
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' https://*.scdn.co https://*.spotifycdn.com data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'",
+    'Content-Security-Policy': `default-src 'self'; img-src 'self' https://*.scdn.co https://*.spotifycdn.com data:; style-src 'self' 'unsafe-inline'; font-src 'self'; connect-src 'self'${relay ? ' https://api.spotify.com https://accounts.spotify.com' : ''}; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`,
     'Referrer-Policy': 'same-origin',
     'X-Content-Type-Options': 'nosniff',
   };
@@ -65,7 +65,12 @@ export function buildCommon(ctx, lang = 'en') {
         id: g.id, name: g.name, active: party.isGuestActive(g), banned: !!g.banned,
         added: g.added || 0, queued: party.guestQueued(g.id), joinedAt: g.joinedAt,
       })),
-      spotify: {
+      spotify: spotify.relay ? {
+        mode: 'relay', configured: true, connected: spotify.connected, mock: config.MOCK,
+        redirectUri: config.REDIRECT_URI, scopes: config.SCOPES, rateLimitedMs: spotify.rateLimitedMs,
+        apiBase: config.MOCK ? config.BASE_PATH + '/api/_mock/spotify/v1' : 'https://api.spotify.com/v1',
+        tokenUrl: config.MOCK ? config.BASE_PATH + '/api/_mock/spotify/token' : 'https://accounts.spotify.com/api/token',
+      } : {
         configured: spotify.configured, connected: spotify.connected, mock: config.MOCK, userName: config.MOCK && tok?.userName === 'Anfitrión (mock)' ? tr(lang, 'misc.mockHost') : tok?.userName || null,
         authorizedAt, expiresAt, daysLeft, redirectUri: config.REDIRECT_URI, hasCreds: !!spotify.creds?.clientId,
         clientIdHint: spotify.creds?.clientId ? spotify.creds.clientId.slice(0, 4) + '...' : null,
@@ -160,6 +165,17 @@ export function forViewer(common, viewer, ctx) {
   return out;
 }
 
+export function openStream(reply, headers) {
+  const res = reply.raw;
+  reply.hijack();
+  res.writeHead(200, {
+    ...headers, 'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no',
+  });
+  res.write('retry: 2000\n\n');
+  return res;
+}
+
 export class Hub {
   constructor({ ctx, hbMs = 20000 }) {
     this.ctx = ctx; this.clients = new Set();
@@ -185,16 +201,7 @@ export class Hub {
   }
 
   add(req, reply, viewer, headers) {
-    const res = reply.raw;
-    reply.hijack();
-    res.writeHead(200, {
-      ...headers,
-      'Content-Type': 'text/event-stream; charset=utf-8',
-      'Cache-Control': 'no-cache, no-transform',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    });
-    res.write('retry: 2000\n\n');
+    const res = openStream(reply, headers);
     const c = { res, ...viewer, lang: reqLang(req) };
     const guest = viewer.guestToken ? this.ctx.party.getGuest(viewer.guestToken) : null;
     c.guestId = guest?.id || null;

@@ -36,11 +36,18 @@ async function setup(t, max = 200) {
     service.app.inject({ method, url: '/test' + url, payload, headers: { cookie }, remoteAddress: ip });
   const createWith = headers => service.app.inject({ method: 'POST', url: '/test/api/parties', payload: '{}', headers });
   const create = () => request('/api/parties', 'POST', {});
-  return { request, create, createWith, restart: async () => { await service.close(); service = await createPublicApp(cfg); } };
+  const attach = code => {
+    const { spotify, mock } = service.tenants.get(code);
+    spotify.relay.attach(async rpc => {
+      const res = await mock.http(rpc.url, { method: rpc.method, headers: { authorization: 'Bearer mock-access-0' }, body: rpc.body });
+      spotify.relay.answer(rpc.id, { status: res.status, body: await res.text() });
+    });
+  };
+  return { request, create, createWith, attach, restart: async () => { await service.close(); service = await createPublicApp(cfg); } };
 }
 
 test('dos fiestas aisladas y recuperables', async t => {
-  const { request, create, restart } = await setup(t, 2);
+  const { request, create, attach, restart } = await setup(t, 2);
   const [a, b] = await Promise.all([create(), create()]);
   const party = res => {
     assert.equal(res.statusCode, 200, res.body);
@@ -65,7 +72,7 @@ test('dos fiestas aisladas y recuperables', async t => {
   const joined = await A.api('join', 'POST', guest);
   const guestCookie = joined.headers['set-cookie'].split(';')[0];
   assert.equal((await A.api('me', 'GET', undefined, guestCookie)).statusCode, 200);
-  await A.api('spotify/login');
+  attach(A.code);
   const results = await A.api('search?q=luna', 'GET', undefined, guestCookie);
   const track = results.json().results[0];
   const queued = await A.api('queue', 'POST', { uri: track.uri }, guestCookie);

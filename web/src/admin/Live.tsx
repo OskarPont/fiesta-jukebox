@@ -229,8 +229,8 @@ export function Setup({ st, onSettings }: { st: any; onSettings: () => void }) {
       <h2 className="poster text-[clamp(3rem,8vw,6rem)]">{t('admin.connectSpotifyToGetStarted')}</h2>
       <p className="mt-4 max-w-[46ch] text-xl">{t('admin.setupHint')}</p>
       <div className="mt-7 flex flex-wrap gap-3">
-        {st.admin.spotify.configured ? <Button asChild variant="ink" size="lg"><a href={`${API}spotify/login`}>{t('admin.connectSpotify')}</a></Button> : <Button variant="ink" size="lg" onClick={onSettings}>{t('admin.setUpSpotify')}</Button>}
-        {st.admin.spotify.configured && <Button variant="inkline" size="lg" onClick={onSettings}>{t('admin.viewProfile')}</Button>}
+        {st.admin.spotify.mode === 'relay' ? <Button variant="ink" size="lg" onClick={onSettings}>{t('admin.connectSpotify')}</Button> : st.admin.spotify.configured ? <Button asChild variant="ink" size="lg"><a href={`${API}spotify/login`}>{t('admin.connectSpotify')}</a></Button> : <Button variant="ink" size="lg" onClick={onSettings}>{t('admin.setUpSpotify')}</Button>}
+        {st.admin.spotify.configured && st.admin.spotify.mode !== 'relay' && <Button variant="inkline" size="lg" onClick={onSettings}>{t('admin.viewProfile')}</Button>}
       </div>
       {st.admin.spotify.mock && <p className="mt-5 font-semibold">{t('admin.demoSetup')}</p>}
     </section>

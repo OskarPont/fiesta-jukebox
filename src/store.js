@@ -81,7 +81,7 @@ export class Store {
     fs.mkdirSync(dir, { recursive: true });
   }
   get file() { return path.join(this.dir, 'state.json'); }
-  load() {
+  load({ spotify = true } = {}) {
     const d = readJsonSafe(this.file, this.now);
     const base = defaultState();
     let migrated = false;
@@ -101,8 +101,10 @@ export class Store {
     }
     Object.assign(this.state, base);
     if (migrated) this.save();   // persistir los ajustes ya migrados
-    this.tokens = readJsonSafe(path.join(this.dir, 'spotify.json'), this.now);
-    this.creds = readJsonSafe(path.join(this.dir, 'config.json'), this.now);
+    if (spotify) {
+      this.tokens = readJsonSafe(path.join(this.dir, 'spotify.json'), this.now);
+      this.creds = readJsonSafe(path.join(this.dir, 'config.json'), this.now);
+    }
     return this;
   }
   /** Programa guardado con debounce. */

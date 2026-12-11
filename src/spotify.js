@@ -6,7 +6,7 @@ const ACCOUNTS = 'https://accounts.spotify.com';
 
 export class SpotifyError extends Error {
   /**
-   * kind: not_configured | disconnected | no_device | premium_required | rate_limited |
+   * kind: not_configured | disconnected | host_offline | no_device | premium_required | rate_limited |
    *       restriction | forbidden | not_found | auth | network | server | bad_request | other
    */
   constructor({ status = 0, kind = 'other', reason = '', message = '', retryAfterMs = 0 }) {
@@ -22,6 +22,7 @@ export function friendlyError(e) {
     case 'premium_required': return 'spotify.premiumRequired';
     case 'disconnected': return 'spotify.disconnected';
     case 'not_configured': return 'spotify.notConfigured';
+    case 'host_offline': return 'spotify.hostOffline';
     case 'network': return 'spotify.network';
     case 'not_found': return 'spotify.notFound';
     case 'no_volume': return 'spotify.noVolume';
@@ -186,12 +187,13 @@ export class Spotify {
 
   async call(method, path, opts = {}) {
     if (!this.configured) throw new SpotifyError({ kind: 'not_configured', message: 'Spotify sin configurar' });
-    if (!this.connected) throw new SpotifyError({ kind: 'disconnected', message: 'Spotify desconectado' });
+    if (!this.connected) throw new SpotifyError({ kind: this.relay ? 'host_offline' : 'disconnected', message: 'Spotify desconectado' });
     const limited = this.rateLimitedMs;
     if (limited > 0) throw new SpotifyError({ status: 429, kind: 'rate_limited', retryAfterMs: limited, message: 'En espera por límite de Spotify' });
     await this.ensureToken();
 
     let res = await this._once(method, path, opts).catch((e) => e);
+    if (res instanceof SpotifyError && res.kind !== 'network') throw res;
     if (res instanceof SpotifyError) {            // error de red: un reintento
       await this.sleep(500);
       res = await this._once(method, path, opts);

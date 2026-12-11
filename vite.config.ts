@@ -16,6 +16,6 @@ export default defineConfig({
     outDir: at('./dist'),
     emptyOutDir: true,
     assetsInlineLimit: 0,
-    rollupOptions: { input: { home: at('./web/inicio/index.html'), guest: at('./web/index.html'), admin: at('./web/admin/index.html'), tv: at('./web/pantalla/index.html') } },
+    rollupOptions: { input: { connect: at('./web/conectar/index.html'), home: at('./web/inicio/index.html'), guest: at('./web/index.html'), admin: at('./web/admin/index.html'), tv: at('./web/pantalla/index.html') } },
   },
 });
