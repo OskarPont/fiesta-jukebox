@@ -20,7 +20,7 @@ import { Profile } from './Profile';
 import { Start } from './Start';
 import { Settings } from './Settings';
 import { Palette, Shortcuts } from './Palette';
-import { act, navigation, type View } from './util';
+import { act, isNewcomer, navigation, type Access, type View } from './util';
 
 // el gráfico pesa: solo se carga al abrir «La noche»
 const Night = lazy(() => import('./Night').then((m) => ({ default: m.Night })));
@@ -94,6 +94,11 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
   useSongColor(st?.nowPlaying?.image);
 
   const on = st?.party.active;
+  // Spotify cuenta como vinculado si suena (también desde otro dispositivo del anfitrión) o si este navegador tiene la cuenta
+  const spot = st?.admin?.spotify;
+  const linked = !!(spot && (relay ? spot.connected || account : spot.configured && spot.connected));
+  const access: Access = { active: !!on, linked, hasPast: !!st?.admin?.parties?.length };
+  const newcomer = isNewcomer(access);
   const previous = useRef<boolean | undefined>(undefined);
   useEffect(() => {
     if (on === undefined || previous.current === on) return;
@@ -112,7 +117,7 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
   };
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((o) => !o); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!newcomer) setPalette((o) => !o); return; }
       if (!st?.admin || e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented || typing(e.target)) return;
       if (document.querySelector('[role=dialog], [role=alertdialog]')) return;
       const btn = e.target instanceof Element && e.target.closest('button, a');
@@ -138,21 +143,22 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
   if (sp.connected && ps === 'rate_limited') alerts.push({ level: 'warn', text: tr('admin.spotifyBusy') });
 
   const logout = async () => { try { await api('admin/logout', 'POST'); } catch { /* da igual */ } onOut(''); };
-  const nav = navigation(on);
+  const nav = navigation(access);
   // en escritorio, «Cola» y «Gente» viven dentro de «En directo»
   const inLive = view === 'live' || view === 'queue' || view === 'guests';
 
   return (
-    <div className="pb-24 lg:pb-8">
+    <div className={nav.length ? 'pb-24 lg:pb-8' : 'pb-8'}>
       <header className="mx-auto flex max-w-[96rem] items-center gap-3 px-4 py-3 lg:px-8 lg:py-5">
-        <h1 className="flex min-w-0 items-baseline gap-3"><Logo className="text-4xl" /><span className="truncate font-semibold text-soft">{on ? st.party.name : tr('admin.noActiveParty')}</span></h1>
-        <nav aria-label={tr('admin.sections')} className="ml-6 hidden gap-1 lg:flex">
+        <h1 className="flex min-w-0 items-baseline gap-3"><Logo className="text-4xl" />{!newcomer && <span className="truncate font-semibold text-soft">{on ? st.party.name : tr('admin.noActiveParty')}</span>}</h1>
+        {nav.length > 0 && <nav aria-label={tr('admin.sections')} className="ml-6 hidden gap-1 lg:flex">
           {nav.map(([v, label]) => { const cur = v === view || (v === 'live' && inLive); return <Button key={v} variant={cur ? 'default' : 'ghost'} aria-current={cur ? 'page' : undefined} onClick={() => go(v)}>{label}</Button>; })}
-        </nav>
+        </nav>}
         <div className="ml-auto flex shrink-0 gap-1">
-          <Button variant="secondary" className="hidden lg:inline-flex" onClick={() => setPalette(true)} aria-keyshortcuts="Control+K"><CommandIcon aria-hidden="true" />{tr('admin.findAnAction')}<kbd className="rounded-sm bg-raised-2 px-1.5 text-sm">{tr('admin.ctrlK')}</kbd></Button>
+          {!newcomer && <Button variant="secondary" className="hidden lg:inline-flex" onClick={() => setPalette(true)} aria-keyshortcuts="Control+K"><CommandIcon aria-hidden="true" />{tr('admin.findAnAction')}<kbd className="rounded-sm bg-raised-2 px-1.5 text-sm">{tr('admin.ctrlK')}</kbd></Button>}
           <Button variant={view === 'profile' ? 'default' : 'ghost'} aria-label={tr('admin.profile')} aria-current={view === 'profile' ? 'page' : undefined} onClick={() => go('profile')}><UserRound aria-hidden="true" /><span className="hidden lg:inline">{tr('admin.profile')}</span></Button>
-          <Tip label={tr('admin.openScreen')}><Button asChild variant="ghost" size="icon"><a href={`${BASE}pantalla/`} target="_blank" rel="noopener" aria-label={tr('admin.openScreen')}><Monitor aria-hidden="true" /></a></Button></Tip>
+          {/* la pantalla de TV solo tiene sentido con una fiesta en marcha */}
+          {on && <Tip label={tr('admin.openScreen')}><Button asChild variant="ghost" size="icon"><a href={`${BASE}pantalla/`} target="_blank" rel="noopener" aria-label={tr('admin.openScreen')}><Monitor aria-hidden="true" /></a></Button></Tip>}
           <Tip label={tr('admin.signOut')}><Button variant="ghost" size="icon" onClick={logout} aria-label={tr('admin.signOut')}><LogOut aria-hidden="true" /></Button></Tip>
         </div>
       </header>
@@ -185,11 +191,11 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
         {on && view === 'settings' && <Settings st={st} />}
       </main>
 
-      <nav aria-label={tr('admin.sections')} className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
+      {nav.length > 0 && <nav aria-label={tr('admin.sections')} className="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
         {nav.map(([v, label, Icon]) => <button key={v} type="button" onClick={() => { go(v); scrollTo(0, 0); }} aria-current={(view === v || v === 'live' && inLive) ? 'page' : undefined} className={cn('flex h-16 cursor-pointer flex-col items-center justify-center gap-1 text-sm font-semibold narrow', (view === v || v === 'live' && inLive) ? 'text-song-text' : 'text-soft')}><Icon className="size-6" aria-hidden="true" />{v === 'settings' ? tr('admin.settings') : label}</button>)}
-      </nav>
+      </nav>}
 
-      <Palette st={st} open={palette} onOpenChange={setPalette} onView={go} onToggle={toggle} onSkip={skip} onKeys={() => setKeys(true)} onLogout={logout} />
+      <Palette st={st} access={access} open={palette} onOpenChange={setPalette} onView={go} onToggle={toggle} onSkip={skip} onKeys={() => setKeys(true)} onLogout={logout} />
       <Shortcuts active={on} open={keys} onOpenChange={setKeys} />
     </div>
   );

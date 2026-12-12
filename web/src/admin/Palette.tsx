@@ -4,12 +4,12 @@ import { UserRound, Copy, Keyboard, ListMusic, ListStart, LogOut, Monitor, Pause
 import { BASE, copyText } from '@/lib/api';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { act, joinLink, navigation, type View } from './util';
+import { act, joinLink, navigation, type Access, type View } from './util';
 
 interface Props { st: any; open: boolean; onOpenChange: (o: boolean) => void; onView: (v: View) => void; onToggle: () => void; onSkip: () => void; onKeys: () => void; onLogout: () => void }
 
 /** Paleta de acciones (cmdk): Ctrl K. */
-export function Palette({ st, open, onOpenChange, onView, onToggle, onSkip, onKeys, onLogout }: Props) {
+export function Palette({ st, access, open, onOpenChange, onView, onToggle, onSkip, onKeys, onLogout }: Props & { access: Access }) {
   const Item = ({ icon: Icon, children, run }: any) => <CommandItem className="min-h-12 gap-3 rounded-md px-3 text-base [&_svg]:size-5!" onSelect={() => { onOpenChange(false); setTimeout(run, 60); }}><Icon aria-hidden="true" />{children}</CommandItem>;
   const on = st.party.active; const np = st.nowPlaying;
   const pending = st.queue.filter((q: any) => !q.fed);
@@ -33,10 +33,10 @@ export function Palette({ st, open, onOpenChange, onView, onToggle, onSkip, onKe
               <Item icon={Monitor} run={() => act('summary/show', 'POST', { on: !st.admin.showSummary })}>{st.admin.showSummary ? t('admin.hideTheRecapFromTheTv') : t('admin.showTheRecapOnTheTv')}</Item>
             </CommandGroup>}
             <CommandGroup heading={t('admin.goTo')}>
-              {navigation(on).map(([v, label, icon]) => <Item key={v} icon={icon} run={() => onView(v)}>{label}</Item>)}
+              {navigation(access).map(([v, label, icon]) => <Item key={v} icon={icon} run={() => onView(v)}>{label}</Item>)}
               {on && <><Item icon={ListMusic} run={() => onView('queue')}>{t('admin.queue')}</Item><Item icon={Users} run={() => onView('guests')}>{t('admin.guests')}</Item></>}
               <Item icon={UserRound} run={() => onView('profile')}>{t('admin.profile')}</Item>
-              <Item icon={Monitor} run={() => window.open(`${BASE}pantalla/`, '_blank', 'noopener')}>{t('admin.openTvDisplay')}</Item>
+              {on && <Item icon={Monitor} run={() => window.open(`${BASE}pantalla/`, '_blank', 'noopener')}>{t('admin.openTvDisplay')}</Item>}
             </CommandGroup>
             {on && toTop.length > 0 && <CommandGroup heading={t('admin.pinAsNext')}>{toTop.map((q: any) => <Item key={q.qid} icon={ListStart} run={() => act(`queue/${encodeURIComponent(q.qid)}/top`)}>{q.name}</Item>)}</CommandGroup>}
             {on && pinned.length > 0 && <CommandGroup heading={t('admin.unpin')}>{pinned.map((q: any) => <Item key={q.qid} icon={PinOff} run={() => act(`queue/${encodeURIComponent(q.qid)}/unpin`)}>{t('admin.unpinPrefix')}{q.name}</Item>)}</CommandGroup>}

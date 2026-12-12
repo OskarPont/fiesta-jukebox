@@ -10,6 +10,8 @@ import { issues, isIssue, registrationKey, validClientId, wizardStepKey } from '
 import { fail } from './util';
 
 const titles = ['wizard.before', 'wizard.create', 'wizard.id', 'wizard.connect'] as const;
+// nombres cortos para la barra de pasos (los largos partían «Conecta tu cuenta» en dos líneas)
+const short = ['wizard.short1', 'wizard.short2', 'wizard.short3', 'wizard.short4'] as const;
 
 export function SpotifyWizard({ sp, initialStep, connectedId }: { sp: RelayConfig; initialStep?: number; connectedId?: string }) {
   const [issue, setIssue] = useState(() => {
@@ -61,7 +63,7 @@ export function SpotifyWizard({ sp, initialStep, connectedId }: { sp: RelayConfi
       {titles.map((title, i) => <li key={title} aria-current={step === i + 1 ? 'step' : undefined}
         className={'flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-song-ink px-2 py-1 text-center text-sm leading-tight font-bold ' + (step === i + 1 ? 'bg-song-ink text-song' : '')}>
         {/* el nombre del paso se ve desde tablet; en el móvil solo el número (y el nombre para lectores de pantalla) */}
-        <span className="text-base">{i + 1}</span>{' '}<span className="max-md:sr-only">{t(title)}</span>
+        <span className="text-base">{i + 1}</span>{' '}<span className="whitespace-nowrap max-md:sr-only">{t(short[i])}</span>
       </li>)}
     </ol>
     <section key={step} aria-labelledby="spotify-step" className="grid min-w-0 gap-3">

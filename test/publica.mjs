@@ -39,7 +39,8 @@ try {
       const heading = panel.getByRole('heading', { name: title, exact: true });
       await heading.waitFor();
       if (!first) return;
-      assert.equal(await panel.locator('[aria-current=step]').textContent(), String(step) + ' ' + title);
+      // la barra de pasos usa nombres cortos; el título del paso, el largo
+      assert.equal(await panel.locator('[aria-current=step]').textContent(), String(step) + ' ' + ['Premium', 'Create the app', 'Client ID', 'Connect'][step - 1]);
       if (step > 1) assert.ok(await heading.evaluate(el => el === document.activeElement));
       for (const width of [320, 390, 1440]) {
         await panel.setViewportSize({ width, height: 900 });
@@ -50,6 +51,18 @@ try {
         await panel.screenshot({ fullPage: true, path: fileURLToPath(new URL('wizard-' + step + '-' + width + '.png', shots)) });
       }
     };
+    // quien acaba de llegar (sin Spotify ni fiestas) solo ve la puesta en marcha
+    const chrome = async () => ({
+      sections: await panel.getByRole('navigation', { name: 'Sections' }).count(),
+      palette: await panel.getByRole('button', { name: /^Find an action/ }).count(),
+      tv: await panel.getByRole('link', { name: 'Open TV display' }).count(),
+      noParty: await panel.getByText('No active party', { exact: true }).count(),
+    });
+    await panel.setViewportSize({ width: 1440, height: 900 });
+    await panel.getByRole('heading', { name: 'Before you start', exact: true }).waitFor();
+    assert.deepEqual(await chrome(), { sections: 0, palette: 0, tv: 0, noParty: 0 }, 'pantalla de recién llegado con opciones de más');
+    await panel.keyboard.press('Control+k');
+    assert.equal(await panel.getByPlaceholder('What would you like to do?').count(), 0, 'Ctrl+K abre acciones sin poder hacer nada');
     await checkStep(1, 'Before you start');
     await next.click();
     await checkStep(2, 'Create the app');
@@ -95,11 +108,18 @@ try {
     await panel.waitForFunction(() => location.pathname.endsWith('/admin/') && localStorage.getItem('fiesta.spotify'));
     const tokens = await panel.evaluate(() => JSON.parse(localStorage.getItem('fiesta.spotify')));
     secrets.add(tokens.accessToken); secrets.add(tokens.refreshToken);
+    // con Spotify y sin fiestas: Inicio y Nueva fiesta; sin «Fiestas anteriores» vacías ni la tele
+    await panel.setViewportSize({ width: 1440, height: 900 });
+    const sections = panel.getByRole('navigation', { name: 'Sections' }).first();
+    await sections.getByRole('button', { name: 'New party', exact: true }).waitFor();
+    assert.equal(await sections.getByRole('button', { name: 'Past parties', exact: true }).count(), 0);
+    assert.equal(await panel.getByRole('link', { name: 'Open TV display' }).count(), 0);
     await panel.getByRole('button', { name: 'New party', exact: true }).last().click();
     await panel.getByLabel('Party name').fill(name);
     const started = panel.waitForResponse(r => r.url().endsWith('/api/admin/party/start'));
     await panel.getByRole('button', { name: 'Start party', exact: true }).click();
     const { party } = await (await started).json();
+    await panel.getByRole('link', { name: 'Open TV display' }).waitFor({ timeout: 5000 });
     const base = demo.base + '/p/' + code;
     const context = panel.context();
     const tv = await context.newPage();
