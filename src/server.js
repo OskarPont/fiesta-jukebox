@@ -674,15 +674,19 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
 }
 
 // ---------- arranque ----------
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (isMain) {
+// El arranque va en una función y no con await en la raíz del módulo: public.js importa createApp de este
+// archivo, y si server.js siguiera esperando en su nivel superior, los dos módulos se esperarían para siempre.
+async function main() {
   const problems = assertConfig();
   if (problems.length) { console.error('Incomplete configuration (see .env.example):\n- ' + problems.join('\n- ')); process.exit(1); }
   // el modo público se carga solo si hace falta (public.js usa createApp)
   const { app, engine } = config.PUBLIC_MODE ? await (await import('./public.js')).createPublicApp(config, { logger: true }) : await createApp(config, { logger: true });
   await app.listen({ port: config.PORT, host: '0.0.0.0' });
   engine?.start();
-  console.log(`fiesta escuchando en ${config.PUBLIC_URL} (puerto ${config.PORT}, mock=${config.MOCK})`);
+  console.log(`fiesta escuchando en ${config.PUBLIC_URL} (puerto ${config.PORT}, mock=${config.MOCK}, modo=${config.PUBLIC_MODE ? 'público' : 'personal'})`);
   const bye = async () => { try { await app.close(); } finally { process.exit(0); } };
   process.on('SIGTERM', bye); process.on('SIGINT', bye);
 }
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) main().catch((e) => { console.error(e); process.exit(1); });
