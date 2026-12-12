@@ -1,3 +1,4 @@
+import { SpotifyWizard } from './SpotifyWizard';
 import { getLang, t } from '@/lib/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
@@ -224,13 +225,17 @@ export function Guests({ st }: { st: any }) {
 
 // ---------- Puesta en marcha ----------
 export function Setup({ st, onSettings }: { st: any; onSettings: () => void }) {
+  if (st.admin.spotify.mode === 'relay') return <section className="max-w-3xl space-y-4">
+    <h2 className="poster text-4xl sm:text-6xl">{t('admin.connectSpotifyToGetStarted')}</h2>
+    <SpotifyWizard sp={st.admin.spotify} />
+  </section>;
   return (
     <section className="slab max-w-4xl rounded-xl p-8 lg:p-12">
       <h2 className="poster text-[clamp(3rem,8vw,6rem)]">{t('admin.connectSpotifyToGetStarted')}</h2>
       <p className="mt-4 max-w-[46ch] text-xl">{t('admin.setupHint')}</p>
       <div className="mt-7 flex flex-wrap gap-3">
-        {st.admin.spotify.mode === 'relay' ? <Button variant="ink" size="lg" onClick={onSettings}>{t('admin.connectSpotify')}</Button> : st.admin.spotify.configured ? <Button asChild variant="ink" size="lg"><a href={`${API}spotify/login`}>{t('admin.connectSpotify')}</a></Button> : <Button variant="ink" size="lg" onClick={onSettings}>{t('admin.setUpSpotify')}</Button>}
-        {st.admin.spotify.configured && st.admin.spotify.mode !== 'relay' && <Button variant="inkline" size="lg" onClick={onSettings}>{t('admin.viewProfile')}</Button>}
+        {st.admin.spotify.configured ? <Button asChild variant="ink" size="lg"><a href={`${API}spotify/login`}>{t('admin.connectSpotify')}</a></Button> : <Button variant="ink" size="lg" onClick={onSettings}>{t('admin.setUpSpotify')}</Button>}
+        {st.admin.spotify.configured && <Button variant="inkline" size="lg" onClick={onSettings}>{t('admin.viewProfile')}</Button>}
       </div>
       {st.admin.spotify.mock && <p className="mt-5 font-semibold">{t('admin.demoSetup')}</p>}
     </section>

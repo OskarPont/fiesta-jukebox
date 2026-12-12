@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Toaster } from '@/components/ui/sonner';
 import { Guests, PartyCard, Player, Queue, QueuePeek, Setup } from './Live';
 import { Home, Past } from './Home';
-import { useRelay } from '@/lib/spotify-relay';
+import { useAccount, useRelay } from '@/lib/spotify-relay';
 import { Profile } from './Profile';
 import { Start } from './Start';
 import { Settings } from './Settings';
@@ -69,7 +69,7 @@ function Login({ msg, onIn }: { msg: Message; onIn: () => void }) {
 const typing = (t: EventTarget | null) => t instanceof Element && !!t.closest('input, textarea, select, [contenteditable], [role=slider], [role=combobox], [role=menu], [role=radio], [role=radiogroup], [data-grip]');
 
 function Dash({ onOut }: { onOut: (m: Message) => void }) {
-  const [view, setView] = useState<View>('home');
+  const [selection, setView] = useState<View | 'assistant'>(() => new URLSearchParams(location.search).has('spotifyError') ? 'assistant' : 'home');
   const [pastId, setPastId] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
   const [keys, setKeys] = useState(false);
@@ -87,14 +87,17 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
       toast(a.n === 1 ? t.text : rest.length ? tr('admin.andOthersAddedSongs', { first, length: rest.length }) : tr('admin.addedSongs', { first, n: a.n }), { id: 'adds' });
     },
   });
+  const relay = st?.admin?.spotify.mode === 'relay';
+  const view = selection === 'assistant' ? (relay ? 'profile' : 'home') : selection;
   useRelay(st?.admin?.spotify);
+  const account = useAccount(relay);
   useSongColor(st?.nowPlaying?.image);
 
   const on = st?.party.active;
   const previous = useRef<boolean | undefined>(undefined);
   useEffect(() => {
     if (on === undefined || previous.current === on) return;
-    if (on) setView((v) => v === 'profile' ? v : 'live');
+    if (on) setView((v) => v === 'profile' || (relay && v === 'assistant') ? v : 'live');
     else if (previous.current) { setPastId(st.admin.summary?.partyId ?? null); setView((v) => v === 'profile' ? v : 'past'); }
     previous.current = on;
   }, [on]);
@@ -129,6 +132,7 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
   if (!st?.admin) return <main className="grid min-h-dvh place-items-center text-soft" aria-busy="true">{tr('admin.loading')}</main>;
   const sp = st.admin.spotify; const ready = sp.configured && sp.connected; const ps = st.player.status;
   const alerts = [...st.admin.alerts];
+  if (view !== 'profile' && account && account.product !== 'premium') alerts.push({ level: 'warn', text: tr('wizard.warning') });
   if (!online) alerts.unshift({ level: 'warn', text: tr('common.reconnecting') });
   if (sp.connected && ps === 'no_device') alerts.push({ level: 'warn', text: st.player.isIphone ? tr('admin.iphoneAsleep') : tr('admin.missingDevice') });
   if (sp.connected && ps === 'rate_limited') alerts.push({ level: 'warn', text: tr('admin.spotifyBusy') });

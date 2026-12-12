@@ -31,10 +31,64 @@ try {
     if (name === 'Alpha') await panel.screenshot({ path: fileURLToPath(new URL('home-created.png', shots)) });
     await panel.getByRole('link', { name: 'Go to my party' }).click();
     const connect = panel.getByRole('button', { name: 'Connect Spotify', exact: true });
-    await connect.click();
-    const clientId = 'test-client-id-' + name;
-    secrets.add(clientId);
-    await panel.getByLabel('Client ID', { exact: true }).fill(clientId);
+    const next = panel.getByRole('button', { name: 'Done, next' });
+    const first = name === 'Alpha';
+    const chromiumClipboard = browser.browserType().name() === 'chromium';
+    if (first && chromiumClipboard) await panel.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(demo.base).origin });
+    const checkStep = async (step, title) => {
+      const heading = panel.getByRole('heading', { name: title, exact: true });
+      await heading.waitFor();
+      if (!first) return;
+      assert.equal(await panel.locator('[aria-current=step]').textContent(), String(step) + ' ' + title);
+      if (step > 1) assert.ok(await heading.evaluate(el => el === document.activeElement));
+      for (const width of [320, 390, 1440]) {
+        await panel.setViewportSize({ width, height: 900 });
+        await panel.evaluate(() => document.fonts.ready);
+        assert.ok(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+        if (width === 320) continue;
+        assert.deepEqual((await new AxeBuilder({ page: panel }).analyze()).violations.map(v => v.id), []);
+        await panel.screenshot({ fullPage: true, path: fileURLToPath(new URL('wizard-' + step + '-' + width + '.png', shots)) });
+      }
+    };
+    await checkStep(1, 'Before you start');
+    await next.click();
+    await checkStep(2, 'Create the app');
+    if (first) {
+      for (const [field, value] of [['App name', 'fiesta'], ['App description', 'Jukebox for my parties'], ['Redirect URIs', demo.base + '/conectar/']]) {
+        const copy = panel.getByRole('button', { name: 'Copy ' + field, exact: true });
+        await copy.locator('..').getByText(value, { exact: true }).waitFor();
+        if (chromiumClipboard) {
+          await copy.click();
+          await panel.waitForFunction(async expected => await navigator.clipboard.readText() === expected, value);
+        }
+      }
+    }
+    await next.click();
+    await checkStep(3, 'Copy your Client ID');
+    const input = panel.getByLabel('Client ID', { exact: true });
+    if (first) {
+      await input.fill('wrong');
+      await panel.getByRole('alert').filter({ hasText: '32 characters' }).waitFor();
+      assert.ok(await next.isDisabled());
+      assert.equal(await connect.count(), 0);
+    }
+    const clientId = first ? 'mock' : 'A19e'.repeat(8);
+    if (!first) secrets.add(clientId);
+    await input.fill(clientId);
+    await next.click();
+    await checkStep(4, 'Connect your account');
+    if (first) {
+      await panel.route('**/conectar/?code=*', route => route.fulfill({ contentType: 'text/html', body: '' }), { times: 1 });
+      await connect.click();
+      await panel.waitForURL('**/conectar/?code=*');
+      const state = await panel.evaluate(() => JSON.parse(sessionStorage.getItem('fiesta.spotify.pkce')).state);
+      await panel.goto(demo.base + '/conectar/?error=access_denied&state=' + state);
+      const cancelled = panel.getByRole('alert').filter({ hasText: 'You cancelled Spotify authorisation' });
+      await cancelled.waitFor();
+      await panel.getByRole('link', { name: 'Back to the assistant' }).click();
+      await cancelled.waitFor();
+      await panel.getByRole('heading', { name: 'Connect your account' }).waitFor();
+    }
     const callback = panel.waitForRequest(req => new URL(req.url()).pathname.endsWith('/conectar/'));
     await connect.click();
     await callback;
