@@ -29,10 +29,13 @@ async function boot(mode, port) {
   } catch (e) { stop(); throw e; }
 }
 
-test('node src/server.js arranca en modo público (portada y /api/health)', async () => {
+test('node src/server.js arranca en modo público (/api/health y búsqueda de códigos)', async () => {
   const s = await boot('public', 3291);
   try {
-    assert.equal((await fetch('http://127.0.0.1:3291/fiesta/inicio/')).status, 200);
+    // sin depender de la compilación de la web: esta ruta solo existe en el modo público
+    const r = await fetch('http://127.0.0.1:3291/fiesta/api/parties/zzzzzz');
+    assert.equal(r.status, 404);
+    assert.equal((await r.json()).error, 'no_party');
     assert.doesNotMatch(s.out(), /unsettled top-level await/);
   } finally { s.stop(); }
 });
