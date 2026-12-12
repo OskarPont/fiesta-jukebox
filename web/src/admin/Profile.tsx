@@ -4,8 +4,9 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Copy, Link2, Pencil, RefreshCw, Speaker, Trash2, Unplug } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { clientKey, connect, disconnect, useAccount, type RelayConfig } from '@/lib/spotify-relay';
-import { api, API, copyText, store } from '@/lib/api';
+import { SpotifyWizard } from './SpotifyWizard';
+import { disconnect, useAccount, type RelayConfig } from '@/lib/spotify-relay';
+import { api, API, copyText } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Confirm, Panel } from './Live';
@@ -47,24 +48,17 @@ function Device({ st }: { st: any }) {
 
 function RelayProfile({ sp }: { sp: RelayConfig }) {
   const account = useAccount();
-  const [id, setId] = useState(() => store.get(clientKey) || account?.clientId || (sp.mock ? 'mock' : ''));
-  const [busy, setBusy] = useState(false);
-  const start = async () => {
-    setBusy(true);
-    try { await connect(sp, id.trim()); }
-    catch { toast.error(t('admin.spotifyConnectionFailed')); setBusy(false); }
-  };
+  const [change, setChange] = useState(() => new URLSearchParams(location.search).has('spotifyError'));
   return <Panel title={t('admin.spotify')} sub={account ? t('admin.connectedAs', { name: account.userName }) : t('admin.disconnected')}>
-    {account ? <Button variant="destructive" onClick={disconnect}><Unplug />{t('admin.disconnect')}</Button> :
-      <div className="grid gap-4">
-        <label><span className="mb-1 block font-semibold">{t('admin.clientId')}</span>
-          <Input value={id} onChange={e => { setId(e.target.value); store.set(clientKey, e.target.value); }} spellCheck={false} /></label>
-        <div>{t('admin.redirectInstructions')}<div className="flex flex-wrap items-center gap-2">
-          <code className="break-all">{sp.redirectUri}</code><Button variant="secondary" size="sm" onClick={() =>
-            copyText(sp.redirectUri).then(() => toast.success(t('admin.copied'))).catch(fail)}><Copy />{t('admin.copy')}</Button>
-        </div></div>
-        <Button variant="song" disabled={!id.trim() || busy} onClick={start}><Link2 />{t('admin.connectSpotify')}</Button>
-      </div>}
+    {account && <div className="mb-4 grid gap-3">
+      <p>{t(account.product === 'premium' ? 'wizard.premiumAccount' : 'wizard.freeAccount')}</p>
+      {account.product !== 'premium' && <p role="status">{t('wizard.warning')}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="destructive" onClick={disconnect}><Unplug />{t('admin.disconnect')}</Button>
+        <Button variant="secondary" aria-expanded={change} onClick={() => setChange(!change)}>{t('wizard.change')}</Button>
+      </div>
+    </div>}
+    {(!account || change) && <SpotifyWizard sp={sp} initialStep={account ? 3 : undefined} connectedId={account?.clientId} />}
     <p className="mt-4 text-soft">{t('admin.keepHostOpen')}</p>
   </Panel>;
 }

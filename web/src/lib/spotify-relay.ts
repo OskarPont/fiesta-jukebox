@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { API, BASE } from './api';
 import { t } from './i18n';
+import { issues, registrationKey, registrationRequired, tokenIssue, wizardStepKey, type Issue } from './spotify-setup';
 import { store } from './store';
 
 const key = 'fiesta.spotify';
@@ -60,13 +61,20 @@ export async function connect(sp: RelayConfig, clientId: string) {
   location.assign(url);
 }
 
+class TokenError extends Error {
+  constructor(code: string, readonly description?: string) { super(code); }
+}
+export class ConnectionError extends Error {
+  constructor(readonly issue: Issue) { super(t(issues[issue].message)); }
+}
+
 async function tokenRequest(ep: Endpoints, params: Record<string, string>) {
   // En la demo el adaptador simula las credenciales; jamás se le envían las del navegador.
   const body = new URLSearchParams(params);
   if (ep.mock) { body.delete('refresh_token'); body.delete('client_id'); body.delete('code_verifier'); }
   const res = await fetch(ep.tokenUrl, { method: 'POST', redirect: 'error', credentials: 'omit', body });
   const result = await res.json();
-  if (!res.ok || !result.access_token) throw new Error(result.error || 'token');
+  if (!res.ok || !result.access_token) throw new TokenError(result.error || 'token', result.error_description);
   return result;
 }
 function spotifyFetch(ep: Endpoints, url: string, method: string, access: string, body?: string) {
@@ -84,22 +92,35 @@ export async function finishConnect(base: string, back: (url: string) => void) {
   const parties = base + 'p/';
   if (dest.origin !== location.origin || !dest.pathname.startsWith(parties) ||
       !/^[a-z2-9]{6}\/admin\/$/.test(dest.pathname.slice(parties.length))) throw new Error(t('admin.authorisationFailedTryAgain'));
-  back(dest.href);
-  if (!flow?.state || flow.state !== q.get('state')) throw new Error(t('admin.authorisationFailedTryAgain'));
-  if (q.get('error') === 'access_denied') throw new Error(t('admin.youCancelledSpotifyAuthorisation'));
+  function failed(issue: Issue): never {
+    dest.search = new URLSearchParams({ spotifyStep: String(issues[issue].step), spotifyError: issue }).toString();
+    back(dest.href);
+    throw new ConnectionError(issue);
+  }
+  if (!flow?.state || flow.state !== q.get('state')) failed('generic');
+  if (q.get('error') === 'access_denied') failed('cancelled');
   const code = q.get('code');
-  if (!code) throw new Error(t('admin.spotifyConnectionFailed'));
+  if (!code) return failed('generic');
   const ep = endpoints(flow.mock, new URL('../api/', dest).pathname);
   try {
     const result = await tokenRequest(ep, { grant_type: 'authorization_code', code, client_id: flow.clientId,
       code_verifier: flow.verifier, redirect_uri: location.origin + location.pathname });
     const res = await spotifyFetch(ep, ep.apiBase + '/me', 'GET', result.access_token);
-    if (!res.ok || !result.refresh_token) throw new Error();
+    if (!res.ok) {
+      if (registrationRequired(res.status, await res.text())) throw new ConnectionError('registration');
+      throw new Error();
+    }
+    if (!result.refresh_token) throw new Error();
     const me = await res.json();
     save({ clientId: flow.clientId, accessToken: result.access_token, refreshToken: result.refresh_token,
       expiresAt: Date.now() + result.expires_in * 1000, userName: me.display_name || me.id, product: me.product });
+    store.set(registrationKey, '');
     location.replace(dest.href);
-  } catch { throw new Error(t('admin.spotifyConnectionFailed')); }
+  } catch (e) {
+    if (e instanceof ConnectionError) failed(e.issue);
+    if (e instanceof TokenError) failed(tokenIssue(e.message, e.description));
+    failed('generic');
+  }
 }
 
 const paths: Record<string, RegExp> = {
@@ -153,6 +174,11 @@ async function handleRpc(ep: Endpoints, rpc: Rpc) {
     res = await send(tokens.accessToken);
   }
   const body = await res.text();
+  if (registrationRequired(res.status, body) && read()?.accessToken === tokens.accessToken) {
+    store.set(registrationKey, '1');
+    store.set(wizardStepKey, '4');
+    disconnect();
+  }
   if (new TextEncoder().encode(body).length > 200 * 1024) return { status: 502 };
   return { status: res.status, retryAfter: res.headers.get('retry-after') ?? undefined, body };
 }
