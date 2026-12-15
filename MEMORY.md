@@ -1,0 +1,19 @@
+# Project context
+
+GitHub is the source of truth for issue and PR status. Check the latest comments before resuming.
+
+## Public mode
+
+- The React redesign landed in #65. The two-language release is v1.0.0. See DESIGN.md for UI conventions.
+- Public mode supports isolated host spaces (#106), browser-based Spotify access via PKCE and an SSE relay (#107), and a setup wizard (#108). Tokens stay in the host browser. Keep the personal installation compatible.
+- #109 fixed startup in public mode. #110 adapts navigation to Spotify connectivity, party history and active playback.
+
+## Decisions and next steps
+
+The latest decision in #104 supersedes its original anonymous host proposal. Hosts need a permanent account for presets and history. Guests enter without accounts. The host opens the display from a signed-in laptop, so TV pairing was dropped (#114).
+
+1. #111 introduces email and password, Google and configurable Apple access with revocable sessions. The email delivery service remains open.
+2. #113 gives each event a separate code and QR. #112 separates guest entry from host registration and sign-in.
+3. #102 covers privacy and aggregate counts. #103 covers rollout and retention. Archive idle events after 12 hours, remove guest names after 90 days and delete accounts after six months without login.
+
+Other open work includes counting the current song at the end of a party (#86) and reassessing design quality (#15).
