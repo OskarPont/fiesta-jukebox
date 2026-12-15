@@ -72,7 +72,16 @@ try {
   await second.locator('input[type=password]').fill(password);
   await second.getByRole('button', { name: 'Ir al panel' }).click();
   await second.getByRole('button', { name: 'Perfil', exact: true }).first().waitFor();
+  const workspace = new URL('../', second.url()).href;
+  const post = (route, data) => other.request.post(workspace + 'api/' + route, { data, headers: { origin } });
+  const { party } = await (await post('admin/party/start', { name: 'Test event' })).json();
+  assert.ok((await post('join', { pin: party.pin, name: 'Alex' })).ok());
+  const tv = await other.newPage();
+  await tv.goto(workspace + 'pantalla/');
+  await tv.getByText('Test event').first().waitFor();
   await click('Cerrar todas las sesiones');
+  await tv.getByText(/Esta pantalla muestra el PIN/).waitFor({ timeout: 12000 });
+  assert.ok((await other.request.get(workspace + 'api/me')).ok());
   await second.waitForURL(base + '/cuenta/', { timeout: 12000 });
   await second.getByText('Crear cuenta').waitFor();
   await other.close();
@@ -82,6 +91,7 @@ try {
   await click('Ir al panel');
   await page.waitForURL('**/admin/');
   await page.getByRole('button', { name: 'Perfil', exact: true }).first().waitFor();
+  assert.ok((await context.request.post(workspace + 'api/admin/party/stop', { data: {}, headers: { origin } })).ok());
   await context.clearCookies();
   await page.goto(base + '/cuenta/');
   await click('¿Has olvidado tu contraseña?');
@@ -97,9 +107,13 @@ try {
   await pass('changed-browser-pass');
   await click('Guardar contraseña');
   await page.getByRole('status').waitFor();
+  const dashboard = await context.newPage();
+  await dashboard.goto(workspace + 'admin/');
+  await dashboard.getByRole('button', { name: 'Perfil', exact: true }).first().waitFor();
   await page.locator('summary').click();
   await page.locator('details input').fill(email);
   await click('Borrar mi cuenta');
+  await dashboard.waitForURL(base + '/cuenta/', { timeout: 12000 });
   await page.getByText('Crear cuenta').waitFor();
   assert.deepEqual(errors, []);
   console.log(engine.name(), 'account lifecycle passed');

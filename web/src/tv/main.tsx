@@ -19,8 +19,8 @@ function App() {
   useT();
   const [auth, setAuth] = useState<'?' | 'ok' | 'locked'>('?');
   const [hint, setHint] = useState(true);
-  useEffect(() => { api('admin/status').then(() => setAuth('ok')).catch((e) => setAuth(e instanceof ApiError && e.status === 401 ? 'locked' : 'ok')); }, []);
-  const { state } = useLive({ enabled: auth === 'ok', probe: () => api('admin/status'), onUnauthorized: () => setAuth('locked'), onToast: (t) => toast(t.text) });
+  useEffect(() => { api('admin/status').then(() => setAuth('ok')).catch((e) => setAuth(e instanceof ApiError && (e.status === 401 || e.code === 'no_party') ? 'locked' : 'ok')); }, []);
+  const { state } = useLive({ path: 'events?view=admin', enabled: auth === 'ok', probe: () => api('admin/status'), onUnauthorized: () => setAuth('locked'), onToast: (t) => toast(t.text) });
   useRelay(state?.admin?.spotify);
   useEffect(() => {
     const full = () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); setHint(false); };

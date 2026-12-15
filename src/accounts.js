@@ -158,7 +158,7 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
     };
   });
   // Passwords are chosen only after proving control of the mailbox.
-  let running = 0;
+  let running = 0, deliveries = 0;
   app.post(root + '/:action', async (req, reply) => {
     const bad = (code = 400) => reply.code(code).send({ error: 'account_' + code });
     if (req.headers.origin !== cfg.ORIGIN || req.headers['content-type']?.split(';')[0] !== 'application/json')
@@ -169,11 +169,13 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
     const u = session(req);
     const limited = ['register', 'login', 'forgot', 'email', 'password', 'finish'].includes(action);
     const hashing = ['login', 'password', 'finish'].includes(action);
+    const mailing = ['register', 'email', 'forgot'].includes(action);
     if (limited) {
       const keys = [req.ip, email || u?.id || req.ip];
-      if ((hashing && running >= 2) || limits.some((l, i) => !l.allowed(keys[i]))) return bad(429);
+      if ((hashing && running >= 2) || (mailing && deliveries >= 4) || limits.some((l, i) => !l.allowed(keys[i]))) return bad(429);
       limits.forEach((l, i) => l.hit(keys[i]));
       if (hashing) running++;
+      if (mailing) deliveries++;
     }
     try {
       if (['register', 'login', 'forgot', 'email'].includes(action)) {
@@ -254,6 +256,7 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
       return bad(503);
     } finally {
       if (hashing) running--;
+      if (mailing) deliveries--;
     }
   });
   return {

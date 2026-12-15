@@ -33,7 +33,7 @@ const SPOTIFY_MSG: Record<string, [string, boolean]> = {
 async function checkSession() {
   try { return await api('admin/status'); }
   catch (error) {
-    if (error instanceof ApiError && error.code === 'account_required') location.replace(BASE + '../../cuenta/');
+    if (error instanceof ApiError && ['account_required', 'no_party'].includes(error.code || '')) location.replace(BASE + '../../cuenta/');
     throw error;
   }
 }

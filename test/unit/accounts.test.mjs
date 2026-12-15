@@ -217,16 +217,18 @@ test('disabled providers do not count as a remaining login method', async (t) =>
   assert.equal((await api('unlink', { provider: 'google' }, a)).statusCode, 400);
 });
 
-test('two delayed deliveries do not prevent login', async (t) => {
+test('bounded deliveries do not prevent login', async (t) => {
   const slow = Promise.withResolvers();
   const waiting = Promise.withResolvers();
   let n = 0;
   const { api } = await setup(t, {}, () => {
-    if (++n === 2) waiting.resolve();
+    if (++n === 4) waiting.resolve();
     return slow.promise;
   });
-  const pending = ['one', 'two'].map((name) => api('register', { email: name + '@example.org' }));
+  const pending = ['one', 'two', 'three', 'four'].map((name) => api('register', { email: name + '@example.org' }));
   await waiting.promise;
+  const excess = await api('register', { email: 'five@example.org' });
+  assert.equal(excess.statusCode, 429);
   const response = await api('login', { email, password });
   slow.resolve();
   await Promise.all(pending);
