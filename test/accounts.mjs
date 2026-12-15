@@ -65,7 +65,17 @@ try {
   await page.goto(base + '/cuenta/?profile=1');
   await page.getByText(email).waitFor();
   await check();
+  const other = await browser.newContext({ locale: 'es-ES' });
+  const second = await other.newPage();
+  await second.goto(base + '/cuenta/');
+  await second.locator('input[type=email]').fill(email);
+  await second.locator('input[type=password]').fill(password);
+  await second.getByRole('button', { name: 'Ir al panel' }).click();
+  await second.getByRole('button', { name: 'Perfil', exact: true }).first().waitFor();
   await click('Cerrar todas las sesiones');
+  await second.waitForURL(base + '/cuenta/', { timeout: 12000 });
+  await second.getByText('Crear cuenta').waitFor();
+  await other.close();
   await page.getByText('Crear cuenta').waitFor();
   await address();
   await pass(password);

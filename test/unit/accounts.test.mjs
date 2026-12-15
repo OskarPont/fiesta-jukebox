@@ -12,7 +12,7 @@ const email = 'guest@example.org',
   password = 'distinct-test-password-111';
 const origin = 'https://example.org';
 const cookieOf = (r) => r.headers['set-cookie'].split(';')[0];
-async function setup(t, providers) {
+async function setup(t, providers, deliver) {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'accounts-'));
   const box = [];
   const logs = [];
@@ -32,7 +32,7 @@ async function setup(t, providers) {
     createPublicApp(cfg, {
       logger: true,
       logStream: { write: (line) => logs.push(line) },
-      mail: (m) => box.push(m),
+      mail: deliver || ((m) => box.push(m)),
       providers,
       now: () => clock,
     });
@@ -98,9 +98,10 @@ test('private workspace survives restart, rejects other hosts and goes away with
   const { code, hostKey } = r.json();
   assert.ok(code);
   assert.equal(hostKey, undefined);
+  assert.equal((await call('p/' + code + '/api/admin/client-id', { clientId: 'mock' }, a)).statusCode, 200);
   await restart();
   const status = 'p/' + code + '/api/admin/status';
-  assert.equal((await call(status, null, a)).statusCode, 200);
+  assert.equal((await call(status, null, a)).json().spotify.clientId, 'mock');
   assert.equal((await call(status, null, b)).statusCode, 401);
   assert.equal((await call('p/' + code + '/api/admin/login', { key: 'test' })).statusCode, 403);
   assert.equal((await call('api/parties', {}, a)).json().code, code);
@@ -182,4 +183,52 @@ test('email verification, login ambiguity, individual revocation and legacy isol
   assert.equal((await api('finish', { token: token() }, b)).statusCode, 401);
   assert.equal((await api('finish', { token: token() }, a)).statusCode, 200);
   assert.equal((await api('', null, a)).json().user.email, next);
+});
+
+test('failed workspace removal is retried after restart', async (t) => {
+  const { api, call, register, dir, restart } = await setup(t);
+  const a = await register();
+  const { code } = (await call('api/parties', {}, a)).json();
+  const folder = path.join(dir, 'accounts-v1/parties', code);
+  const rm = t.mock.method(fs, 'rm', async () => { throw new Error('disk busy'); }, { times: 2 });
+  assert.equal((await api('delete', { email }, a)).statusCode, 503);
+  await restart();
+  assert.equal((await call('api/parties/' + code)).statusCode, 404);
+  rm.mock.restore();
+  await fs.access(folder);
+  assert.equal((await api('', null, a)).json().user, null);
+  await restart();
+  await assert.rejects(fs.access(folder), { code: 'ENOENT' });
+});
+
+test('disabled providers do not count as a remaining login method', async (t) => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const providers = { google: {}, apple: {} };
+  const { api, register, dir, restart } = await setup(t, providers);
+  const a = await register();
+  const db = new DatabaseSync(path.join(dir, 'accounts-v1/accounts.sqlite'));
+  db.exec(`UPDATE users SET password=NULL;
+    INSERT INTO identities SELECT 'google','one',id FROM users;
+    INSERT INTO identities SELECT 'apple','two',id FROM users;`);
+  db.close();
+  delete providers.apple;
+  await restart();
+  assert.deepEqual((await api('', null, a)).json().user.identities, ['google']);
+  assert.equal((await api('unlink', { provider: 'google' }, a)).statusCode, 400);
+});
+
+test('two delayed deliveries do not prevent login', async (t) => {
+  const slow = Promise.withResolvers();
+  const waiting = Promise.withResolvers();
+  let n = 0;
+  const { api } = await setup(t, {}, () => {
+    if (++n === 2) waiting.resolve();
+    return slow.promise;
+  });
+  const pending = ['one', 'two'].map((name) => api('register', { email: name + '@example.org' }));
+  await waiting.promise;
+  const response = await api('login', { email, password });
+  slow.resolve();
+  await Promise.all(pending);
+  assert.equal(response.statusCode, 401);
 });

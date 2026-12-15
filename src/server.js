@@ -113,7 +113,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
     party.touch(g);
     return g;
   }
-  function needAdmin(req) { if (!isAdmin(req)) fail(401, 'admin_required', 'err.adminRequired'); }
+  function needAdmin(req) { if (!isAdmin(req)) fail(401, accounts ? 'account_required' : 'admin_required', 'err.adminRequired'); }
   function rate(kind, key) {
     if (!limiters[kind].take(key)) fail(429, 'slow_down', 'err.slowDown');
   }
@@ -164,6 +164,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
       // La app de invitados pide ?view=guest: asi el anfitrion puede usarla en el mismo navegador que el panel.
       const asGuest = req.query?.view === 'guest';
       const admin = !asGuest && isAdmin(req);
+      if (req.query?.view === 'admin') needAdmin(req);
       const guestToken = req.cookies[GUEST_COOKIE];
       if (!admin && !party.getGuest(guestToken)) fail(401, 'no_session', 'err.noSession');
       hub.add(req, reply, { isAdmin: admin, guestToken: admin ? null : guestToken }, secHeaders);

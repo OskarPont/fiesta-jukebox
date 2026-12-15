@@ -38,6 +38,9 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
     PRAGMA foreign_keys=ON;
     PRAGMA secure_delete=ON;
     CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, password TEXT, code TEXT UNIQUE);
+    CREATE TABLE IF NOT EXISTS pending_delete(code TEXT PRIMARY KEY);
+    CREATE TRIGGER IF NOT EXISTS queue_delete AFTER DELETE ON users WHEN OLD.code IS NOT NULL
+      BEGIN INSERT INTO pending_delete VALUES(OLD.code); END;
     CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, digest TEXT UNIQUE, uid TEXT REFERENCES users ON DELETE CASCADE, expires INTEGER, device TEXT);
     CREATE TABLE IF NOT EXISTS links(digest TEXT PRIMARY KEY, uid TEXT REFERENCES users ON DELETE CASCADE, email TEXT, kind TEXT, expires INTEGER);
     CREATE TABLE IF NOT EXISTS identities(provider TEXT, sub TEXT, uid TEXT REFERENCES users ON DELETE CASCADE, PRIMARY KEY(provider, sub), UNIQUE(uid, provider));
@@ -45,6 +48,10 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
   const run = (sql, ...args) => db.prepare(sql).run(...args);
   const get = (sql, ...args) => db.prepare(sql).get(...args);
   const rows = (sql, ...args) => db.prepare(sql).all(...args);
+  async function cleanup(code) {
+    await remove(code);
+    run('DELETE FROM pending_delete WHERE code=?', code);
+  }
   const opts = cookieOpts(cfg, { maxAgeS: ttl });
   const session = (req) =>
     get(
@@ -96,6 +103,9 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
         port: cfg.SMTP_PORT,
         secure: cfg.SMTP_PORT === 465,
         requireTLS: true,
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
         auth: { user: cfg.SMTP_USER, pass: cfg.SMTP_PASS },
         disableFileAccess: true,
         disableUrlAccess: true,
@@ -129,6 +139,8 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
     }
   }
   const enabled = installProviders(app, cfg, { providers, session, sign, create, get, run, emailOf });
+  const methods = (uid) =>
+    rows('SELECT provider FROM identities WHERE uid=?', uid).map((x) => x.provider).filter((p) => enabled.includes(p));
   app.get(root, async (req) => {
     const u = session(req);
     return {
@@ -137,7 +149,7 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
         ? {
             email: u.email,
             password: !!u.password,
-            identities: rows('SELECT provider FROM identities WHERE uid=?', u.id).map((x) => x.provider),
+            identities: methods(u.id),
             sessions: rows('SELECT id,device,expires FROM sessions WHERE uid=? ORDER BY expires DESC', u.id).map(
               (s) => ({ ...s, current: s.id === u.sid }),
             ),
@@ -156,11 +168,12 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
     const email = emailOf(input);
     const u = session(req);
     const limited = ['register', 'login', 'forgot', 'email', 'password', 'finish'].includes(action);
+    const hashing = ['login', 'password', 'finish'].includes(action);
     if (limited) {
       const keys = [req.ip, email || u?.id || req.ip];
-      if (running >= 2 || limits.some((l, i) => !l.allowed(keys[i]))) return bad(429);
+      if ((hashing && running >= 2) || limits.some((l, i) => !l.allowed(keys[i]))) return bad(429);
       limits.forEach((l, i) => l.hit(keys[i]));
-      running++;
+      if (hashing) running++;
     }
     try {
       if (['register', 'login', 'forgot', 'email'].includes(action)) {
@@ -224,7 +237,7 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
         } else if (action === 'unlink') {
           if (
             typeof provider !== 'string' ||
-            (!u.password && get('SELECT COUNT(*) n FROM identities WHERE uid=?', u.id).n <= 1)
+            (!u.password && !methods(u.id).some((p) => p !== provider))
           )
             return bad();
           run('DELETE FROM identities WHERE uid=? AND provider=?', u.id, provider);
@@ -232,7 +245,7 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
           if (email !== u.email) return bad();
           run('DELETE FROM users WHERE id=?', u.id);
           logout(req, reply);
-          if (u.code) await remove(u.code);
+          if (u.code) await cleanup(u.code);
         } else return bad();
       }
       prune();
@@ -240,13 +253,20 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
     } catch {
       return bad(503);
     } finally {
-      if (limited) running--;
+      if (hashing) running--;
     }
   });
   return {
     session,
     logout,
     track,
+    async resumeDeletes() {
+      for (const { code } of rows('SELECT code FROM pending_delete')) {
+        try { await cleanup(code); }
+        catch { app.log.warn('Workspace deletion still pending. Check data directory permissions.'); }
+      }
+    },
+    pending: (code) => !!get('SELECT 1 FROM pending_delete WHERE code=?', code),
     owned: (code) => !!get('SELECT 1 FROM users WHERE code=?', code),
     assign: (id, code) => run('UPDATE users SET code=? WHERE id=? AND code IS NULL', code, id).changes === 1,
   };

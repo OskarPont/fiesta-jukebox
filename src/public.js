@@ -55,6 +55,7 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
   await fs.mkdir(dir, { recursive: true, mode: 0o700 });
   await app.register(cookie);
   const auth = cfg.ACCOUNTS ? accounts(app, cfg, { mail, providers, now, remove: code => lock.run(async () => {
+    if (!validCode(code)) throw new Error('Invalid workspace');
     const t = tenants.get(code);
     tenants.delete(code);
     if (t) await t.app.close();
@@ -74,6 +75,7 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
   }
 
   try {
+    await auth?.resumeDeletes();
     for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name !== entry.name.toLowerCase() || !validCode(entry.name)) continue;
       try { await fs.access(path.join(dir, entry.name, 'tenant.json')); }
@@ -110,7 +112,7 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
       // Reserva el directorio sin reutilizar datos de una creación interrumpida.
       for (;;) {
         code = generateCode();
-        if (tenants.has(code)) continue;
+        if (tenants.has(code) || auth?.pending(code)) continue;
         try { await fs.mkdir(path.join(dir, code)); break; }
         catch (e) { if (e.code !== 'EEXIST') throw e; }
       }
