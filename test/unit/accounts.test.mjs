@@ -1,0 +1,185 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { generateKeyPairSync, sign, createHash } from 'node:crypto';
+import * as oidc from 'openid-client';
+import { config } from '../../src/config.js';
+import { createPublicApp } from '../../src/public.js';
+
+const email = 'guest@example.org',
+  password = 'distinct-test-password-111';
+const origin = 'https://example.org';
+const cookieOf = (r) => r.headers['set-cookie'].split(';')[0];
+async function setup(t, providers) {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'accounts-'));
+  const box = [];
+  const logs = [];
+  let clock = Date.now();
+  const cfg = {
+    ...config,
+    ACCOUNTS: true,
+    DATA_DIR: dir,
+    MOCK: true,
+    SECURE: true,
+    BASE_PATH: '/f',
+    PUBLIC_URL: origin + '/f',
+    ORIGIN: origin,
+    COOKIE_SECRET: 'test-cookie-secret',
+  };
+  const start = () =>
+    createPublicApp(cfg, {
+      logger: true,
+      logStream: { write: (line) => logs.push(line) },
+      mail: (m) => box.push(m),
+      providers,
+      now: () => clock,
+    });
+  let s = await start();
+  t.after(async () => {
+    await s.close();
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+  const call = (route, payload, cookie = '', from = origin) =>
+    s.app.inject({ url: '/f/' + route, method: payload ? 'POST' : 'GET', headers: { cookie, origin: from }, payload });
+  const api = (a, b, c, o) => call('api/account' + (a ? '/' + a : ''), b, c, o);
+  const token = () => box.at(-1).url.split('=').at(-1);
+  async function register(address = email) {
+    assert.equal((await api('register', { email: address })).statusCode, 200);
+    const r = await api('finish', { password, token: token() });
+    assert.equal(r.statusCode, 200, r.body);
+    assert.match(r.headers['set-cookie'], /HttpOnly; Secure; SameSite=Lax/);
+    return cookieOf(r);
+  }
+  return {
+    api,
+    call,
+    register,
+    token,
+    logs,
+    dir,
+    advance: () => (clock += 1800001),
+    restart: async () => {
+      await s.close();
+      s = await start();
+    },
+  };
+}
+test('verified password registration, recovery, single-use links and revocation', async (t) => {
+  const { api, register, token, dir, logs, advance } = await setup(t);
+  const a = await register();
+  assert.equal((await api('finish', { token: token(), password })).statusCode, 400);
+  const b = cookieOf(await api('login', { email, password }));
+  assert.equal((await api('', null, a)).json().user.sessions.length, 2);
+  assert.equal((await api('password', { password }, a, 'https://other.example')).statusCode, 403);
+  const updated = password + '2';
+  assert.equal((await api('password', { password: updated }, a)).statusCode, 200);
+  assert.equal((await api('revoke', { id: 'all' }, b)).statusCode, 401);
+  assert.equal((await api('login', { email, password })).statusCode, 401);
+  await api('forgot', { email });
+  advance();
+  assert.equal((await api('finish', { token: token(), password })).statusCode, 400);
+  await api('forgot', { email });
+  const reset = await api('finish', { token: token(), password });
+  assert.equal(reset.statusCode, 200);
+  assert.equal((await api('revoke', { id: 'all' }, a)).statusCode, 401);
+  const bytes = await fs.readFile(path.join(dir, 'accounts-v1/accounts.sqlite'));
+  for (const value of [password, token(), cookieOf(reset).split('=')[1]]) {
+    assert.equal(bytes.includes(value), false);
+    assert.ok(!logs.join('').includes(value));
+  }
+});
+test('private workspace survives restart, rejects other hosts and goes away with account', async (t) => {
+  const { api, call, register, dir, restart } = await setup(t);
+  const a = await register(),
+    b = await register('two@example.org');
+  const r = await call('api/parties', {}, a);
+  const { code, hostKey } = r.json();
+  assert.ok(code);
+  assert.equal(hostKey, undefined);
+  await restart();
+  const status = 'p/' + code + '/api/admin/status';
+  assert.equal((await call(status, null, a)).statusCode, 200);
+  assert.equal((await call(status, null, b)).statusCode, 401);
+  assert.equal((await call('p/' + code + '/api/admin/login', { key: 'test' })).statusCode, 403);
+  assert.equal((await call('api/parties', {}, a)).json().code, code);
+  const folder = path.join(dir, 'accounts-v1/parties', code);
+  await fs.writeFile(path.join(folder, 'library.json'), '{}');
+  assert.equal((await api('delete', { email }, a)).statusCode, 200);
+  await assert.rejects(fs.access(folder), { code: 'ENOENT' });
+  assert.equal((await call(status, null, a)).statusCode, 404);
+  assert.equal((await api('', null, b)).json().user.email, 'two@example.org');
+});
+test('Google code flow validates PKCE, state and nonce with fake OpenID provider', async (t) => {
+  const issuer = 'https://issuer.example';
+  const client = new oidc.Configuration(
+    {
+      issuer,
+      authorization_endpoint: issuer + '/authorize',
+      token_endpoint: issuer + '/token',
+      jwks_uri: issuer + '/keys',
+    },
+    'test-id',
+    'test-secret',
+  );
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const { call, api, register } = await setup(t, { google: client });
+  await register();
+  const start = await call('cuenta/google');
+  const q = new URL(start.headers.location).searchParams;
+  const encode = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
+  client[oidc.customFetch] = async (url, options) => {
+    if (String(url).endsWith('/keys')) return Response.json({ keys: [publicKey.export({ format: 'jwk' })] });
+    const v = new URLSearchParams(options.body).get('code_verifier');
+    assert.equal(createHash('sha256').update(v).digest('base64url'), q.get('code_challenge'));
+    const iat = Math.floor(Date.now() / 1000);
+    const payload =
+      encode({ alg: 'RS256' }) +
+      '.' +
+      encode({
+        iss: issuer,
+        aud: 'test-id',
+        sub: 'google-user',
+        nonce: q.get('nonce'),
+        iat,
+        exp: iat + 300,
+        email,
+        email_verified: true,
+      });
+    const id_token = payload + '.' + sign('sha256', Buffer.from(payload), privateKey).toString('base64url');
+    return Response.json({ id_token, access_token: 'fake', token_type: 'Bearer' });
+  };
+  const path = 'cuenta/google/callback?code=fake&state=' + q.get('state');
+  const result = await call(path, null, cookieOf(start));
+  assert.equal(result.headers.location, '/f/cuenta/');
+  const session = result.cookies.find((x) => x.name === 'fiesta_session');
+  assert.deepEqual((await api('', null, 'fiesta_session=' + session.value)).json().user.identities, ['google']);
+  assert.match((await call(path, null, cookieOf(start))).headers.location, /error/);
+});
+
+test('email verification, login ambiguity, individual revocation and legacy isolation', async (t) => {
+  const { api, call, register, dir, restart, token } = await setup(t);
+  const old = path.join(dir, 'parties', 'abcdef');
+  await fs.mkdir(old, { recursive: true });
+  await fs.writeFile(path.join(old, 'tenant.json'), '{}');
+  await restart();
+  assert.equal((await call('api/parties/abcdef')).statusCode, 404);
+  assert.equal(await fs.readFile(path.join(old, 'tenant.json'), 'utf8'), '{}');
+  const a = await register();
+  assert.deepEqual((await api('', null, a)).json().providers, []);
+  const wrong = await api('login', { email, password: 'wrong value' });
+  const unknown = await api('login', { email: 'unknown@example.org', password });
+  assert.equal(wrong.statusCode, 401);
+  assert.equal(wrong.body, unknown.body);
+  const b = cookieOf(await api('login', { email, password }));
+  const other = (await api('', null, a)).json().user.sessions.find((s) => !s.current);
+  await api('revoke', { id: other.id }, a);
+  assert.equal((await api('password', { password }, b)).statusCode, 401);
+  const next = 'new@example.org';
+  await api('email', { email: next }, a);
+  assert.equal((await api('', null, a)).json().user.email, email);
+  assert.equal((await api('finish', { token: token() }, b)).statusCode, 401);
+  assert.equal((await api('finish', { token: token() }, a)).statusCode, 200);
+  assert.equal((await api('', null, a)).json().user.email, next);
+});

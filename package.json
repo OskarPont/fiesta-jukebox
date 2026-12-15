@@ -12,7 +12,8 @@
     "storybook": "storybook dev -p 6006 --no-open",
     "build-storybook": "storybook build",
     "demo:public": "vite build && node scripts/demo.mjs --public",
-    "e2e:public": "node test/publica.mjs",
+    "e2e:accounts": "node test/accounts.mjs",
+    "e2e:public": "node test/publica.mjs && node test/accounts.mjs",
     "demo": "vite build && node scripts/demo.mjs",
     "screenshots": "vite build && node scripts/screenshots.mjs"
   },
@@ -23,6 +24,8 @@
     "@fastify/cookie": "^11.1.2",
     "@fastify/static": "^10.1.5",
     "fastify": "^5.12.5",
+    "nodemailer": "^10.6.7",
+    "openid-client": "^6.9.1",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {

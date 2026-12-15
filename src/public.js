@@ -1,3 +1,4 @@
+import { accounts } from './accounts.js';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { randomInt } from 'node:crypto';
@@ -27,8 +28,9 @@ export function tenantConfig(cfg, code) {
 }
 
 /** Devuelve el servidor público, el mapa de fiestas activas y close() para cerrar todo. */
-export async function createPublicApp(cfg, { logger = false } = {}) {
-  const app = Fastify({ logger: logger ? { level: 'warn' } : false, logController: new LogController({ disableRequestLogging: true }), trustProxy: cfg.TRUST_PROXY, bodyLimit: 16384 });
+export async function createPublicApp(cfg, { logger = false, logStream, mail, providers, now } = {}) {
+  if (cfg.ACCOUNTS) cfg = { ...cfg, DATA_DIR: path.join(cfg.DATA_DIR, 'accounts-v1') };
+  const app = Fastify({ logger: logger ? { level: 'warn', stream: logStream } : false, logController: new LogController({ disableRequestLogging: true }), trustProxy: cfg.TRUST_PROXY, bodyLimit: 16384 });
   const tenants = new Map();
   const base = cfg.BASE_PATH;
   const prefix = base + '/p/';
@@ -50,10 +52,18 @@ export async function createPublicApp(cfg, { logger = false } = {}) {
     do { pin = randPin(); } while (used.has(pin));
     return pin;
   }
+  await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+  await app.register(cookie);
+  const auth = cfg.ACCOUNTS ? accounts(app, cfg, { mail, providers, now, remove: code => lock.run(async () => {
+    const t = tenants.get(code);
+    tenants.delete(code);
+    if (t) await t.app.close();
+    await fs.rm(path.join(dir, code), { recursive: true, force: true });
+  }) }) : null;
   async function load(code, fresh) {
     const tc = tenantConfig(cfg, code);
     // registro solo a partir de «warn»: errores sí, peticiones e IPs no
-    const tenant = await createApp(tc, { newPin, logger, relay: true });
+    const tenant = await createApp(tc, { newPin, logger, relay: true, accounts: auth, code });
     try {
       await tenant.app.ready();
       if (fresh) writeJsonAtomic(path.join(tc.DATA_DIR, 'tenant.json'), { createdAt: Date.now() });
@@ -62,17 +72,16 @@ export async function createPublicApp(cfg, { logger = false } = {}) {
       return tc;
     } catch (e) { await tenant.app.close(); throw e; }
   }
-  await fs.mkdir(dir, { recursive: true });
+
   try {
     for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name !== entry.name.toLowerCase() || !validCode(entry.name)) continue;
       try { await fs.access(path.join(dir, entry.name, 'tenant.json')); }
       catch (e) { if (e.code === 'ENOENT') continue; throw e; }
-      await load(entry.name, false);
+      if (!auth || auth.owned(entry.name)) await load(entry.name, false);
     }
   } catch (e) { await app.close(); throw e; }
 
-  await app.register(cookie);
   app.addHook('onRequest', async (req, reply) => {
     reply.headers(securityHeaders(true));
     if (req.url.startsWith(base + '/api/')) reply.header('Cache-Control', 'no-store');
@@ -90,8 +99,12 @@ export async function createPublicApp(cfg, { logger = false } = {}) {
     if (!originAllowed(cfg, req.headers.origin)) return fail(req, reply, 403, 'bad_origin', 'err.badOrigin');
     if (!/^application\/json/i.test(req.headers['content-type'] || '')) return fail(req, reply, 415, 'bad_content_type', 'err.jsonExpected');
   } }, async (req, reply) => {
-    if (limited(creates, req, reply)) return reply;
+    if (auth && (req.headers.origin !== cfg.ORIGIN || !auth.session(req))) return reply.code(401).send({error:'login'});
     return lock.run(async () => {
+      const owner = auth?.session(req);
+      if (auth && !owner) return reply.code(401).send({error:'login'});
+      if (owner?.code) return { code: owner.code, url: tenantConfig(cfg, owner.code).PUBLIC_URL + '/admin/' };
+      if (limited(creates, req, reply)) return reply;
       if (tenants.size >= (cfg.MAX_PARTIES ?? 200)) return fail(req, reply, 503, 'full', 'public.full');
       let code;
       // Reserva el directorio sin reutilizar datos de una creación interrumpida.
@@ -102,6 +115,16 @@ export async function createPublicApp(cfg, { logger = false } = {}) {
         catch (e) { if (e.code !== 'EEXIST') throw e; }
       }
       const tc = await load(code, true);
+      if (auth) {
+        if (!auth.session(req) || !auth.assign(owner.id, code)) {
+          const t = tenants.get(code);
+          tenants.delete(code);
+          await t.app.close();
+          await fs.rm(tc.DATA_DIR, { recursive: true, force: true });
+          return reply.code(401).send({error:'login'});
+        }
+        return { code, url: tc.PUBLIC_URL + '/admin/' };
+      }
       reply.setCookie(ADMIN_COOKIE, makeAdminCookie(tc.COOKIE_SECRET), cookieOpts(tc, { maxAgeS: 30 * 86400 }));
       return { code, hostKey: tc.ADMIN_KEY, url: tc.PUBLIC_URL + '/admin/' };
     });
@@ -117,6 +140,12 @@ export async function createPublicApp(cfg, { logger = false } = {}) {
       if (req.params['*']?.startsWith('api/')) return fail(req, reply, 404, 'no_party', 'public.missing');
       return reply.code(404).type('text/plain; charset=utf-8').send(tr(reqLang(req), 'public.missing'));
     }
+    if (auth) {
+      const owner = auth.session(req);
+      const route = req.params['*'] || '';
+      if (/^(admin|pantalla)(\/|$)/.test(route) && owner?.code !== code) return reply.redirect(base + '/cuenta/');
+      if (owner?.code === code) auth.track(req,reply,owner);
+    }
     const url = req.raw.url; // se conserva la consulta original
     const canonical = prefix + code + url.slice(prefix.length).replace(/^[^/?]+/, '');
     if (canonical !== url && req.method === 'GET' && !req.params['*']?.startsWith('api/')) return reply.redirect(canonical);
@@ -126,6 +155,8 @@ export async function createPublicApp(cfg, { logger = false } = {}) {
   }
   for (const suffix of ['', '/*']) app.all(prefix + ':code' + suffix, { onRequest: dispatch }, () => {});
   await app.register(files, { root: path.join(cfg.PUBLIC_DIR, 'assets'), prefix: base + '/assets/' });
+  app.get(base + '/api/access', async () => ({ accounts: !!auth }));
+  if (auth) app.get(base + '/cuenta/', (_, reply) => reply.sendFile('cuenta/index.html', cfg.PUBLIC_DIR));
   app.get(base + '/icon.svg', (_, reply) => reply.sendFile('icon.svg', cfg.PUBLIC_DIR));
   app.get(base + '/conectar/', (_, reply) => reply.sendFile('conectar/index.html', cfg.PUBLIC_DIR));
   app.get(base + '/inicio/', (_, reply) => reply.sendFile('inicio/index.html', cfg.PUBLIC_DIR));

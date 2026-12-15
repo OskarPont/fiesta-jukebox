@@ -23,7 +23,7 @@ import {
 } from './auth.js';
 import { normQuery, LRU, randId, randToken, safeEqual } from './util.js';
 
-export async function createApp(cfg = config, { logger = false, newPin, relay = false } = {}) {
+export async function createApp(cfg = config, { logger = false, newPin, relay = false, accounts, code } = {}) {
   const store = new Store(cfg.DATA_DIR).load({ spotify: !relay });
   const party = new Party({ newPin, state: store.state, onDirty: () => store.save() });
   const library = new Library(cfg.DATA_DIR).load();
@@ -102,7 +102,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
   });
 
   const fail = (status, error, key, vars) => { throw new PartyError(status, error, key, vars); };
-  const isAdmin = (req) => verifyAdminCookie(cfg.COOKIE_SECRET, req.cookies[ADMIN_COOKIE]);
+  const isAdmin = (req) => accounts ? accounts.session(req)?.code === code : verifyAdminCookie(cfg.COOKIE_SECRET, req.cookies[ADMIN_COOKIE]);
   const guestOf = (req) => party.getGuest(req.cookies[GUEST_COOKIE]);
   function needGuest(req) {
     const g = guestOf(req);
@@ -284,6 +284,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
 
     // ================= ADMIN =================
     api.post('/admin/login', async (req, reply) => {
+      if (accounts) fail(403, 'admin_required', 'err.adminRequired');
       const ip = req.ip;
       if (!limiters.adminLogin.allowed(ip)) fail(429, 'too_many', 'err.tooMany');
       limiters.adminLogin.hit(ip);
@@ -293,6 +294,11 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
       return { ok: true };
     });
     api.post('/admin/logout', async (req, reply) => {
+      if (accounts) {
+        needAdmin(req);
+        accounts.logout(req, reply);
+        return { ok: true };
+      }
       reply.clearCookie(ADMIN_COOKIE, cookieOpts(cfg));
       return { ok: true };
     });
@@ -324,6 +330,13 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
         });
       }
 
+      if (accounts) adm.post('/client-id', async req => {
+        const id = req.body?.clientId;
+        if (typeof id !== 'string' || (!/^[0-9a-f]{32}$/i.test(id) && !(cfg.MOCK && id === 'mock'))) fail(400, 'bad_request', 'err.badRequest');
+        s.clientId = id;
+        store.save(); changed();
+        return {ok:true};
+      });
       adm.get('/status', async (req) => {
         const common = buildCommon(ctx, reqLang(req));
         return { ok: true, ...common.admin, activeGuests: common.activeGuests, skipNeeded: common.skipNeeded, party: s.party, player: s.player, settings: s.settings };
@@ -643,7 +656,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
   // ================= estaticos =================
   app.get(cfg.BASE_PATH, async (req, reply) => reply.redirect(cfg.BASE_PATH + '/'));
   // la portada para crear fiestas solo existe en el modo público (la sirve public.js)
-  for (const p of ['/inicio', '/inicio/', '/inicio/index.html', '/conectar', '/conectar/', '/conectar/index.html']) app.get(cfg.BASE_PATH + p, async (req, reply) => reply.code(404).type('text/plain; charset=utf-8').send('Not found'));
+  for (const p of ['/cuenta', '/cuenta/', '/cuenta/index.html', '/inicio', '/inicio/', '/inicio/index.html', '/conectar', '/conectar/', '/conectar/index.html']) app.get(cfg.BASE_PATH + p, async (req, reply) => reply.code(404).type('text/plain; charset=utf-8').send('Not found'));
   await app.register(fastifyStatic, {
     root: cfg.PUBLIC_DIR,
     prefix: cfg.BASE_PATH + '/',

@@ -59,6 +59,7 @@ export function buildCommon(ctx, lang = 'en') {
     skipNeeded: needed,
     lastGlobalControlAt: s.lastGlobalControlAt,
     admin: {
+      accounts: !!config.ACCOUNTS && !!spotify.relay,
       presets: s.presets,
       pin: s.party?.active ? s.party.pin : null,
       guests: present.concat(Object.values(s.guests).filter((g) => g.banned && g.partyId === s.party?.id)).map((g) => ({
@@ -66,7 +67,7 @@ export function buildCommon(ctx, lang = 'en') {
         added: g.added || 0, queued: party.guestQueued(g.id), joinedAt: g.joinedAt,
       })),
       spotify: spotify.relay ? {
-        mode: 'relay', configured: true, connected: spotify.connected, mock: config.MOCK,
+        mode: 'relay', accounts: !!config.ACCOUNTS, clientId: config.ACCOUNTS ? s.clientId : undefined, configured: true, connected: spotify.connected, mock: config.MOCK,
         redirectUri: config.REDIRECT_URI, scopes: config.SCOPES, rateLimitedMs: spotify.rateLimitedMs,
         apiBase: config.MOCK ? config.BASE_PATH + '/api/_mock/spotify/v1' : 'https://api.spotify.com/v1',
         tokenUrl: config.MOCK ? config.BASE_PATH + '/api/_mock/spotify/token' : 'https://accounts.spotify.com/api/token',
