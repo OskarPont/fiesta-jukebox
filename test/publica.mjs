@@ -135,8 +135,9 @@ try {
   for (const width of [320, 1440]) {
     await landing.setViewportSize({ width, height: 900 });
     await landing.getByLabel('Party code').waitFor();
+    await landing.getByRole('button', { name: 'Create a party' }).waitFor();
     await landing.evaluate(() => document.fonts.ready);
-    assert.deepEqual((await new AxeBuilder({ page: landing }).analyze()).violations.map(v => v.id), []);
+    assert.deepEqual((await new AxeBuilder({ page: landing }).analyze()).violations.map(v => [v.id,v.nodes.map(n => [n.target,n.failureSummary])]), []);
     assert.ok(await landing.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await landing.screenshot({ path: fileURLToPath(new URL('home-' + width + '.png', shots)) });
   }

@@ -65,7 +65,12 @@ function Home() {
             </> : <>
               <h2 id="host-title" className="poster text-4xl">{t('home.hostTitle')}</h2>
               <p className="mt-2 text-lg">{t('home.premium')}</p>
-              <Button variant="ink" size="lg" className="mt-5 w-full" disabled={busy || accounts === undefined} onClick={() => act(async () => { if(accounts){ location.assign(BASE+"cuenta/"); return; } setParty(await api<Party>('parties', 'POST', { lang })); })}>{t(accounts ? 'account.account' : 'home.create')}</Button>
+              {accounts === undefined ? <div className="mt-5 h-14" aria-busy="true" />
+                : accounts ? <Button asChild variant="ink" size="lg" className="mt-5 w-full">
+                  <a href={BASE + 'cuenta/'}>{t('account.account')}</a>
+                </Button>
+                : <Button variant="ink" size="lg" className="mt-5 w-full" disabled={busy}
+                    onClick={() => act(async () => { setParty(await api<Party>('parties', 'POST', { lang })); })}>{t('home.create')}</Button>}
             </>}
           </section>
 
