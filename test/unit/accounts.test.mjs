@@ -223,14 +223,17 @@ test('bounded deliveries do not prevent login', async (t) => {
   let n = 0;
   const { api } = await setup(t, {}, () => {
     if (++n === 4) waiting.resolve();
-    return slow.promise;
+    if (n <= 4) return slow.promise;
   });
   const pending = ['one', 'two', 'three', 'four'].map((name) => api('register', { email: name + '@example.org' }));
   await waiting.promise;
-  const excess = await api('register', { email: 'five@example.org' });
-  assert.equal(excess.statusCode, 429);
-  const response = await api('login', { email, password });
-  slow.resolve();
-  await Promise.all(pending);
-  assert.equal(response.statusCode, 401);
+  try {
+    const excess = await api('register', { email: 'five@example.org' });
+    assert.equal(excess.statusCode, 429);
+    assert.equal((await api('login', { email, password })).statusCode, 401);
+  } finally {
+    slow.resolve();
+    await Promise.all(pending);
+  }
+  assert.equal((await api('register', { email: 'five@example.org' })).statusCode, 200);
 });
