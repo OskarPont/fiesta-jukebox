@@ -12,7 +12,7 @@ GitHub is the source of truth for issue and PR status. Check the latest comments
 
 The latest decision in #104 supersedes its original anonymous host proposal. Hosts need a permanent account for presets and history. Guests enter without accounts. The host opens the display from a signed-in laptop, so TV pairing was dropped (#114).
 
-1. #111 introduces email and password, Google and configurable Apple access with revocable sessions. The email delivery service remains open.
+1. #111 adds opt-in accounts in a fresh directory, SMTP verification, Google and configurable Apple access. A live SMTP provider and provider credentials are needed before rollout.
 2. #113 gives each event a separate code and QR. #112 separates guest entry from host registration and sign-in.
 3. #102 covers privacy and aggregate counts. #103 covers rollout and retention. Archive idle events after 12 hours, remove guest names after 90 days and delete accounts after six months without login.
 

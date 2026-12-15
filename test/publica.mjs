@@ -47,7 +47,7 @@ try {
         await panel.evaluate(() => document.fonts.ready);
         assert.ok(await panel.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
         if (width === 320) continue;
-        assert.deepEqual((await new AxeBuilder({ page: panel }).analyze()).violations.map(v => v.id), []);
+        assert.deepEqual((await new AxeBuilder({ page: panel }).analyze()).violations.map(v => [v.id,v.nodes.map(n => [n.target,n.failureSummary])]), []);
         await panel.screenshot({ fullPage: true, path: fileURLToPath(new URL('wizard-' + step + '-' + width + '.png', shots)) });
       }
     };
@@ -77,6 +77,8 @@ try {
       }
     }
     await next.click();
+    // Sonner fades copy notifications out. Run axe on the settled screen.
+    await panel.locator('[data-sonner-toast]').first().waitFor({state:'detached'});
     await checkStep(3, 'Copy your Client ID');
     const input = panel.getByLabel('Client ID', { exact: true });
     if (first) {
@@ -105,8 +107,8 @@ try {
     const callback = panel.waitForRequest(req => new URL(req.url()).pathname.endsWith('/conectar/'));
     await connect.click();
     await callback;
-    await panel.waitForFunction(() => location.pathname.endsWith('/admin/') && localStorage.getItem('fiesta.spotify'));
-    const tokens = await panel.evaluate(() => JSON.parse(localStorage.getItem('fiesta.spotify')));
+    await panel.waitForFunction(() => location.pathname.endsWith('/admin/') && localStorage.getItem('fiesta.spotify:' + new URL('../',location.href).pathname));
+    const tokens = await panel.evaluate(() => JSON.parse(localStorage.getItem('fiesta.spotify:' + new URL('../',location.href).pathname)));
     secrets.add(tokens.accessToken); secrets.add(tokens.refreshToken);
     // con Spotify y sin fiestas: Inicio y Nueva fiesta; sin «Fiestas anteriores» vacías ni la tele
     await panel.setViewportSize({ width: 1440, height: 900 });
@@ -192,11 +194,11 @@ try {
   const panel = await A.context.newPage();
   await panel.goto(A.base + '/admin/');
   await panel.waitForFunction(async base => (await (await fetch(base + '/api/admin/status')).json()).spotify.connected, A.base);
-  const oldAccess = await panel.evaluate(() => JSON.parse(localStorage.getItem('fiesta.spotify')).accessToken);
+  const oldAccess = await panel.evaluate(() => JSON.parse(localStorage.getItem('fiesta.spotify:' + new URL('../',location.href).pathname)).accessToken);
   assert.ok((await panel.request.post(A.base + '/api/_mock/expire', { data: {} })).ok());
   await input.fill(item.name);
   await landing.getByRole('option').first().waitFor();
-  const refreshed = await panel.evaluate(() => JSON.parse(localStorage.getItem('fiesta.spotify')).accessToken);
+  const refreshed = await panel.evaluate(() => JSON.parse(localStorage.getItem('fiesta.spotify:' + new URL('../',location.href).pathname)).accessToken);
   assert.notEqual(refreshed, oldAccess);
   secrets.add(refreshed);
   await panel.goto(B.base + '/admin/');

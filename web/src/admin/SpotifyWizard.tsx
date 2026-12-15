@@ -3,7 +3,7 @@ import { Copy, ExternalLink, Link2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { copyText, store } from '@/lib/api';
+import { api, copyText, store } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { clientKey, connect, type RelayConfig } from '@/lib/spotify-relay';
 import { issues, isIssue, registrationKey, validClientId, wizardStepKey } from '@/lib/spotify-setup';
@@ -18,7 +18,7 @@ export function SpotifyWizard({ sp, initialStep, connectedId }: { sp: RelayConfi
     const code = new URLSearchParams(location.search).get('spotifyError');
     return isIssue(code) ? code : store.get(registrationKey) ? 'registration' : null;
   });
-  const [id, setId] = useState(() => store.get(clientKey) || connectedId || '');
+  const [id, setId] = useState(() => connectedId || sp.clientId || store.get(clientKey) || '');
   const valid = validClientId(id, sp.mock);
   const [step, setStep] = useState(() => {
     const saved = issue ? issues[issue].step : initialStep ?? Number(store.get(wizardStepKey));
@@ -54,7 +54,10 @@ export function SpotifyWizard({ sp, initialStep, connectedId }: { sp: RelayConfi
   async function start() {
     setBusy(true);
     store.set(clientKey, id.trim());
-    try { await connect(sp, id.trim()); }
+    try {
+      if (sp.accounts) await api('admin/client-id','POST',{clientId:id.trim()});
+      await connect(sp, id.trim());
+    }
     catch { setIssue('generic'); setBusy(false); }
   }
   return <div className="slab grid min-w-0 gap-4 rounded-lg p-4 sm:p-6">

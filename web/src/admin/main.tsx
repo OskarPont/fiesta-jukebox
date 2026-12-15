@@ -142,7 +142,7 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
   if (sp.connected && ps === 'no_device') alerts.push({ level: 'warn', text: st.player.isIphone ? tr('admin.iphoneAsleep') : tr('admin.missingDevice') });
   if (sp.connected && ps === 'rate_limited') alerts.push({ level: 'warn', text: tr('admin.spotifyBusy') });
 
-  const logout = async () => { try { await api('admin/logout', 'POST'); } catch { /* da igual */ } onOut(''); };
+  const logout = async () => { try { await api('admin/logout', 'POST'); if(st.admin.accounts){ location.replace(BASE+'../../cuenta/'); return; } } catch { toast.error(tr('account.retry')); return; } onOut(''); };
   const nav = navigation(access);
   // en escritorio, «Cola» y «Gente» viven dentro de «En directo»
   const inLive = view === 'live' || view === 'queue' || view === 'guests';

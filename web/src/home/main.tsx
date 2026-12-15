@@ -13,6 +13,8 @@ interface Party { code: string; hostKey: string; url: string }
 
 function Home() {
   const { t, lang } = useT();
+  const [accounts, setAccounts] = useState<boolean>();
+  useEffect(() => { api('access').then(r=>setAccounts(r.accounts)).catch(()=>setError(t('account.retry'))); }, []);
   const [party, setParty] = useState<Party>();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -63,7 +65,7 @@ function Home() {
             </> : <>
               <h2 id="host-title" className="poster text-4xl">{t('home.hostTitle')}</h2>
               <p className="mt-2 text-lg">{t('home.premium')}</p>
-              <Button variant="ink" size="lg" className="mt-5 w-full" disabled={busy} onClick={() => act(async () => { setParty(await api<Party>('parties', 'POST', { lang })); })}>{t('home.create')}</Button>
+              <Button variant="ink" size="lg" className="mt-5 w-full" disabled={busy || accounts === undefined} onClick={() => act(async () => { if(accounts){ location.assign(BASE+"cuenta/"); return; } setParty(await api<Party>('parties', 'POST', { lang })); })}>{t(accounts ? 'account.account' : 'home.create')}</Button>
             </>}
           </section>
 
