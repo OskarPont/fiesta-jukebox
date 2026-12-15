@@ -13,6 +13,8 @@ interface Party { code: string; hostKey: string; url: string }
 
 function Home() {
   const { t, lang } = useT();
+  const [accounts, setAccounts] = useState<boolean>();
+  useEffect(() => { api('access').then(r=>setAccounts(r.accounts)).catch(()=>setError(t('account.retry'))); }, []);
   const [party, setParty] = useState<Party>();
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
@@ -63,7 +65,12 @@ function Home() {
             </> : <>
               <h2 id="host-title" className="poster text-4xl">{t('home.hostTitle')}</h2>
               <p className="mt-2 text-lg">{t('home.premium')}</p>
-              <Button variant="ink" size="lg" className="mt-5 w-full" disabled={busy} onClick={() => act(async () => { setParty(await api<Party>('parties', 'POST', { lang })); })}>{t('home.create')}</Button>
+              {accounts === undefined ? <div className="mt-5 h-14" aria-busy="true" />
+                : accounts ? <Button asChild variant="ink" size="lg" className="mt-5 w-full">
+                  <a href={BASE + 'cuenta/'}>{t('account.account')}</a>
+                </Button>
+                : <Button variant="ink" size="lg" className="mt-5 w-full" disabled={busy}
+                    onClick={() => act(async () => { setParty(await api<Party>('parties', 'POST', { lang })); })}>{t('home.create')}</Button>}
             </>}
           </section>
 

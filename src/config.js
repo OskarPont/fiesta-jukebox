@@ -26,6 +26,11 @@ export function parseTrustProxy(v) {
 
 export const config = {
   MOCK,
+  ACCOUNTS: env.FIESTA_ACCOUNTS === '1',
+  SMTP_HOST: env.SMTP_HOST, SMTP_PORT: Number(env.SMTP_PORT || 587), SMTP_USER: env.SMTP_USER,
+  SMTP_PASS: env.SMTP_PASS, SMTP_FROM: env.SMTP_FROM,
+  GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET,
+  APPLE_CLIENT_ID: env.APPLE_CLIENT_ID, APPLE_CLIENT_SECRET: env.APPLE_CLIENT_SECRET,
   PUBLIC_MODE: env.FIESTA_MODE === 'public',
   MAX_PARTIES: /^\d+$/.test(env.MAX_PARTIES || '') ? Number(env.MAX_PARTIES) : 200,
   PORT,
@@ -51,5 +56,9 @@ export function assertConfig() {
   if (config.COOKIE_SECRET.length < 16) problems.push('COOKIE_SECRET must be at least 16 characters long');
   if (!config.MOCK && !env.PUBLIC_URL) problems.push('PUBLIC_URL is required: the public URL guests use to join (e.g. https://your-domain.com/fiesta)');
   if (config.TRUST_PROXY === true) problems.push('TRUST_PROXY=true lets clients fake their IP: set the IP or subnet of your proxy, or leave it empty');
+  if (config.PUBLIC_MODE && config.ACCOUNTS) {
+    if (!config.SECURE) problems.push('Host accounts require HTTPS');
+    if (!config.SMTP_HOST || !config.SMTP_USER || !config.SMTP_PASS || !config.SMTP_FROM) problems.push('Configure SMTP for host accounts');
+  }
   return problems;
 }

@@ -36,6 +36,7 @@ export function defaultState() {
   return {
     settings: { ...DEFAULT_SETTINGS },
     presets: defaultPresets(),
+    clientId: null,
     party: null,
     guests: {},
     queue: [],

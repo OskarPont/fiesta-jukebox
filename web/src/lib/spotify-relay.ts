@@ -4,8 +4,8 @@ import { t } from './i18n';
 import { issues, registrationKey, registrationRequired, tokenIssue, wizardStepKey, type Issue } from './spotify-setup';
 import { store } from './store';
 
-const key = 'fiesta.spotify';
-export const clientKey = 'fiesta.spotify.clientId';
+const key = 'fiesta.spotify:' + BASE;
+export const clientKey = key + '.clientId';
 const sessionKey = 'fiesta.spotify.pkce';
 const spotifyApi = 'https://api.spotify.com/v1';
 const spotifyToken = 'https://accounts.spotify.com/api/token';
@@ -14,7 +14,7 @@ interface Tokens {
   clientId: string; accessToken: string; refreshToken: string; expiresAt: number; userName: string; product: string;
 }
 export interface RelayConfig {
-  mode: string; mock: boolean; redirectUri: string; scopes: string; apiBase: string; tokenUrl: string;
+  mode: string; accounts?: boolean; clientId?: string; mock: boolean; redirectUri: string; scopes: string; apiBase: string; tokenUrl: string;
 }
 interface Rpc { method: string; url: string; body?: string }
 interface Endpoints { mock: boolean; apiBase: string; tokenUrl: string }
@@ -29,10 +29,10 @@ function read(): Tokens | null {
     return value?.accessToken && value.refreshToken ? value : null;
   } catch { return null; }
 }
-function save(value: Tokens | null) {
+function save(value: Tokens | null, storageKey = key) {
   try {
-    if (value) localStorage.setItem(key, JSON.stringify(value));
-    else localStorage.removeItem(key);
+    if (value) localStorage.setItem(storageKey, JSON.stringify(value));
+    else localStorage.removeItem(storageKey);
   } catch { throw new Error(t('admin.spotifyConnectionFailed')); }
   window.dispatchEvent(new Event('fiesta-spotify'));
 }
@@ -113,7 +113,7 @@ export async function finishConnect(base: string, back: (url: string) => void) {
     if (!result.refresh_token) throw new Error();
     const me = await res.json();
     save({ clientId: flow.clientId, accessToken: result.access_token, refreshToken: result.refresh_token,
-      expiresAt: Date.now() + result.expires_in * 1000, userName: me.display_name || me.id, product: me.product });
+      expiresAt: Date.now() + result.expires_in * 1000, userName: me.display_name || me.id, product: me.product }, 'fiesta.spotify:' + new URL('../',dest).pathname);
     store.set(registrationKey, '');
     location.replace(dest.href);
   } catch (e) {

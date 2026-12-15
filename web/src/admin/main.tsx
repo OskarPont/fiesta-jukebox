@@ -30,11 +30,19 @@ const SPOTIFY_MSG: Record<string, [string, boolean]> = {
   error: [tr('admin.spotifyConnectionFailed'), false], nocreds: [tr('admin.saveYourClientIdAndSecretFirst'), false],
 };
 
+async function checkSession() {
+  try { return await api('admin/status'); }
+  catch (error) {
+    if (error instanceof ApiError && ['account_required', 'no_party'].includes(error.code || '')) location.replace(BASE + '../../cuenta/');
+    throw error;
+  }
+}
+
 function App() {
   useT();
   const [auth, setAuth] = useState<'?' | 'in' | 'out'>('?');
   const [msg, setMsg] = useState<Message>('');
-  const check = () => api('admin/status').then(() => setAuth('in')).catch((e) => { if (!(e instanceof ApiError && e.status === 401)) setMsg(e.message); setAuth('out'); });
+  const check = () => checkSession().then(() => setAuth('in')).catch((e) => { if (!(e instanceof ApiError && e.status === 401)) setMsg(e.message); setAuth('out'); });
   useEffect(() => {
     check();
     const m = SPOTIFY_MSG[new URLSearchParams(location.search).get('spotify') || ''];
@@ -75,7 +83,7 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
   const [keys, setKeys] = useState(false);
   const adds = useRef({ names: new Set<string>(), n: 0, at: 0 });
   const { state: st, online } = useLive({
-    enabled: true, probe: () => api('admin/status'), onUnauthorized: () => onOut({ key: 'admin.yourSessionHasExpired' }),
+    enabled: true, path: 'events?view=admin', probe: checkSession, onUnauthorized: () => onOut({ key: 'admin.yourSessionHasExpired' }),
     onToast: (t) => {
       if (t.kind === 'join') return;
       if (t.kind !== 'add') { toast(t.text); return; }
@@ -142,7 +150,7 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
   if (sp.connected && ps === 'no_device') alerts.push({ level: 'warn', text: st.player.isIphone ? tr('admin.iphoneAsleep') : tr('admin.missingDevice') });
   if (sp.connected && ps === 'rate_limited') alerts.push({ level: 'warn', text: tr('admin.spotifyBusy') });
 
-  const logout = async () => { try { await api('admin/logout', 'POST'); } catch { /* da igual */ } onOut(''); };
+  const logout = async () => { try { await api('admin/logout', 'POST'); if(st.admin.accounts){ location.replace(BASE+'../../cuenta/'); return; } } catch { toast.error(tr('account.retry')); return; } onOut(''); };
   const nav = navigation(access);
   // en escritorio, «Cola» y «Gente» viven dentro de «En directo»
   const inLive = view === 'live' || view === 'queue' || view === 'guests';

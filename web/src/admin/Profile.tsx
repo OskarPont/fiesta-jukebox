@@ -6,7 +6,7 @@ import { Copy, Link2, Pencil, RefreshCw, Speaker, Trash2, Unplug } from 'lucide-
 import { cn } from '@/lib/utils';
 import { SpotifyWizard } from './SpotifyWizard';
 import { disconnect, useAccount, type RelayConfig } from '@/lib/spotify-relay';
-import { api, API, copyText } from '@/lib/api';
+import { api, API, BASE, copyText } from '@/lib/api';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Confirm, Panel } from './Live';
@@ -105,6 +105,7 @@ export function Profile({ st, onLogout }: { st: any; onLogout: () => void }) {
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-2">
       <div className="grid gap-5">{st.admin.spotify.mode === 'relay' ? <RelayProfile sp={st.admin.spotify} /> : <Spotify st={st} />}<Device st={st} /></div>
       <div className="grid gap-5">
+        {st.admin.accounts && <Button asChild variant="secondary"><a href={BASE+'../../cuenta/?profile=1'}>{t('account.account')}</a></Button>}
         <Panel title={t('common.language')}><LanguageSwitch /></Panel>
         <Panel title={t('admin.presets')} actions={<Button variant="secondary" onClick={() => setEdit({ settings: st.settings })}>{t('admin.addPreset')}</Button>}>
           <ul>{st.admin.presets.map((p) => <li key={p.id} className="border-b py-4">

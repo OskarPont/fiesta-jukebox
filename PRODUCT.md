@@ -95,3 +95,11 @@ A collaborative jukebox on top of the host's own Spotify:
 
 - **Night use in low light:** enough contrast to read at a glance, and large touch targets.
 - **The TV screen:** readable from several metres away.
+
+## Public host accounts
+
+With FIESTA_MODE=public and FIESTA_ACCOUNTS=1, hosts sign in at /cuenta/ with verified email and password, Google or Apple. Guests still join without accounts. Account data, linked provider subjects, sessions and single-use email links use Node SQLite. Workspace data uses JSON. The host's Spotify Client ID belongs to their workspace. Spotify tokens stay in the browser.
+
+Enable this mode only behind HTTPS with authenticated SMTP (STARTTLS on port 587 or TLS on port 465). Configure SPF and DKIM for the sending domain. Each social provider appears when its client ID and secret are configured. See .env.example for redirect paths. Keep the instance on one process and persist the entire data volume. Exclude credentials, callback queries and account payloads from proxy logs.
+
+This is a fresh start in data/accounts-v1. Existing host-key spaces stay on disk outside this mode. Disabling accounts switches back to them. Back up the entire volume before switching. Account workspaces currently keep a stable code until #113. Personal mode remains available separately.
