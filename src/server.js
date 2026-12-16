@@ -16,14 +16,14 @@ import { Spotify, SpotifyError, friendlyError } from './spotify.js';
 import { RelayHub, RelaySpotify } from './relay.js';
 import { createMock } from './spotify-mock.js';
 import { Engine } from './engine.js';
-import { Hub, openStream, securityHeaders, buildCommon, adminHist } from './sse.js';
+import { Hub, openStream, securityHeaders, invitationUrl, buildCommon, adminHist } from './sse.js';
 import {
   ADMIN_COOKIE, GUEST_COOKIE, GUEST_TTL_S, makeAdminCookie, verifyAdminCookie,
   createLimiters, cookieOpts, originAllowed,
 } from './auth.js';
 import { normQuery, LRU, randId, randToken, safeEqual } from './util.js';
 
-export async function createApp(cfg = config, { logger = false, newPin, relay = false, accounts, code } = {}) {
+export async function createApp(cfg = config, { logger = false, newPin, relay = false, accounts, code, newEventCode } = {}) {
   const store = new Store(cfg.DATA_DIR).load({ spotify: !relay });
   const party = new Party({ newPin, state: store.state, onDirty: () => store.save() });
   const library = new Library(cfg.DATA_DIR).load();
@@ -102,7 +102,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
   });
 
   const fail = (status, error, key, vars) => { throw new PartyError(status, error, key, vars); };
-  const isAdmin = (req) => accounts ? accounts.session(req)?.code === code : verifyAdminCookie(cfg.COOKIE_SECRET, req.cookies[ADMIN_COOKIE]);
+  const isAdmin = (req) => accounts ? !req.raw.invitation && accounts.session(req)?.code === code : verifyAdminCookie(cfg.COOKIE_SECRET, req.cookies[ADMIN_COOKIE]);
   const guestOf = (req) => party.getGuest(req.cookies[GUEST_COOKIE]);
   function needGuest(req) {
     const g = guestOf(req);
@@ -124,27 +124,49 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
     if (!s.party) return;
     const joined = Math.max(s.party.joined || 0, Object.values(s.guests).filter((g) => g.partyId === s.party.id).length);
     library.archiveParty({ ...s.party, joined }, s.history);
+    // Mark an account event archived only after the history file is committed.
+    if (accounts) library.flush({ strict: true });
     if (!s.party.active) s.party.archived = true;
     store.save();
   }
 
+  if (accounts && s.party) {
+    if (party.active && !s.party.code) {
+      delete s.party.pin;
+      s.party.code = newEventCode();
+    }
+    if (party.active && accounts.retired(s.party.code)) party.stopParty();
+    if (!party.active && !s.party.archived) {
+      try { archiveCurrent(); }
+      catch { app.log.warn('Event archive pending. Check data directory permissions.'); }
+    }
+    store.flush();
+  }
+
   // ================= API =================
   await app.register(async (api) => {
+    if (accounts) api.addHook('preHandler', async (req) => {
+      const invite = req.raw.invitation;
+      if (invite && (!party.active || (invite !== s.party.code &&
+          !(s.party.previousCodes?.includes(invite) && guestOf(req))))) fail(410, 'party_ended', 'public.ended');
+      if (invite && req.url.startsWith(API + '/_mock/')) fail(404, 'not_found', 'err.notFound');
+    });
     api.get('/health', async () => ({ ok: true }));
 
     api.get('/party', async (req) => ({
-      active: party.active, name: s.party?.name || null, needsPin: true,
+      active: party.active, name: s.party?.name || null, needsPin: !accounts,
       farewell: party.active ? null : party.farewellFor(req.cookies[GUEST_COOKIE]),
     }));
 
     api.post('/join', async (req, reply) => {
+      if (accounts && !req.raw.invitation) fail(404, 'no_party', 'public.missing');
       const ip = req.ip;
       if (!limiters.joinAll.allowed(ip) || !limiters.joinFail.allowed(ip)) fail(429, 'too_many', 'err.tooMany');
       limiters.joinAll.hit(ip);
       const { pin, name } = req.body || {};
       try {
-        const r = party.join({ pin: typeof pin === 'string' ? pin : String(pin ?? ''), name, token: req.cookies[GUEST_COOKIE] });
-        reply.setCookie(GUEST_COOKIE, r.token, cookieOpts(cfg, { maxAgeS: GUEST_TTL_S }));
+        const r = party.join({ invitation: req.raw.invitation, pin: typeof pin === 'string' ? pin : String(pin ?? ''), name, token: req.cookies[GUEST_COOKIE] });
+        reply.setCookie(GUEST_COOKIE, r.token, cookieOpts(cfg, { maxAgeS: GUEST_TTL_S, path: accounts ? new URL(cfg.GUEST_ROOT + req.raw.invitation).pathname : undefined }));
         if (r.created) hub.toast('toast.join', { name: r.guest.name }, 'join');
         changed();
         return { guest: { id: r.guest.id, name: r.guest.name } };
@@ -382,9 +404,20 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
         const { name, settings } = req.body ?? {};
         if (name !== undefined && typeof name !== 'string') fail(400, 'bad_name', 'err.nameType');
         if (party.active) fail(409, 'already_active', 'err.alreadyActive');
-        if (settings !== undefined) party.updateSettings(settings);
+        if (settings !== undefined) validateSettings(settings);
         if (s.party && !s.party.archived) { archiveCurrent(); }
-        party.startParty(name, reqLang(req));
+        const before = accounts && structuredClone(s);
+        const eventCode = accounts && newEventCode();
+        if (settings !== undefined) party.updateSettings(settings);
+        party.startParty(name, reqLang(req), eventCode);
+        if (accounts) {
+          try { store.flush({ strict: true }); }
+          catch (error) {
+            Object.assign(s, before);
+            store.save();
+            throw error;
+          }
+        }
         s.showSummary = false;
         searchCache.map?.clear();
         engine.nudge(100);
@@ -394,14 +427,38 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
       adm.post('/party/stop', async (req) => {
         const kickAll = req.body?.kickAll !== false;
         const joinedNow = s.party ? Object.values(s.guests).filter((g) => g.partyId === s.party.id).length : 0;
+        if (accounts && s.party?.code) accounts.retire(s.party.code);
         party.stopParty({ kickAll });
         if (s.party) s.party.joined = Math.max(s.party.joined || 0, joinedNow);
-        archiveCurrent();
-        changed();
-        if (kickAll) setTimeout(() => hub.drop(() => true), 800);
+        try {
+          archiveCurrent();
+        } finally {
+          changed();
+          if (accounts) {
+            hub.endEvent();
+            store.flush({ strict: true });
+          } else if (kickAll) setTimeout(() => hub.drop(() => true), 800);
+        }
         return { ok: true };
       });
-      adm.post('/party/pin', async (req) => {
+      if (accounts) adm.post('/party/code', async () => {
+        if (!party.active) fail(409, 'no_party', 'err.noActiveParty');
+        const next = newEventCode();
+        const previous = s.party.code;
+        (s.party.previousCodes ??= []).push(previous);
+        s.party.code = next;
+        try { store.flush({ strict: true }); }
+        catch (error) {
+          s.party.code = previous;
+          s.party.previousCodes.pop();
+          store.save();
+          throw error;
+        }
+        accounts.retire(previous);
+        changed();
+        return { code: next };
+      });
+      else adm.post('/party/pin', async (req) => {
         const kickAll = req.body?.kickAll === true;
         const pin = party.regenPin({ kickAll });
         if (kickAll) hub.drop((c) => !party.getGuest(c.guestToken));
@@ -573,7 +630,8 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
 
       adm.get('/qr.svg', async (req, reply) => {
         if (!party.active) fail(404, 'no_party', 'err.noActiveParty');
-        const svg = await QRCode.toString(`${cfg.PUBLIC_URL}/?p=${s.party.pin}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+        const url = accounts ? invitationUrl(cfg, s.party) + '/' : cfg.PUBLIC_URL + '/?p=' + s.party.pin;
+        const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
         return reply.header('Content-Type', 'image/svg+xml').header('Cache-Control', 'no-store').send(svg);
       });
     }, { prefix: '/admin' });

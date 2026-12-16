@@ -323,7 +323,7 @@ try {
   await m.context().close();
 
   // ---------- TV ----------
-  const tl = await ctx('tv'); await tl.goto(`${d.base}/pantalla/`); await tl.getByText('hay que abrirla desde el panel').waitFor(); await axe(tl, 'pantalla sin sesión'); await shot(tl, '20-tv-bloqueada');
+  const tl = await ctx('tv'); await tl.goto(`${d.base}/pantalla/`); await tl.getByRole('link', { name: 'Ir al panel', exact: true }).waitFor(); await axe(tl, 'pantalla sin sesión'); await shot(tl, '20-tv-bloqueada');
   await tl.context().close();
   const t = await ctx('tv', true); await t.goto(`${d.base}/pantalla/`); await t.getByAltText('Código QR para entrar a la fiesta').waitFor(); await axe(t, 'pantalla'); await t.waitForTimeout(12000); await shot(t, '21-tv');
   await step('pantalla: con la cola llena no queda hueco antes del QR (#77)', async () => {

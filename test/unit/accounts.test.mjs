@@ -98,12 +98,12 @@ test('private workspace survives restart, rejects other hosts and goes away with
   const { code, hostKey } = r.json();
   assert.ok(code);
   assert.equal(hostKey, undefined);
-  assert.equal((await call('p/' + code + '/api/admin/client-id', { clientId: 'mock' }, a)).statusCode, 200);
+  assert.equal((await call('w/' + code + '/api/admin/client-id', { clientId: 'mock' }, a)).statusCode, 200);
   await restart();
-  const status = 'p/' + code + '/api/admin/status';
+  const status = 'w/' + code + '/api/admin/status';
   assert.equal((await call(status, null, a)).json().spotify.clientId, 'mock');
   assert.equal((await call(status, null, b)).statusCode, 401);
-  assert.equal((await call('p/' + code + '/api/admin/login', { key: 'test' })).statusCode, 403);
+  assert.equal((await call('w/' + code + '/api/admin/login', { key: 'test' }, a)).statusCode, 403);
   assert.equal((await call('api/parties', {}, a)).json().code, code);
   const folder = path.join(dir, 'accounts-v1/parties', code);
   await fs.writeFile(path.join(folder, 'library.json'), '{}');
@@ -236,4 +236,97 @@ test('bounded deliveries do not prevent login', async (t) => {
     await Promise.all(pending);
   }
   assert.equal((await api('register', { email: 'five@example.org' })).statusCode, 200);
+});
+
+test('invitations expire independently of host, history and browser sessions', async (t) => {
+  const { default: QRCode } = await import('qrcode');
+  const { call, register, restart } = await setup(t);
+  const a = await register(), b = await register('second@example.org');
+  const workspace = (await call('api/parties', {}, a)).json();
+  const other = (await call('api/parties', {}, b)).json();
+  assert.equal(workspace.url, origin + '/f/panel/');
+  assert.equal((await call('panel/')).headers.location, '/f/cuenta/');
+  const admin = 'w/' + workspace.code + '/api/admin/';
+  const secondAdmin = 'w/' + other.code + '/api/admin/';
+  const start = async (name) => (await call(admin + 'party/start', { name }, a)).json().party;
+  const first = await start('First');
+  assert.match(first.code, /^[a-z2-9]{6}$/);
+  const old = 'p/' + first.code + '/';
+  const qr = (await call(admin + 'qr.svg', null, a)).body;
+  assert.equal(qr, await QRCode.toString(origin + '/f/' + old,
+    { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }));
+  const guest = cookieOf(await call(old + 'api/join', { name: 'Guest' }));
+  assert.equal((await call(old + 'api/admin/status', null, a)).statusCode, 401);
+  assert.equal((await call(admin + 'party/stop', {}, b)).statusCode, 401);
+  assert.equal((await call('api/parties/' + workspace.code)).statusCode, 404);
+  assert.equal(first.pin, undefined);
+  assert.equal((await call(old + 'api/party')).json().needsPin, false);
+  assert.equal((await call(admin + 'party/code', {}, b)).statusCode, 401);
+  const rotated = (await call(admin + 'party/code', {}, a)).json().code;
+  assert.notEqual(rotated, first.code);
+  assert.equal((await call(old + 'api/join', { name: 'Late' })).statusCode, 410);
+  assert.equal((await call('api/parties/' + first.code)).statusCode, 410);
+  assert.equal((await call('p/' + rotated + '/api/join', { name: 'New guest' })).statusCode, 200);
+  assert.equal((await call(admin + 'qr.svg', null, a)).body, await QRCode.toString(origin + '/f/p/' + rotated + '/',
+    { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }));
+  await restart();
+  assert.equal((await call(old + 'api/me', null, guest)).statusCode, 200);
+  assert.equal((await call(admin + 'party/stop', {}, a)).statusCode, 200);
+  assert.equal((await call(old)).statusCode, 410);
+  assert.match((await call(old + '?lang=es')).body, /Esta fiesta ha terminado/);
+  for (let i = 0; i < 25; i++) {
+    assert.equal((await call(old + 'api/party')).statusCode, 410);
+  }
+  const next = await start('Second');
+  assert.equal((await call('api/parties/' + next.code)).statusCode, 200);
+  assert.notEqual(next.code, first.code);
+  await restart();
+  assert.equal((await call(admin + 'history/' + first.id, null, a)).statusCode, 200);
+  assert.equal((await call(admin + 'history/' + first.id, null, b)).statusCode, 401);
+  assert.equal((await call(secondAdmin + 'history/' + first.id, null, b)).statusCode, 404);
+  assert.equal((await call('api/parties/' + first.code)).statusCode, 410);
+  assert.equal((await call(old + 'api/join', { name: 'Old' }, guest)).statusCode, 410);
+  assert.equal((await call('api/parties/' + next.code)).statusCode, 200);
+  assert.equal((await call('p/' + next.code + '/api/me', null, guest)).statusCode, 401);
+  assert.equal((await call('p/' + next.code + '/api/join', { name: 'New' })).statusCode, 200);
+  assert.notEqual((await call(admin + 'qr.svg', null, a)).body, qr);
+});
+
+test('failed event writes preserve access and retry uncommitted history at restart', async (t) => {
+  const { default: sync } = await import('node:fs');
+  const { call, register, restart, dir } = await setup(t);
+  const a = await register();
+  const { code } = (await call('api/parties', {}, a)).json();
+  const admin = 'w/' + code + '/api/admin/';
+  const folder = path.join(dir, 'accounts-v1/parties', code);
+  const rename = sync.renameSync;
+  let blocked = 'state.json';
+  t.mock.method(sync, 'renameSync', (src, dest) => {
+    if (dest === path.join(folder, blocked)) throw new Error('test disk full');
+    return rename(src, dest);
+  });
+  assert.equal((await call(admin + 'party/start', {}, a)).statusCode, 500);
+  assert.equal((await call(admin + 'status', null, a)).json().party, null);
+  blocked = '';
+  const { party } = (await call(admin + 'party/start', {}, a)).json();
+  const invite = 'p/' + party.code + '/api/';
+  const guest = cookieOf(await call(invite + 'join', { name: 'Sam' }));
+  blocked = 'state.json';
+  assert.equal((await call(admin + 'party/code', {}, a)).statusCode, 500);
+  assert.equal((await call(invite + 'me', null, guest)).statusCode, 200);
+  blocked = '';
+  await restart();
+  assert.equal((await call(invite + 'me', null, guest)).statusCode, 200);
+  blocked = 'library.json';
+  assert.equal((await call(admin + 'party/stop', {}, a)).statusCode, 500);
+  assert.equal((await call(invite + 'me', null, guest)).statusCode, 410);
+  const state = async () => JSON.parse(await fs.readFile(path.join(folder, 'state.json'), 'utf8'));
+  assert.ok(!(await state()).party.archived);
+  await restart();
+  assert.ok(!(await state()).party.archived);
+  blocked = '';
+  await restart();
+  assert.ok((await state()).party.archived);
+  const history = JSON.parse(await fs.readFile(path.join(folder, 'library.json'), 'utf8'));
+  assert.deepEqual(history.parties.map((p) => p.id), [party.id]);
 });

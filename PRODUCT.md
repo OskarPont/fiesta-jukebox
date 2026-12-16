@@ -10,7 +10,7 @@ web
 
 - **Guests:**
   - People at a party, phone in hand, at night, often in low light and noise.
-  - They join by scanning a QR code and typing a PIN and their name, with no app or account.
+  - Guests enter a party code or scan the QR, then pick a name. They need no app or account. Personal and legacy installations use a PIN.
   - Their jobs: find a song and add it to the queue, vote for other people's songs and like what's playing. If the host allows it, they can also pause or skip.
 - **Host:**
   - The person throwing the party, who connects their Spotify Premium account.
@@ -22,7 +22,7 @@ web
     - kick or ban guests.
   - They're at the party too: they can't spend the night watching the panel.
 - **TV screen:**
-  - A TV or projector in the room showing what's playing, what's next, the QR code with the PIN and, at the end, the summary of the night.
+  - A TV or projector in the room showing what's playing, what's next, the QR and entry code and, at the end, the summary of the night.
   - It's seen from a distance, with no interaction.
 
 Both settings matter equally:
@@ -58,7 +58,7 @@ A collaborative jukebox on top of the host's own Spotify:
 
 - **Spotify:** requires Spotify Premium. With an iPhone as the speaker, Apple doesn't let anyone change the volume or let guests pause.
 - **Features:**
-  - joining with a 4-digit PIN and a QR code;
+  - joining with a party code or QR in account mode and a 4-digit PIN in personal and legacy modes;
   - Spotify search;
   - a queue ordered by votes or first-come;
   - per-guest limits and cooldowns;
@@ -102,4 +102,6 @@ With FIESTA_MODE=public and FIESTA_ACCOUNTS=1, hosts sign in at /cuenta/ with ve
 
 Enable this mode only behind HTTPS with authenticated SMTP (STARTTLS on port 587 or TLS on port 465). Configure SPF and DKIM for the sending domain. Each social provider appears when its client ID and secret are configured. See .env.example for redirect paths. Keep the instance on one process and persist the entire data volume. Exclude credentials, callback queries and account payloads from proxy logs.
 
-This is a fresh start in data/accounts-v1. Existing host-key spaces stay on disk outside this mode. Disabling accounts switches back to them. Back up the entire volume before switching. Account workspaces currently keep a stable code until #113. Personal mode remains available separately.
+This is a fresh start in data/accounts-v1. Existing host-key spaces stay on disk outside this mode. Disabling accounts switches back to them. Back up the entire volume before switching. The account dashboard stays at /panel/. Its private API, Spotify relay and TV use a session-bound workspace path under /w/. A host who previously connected Spotify on an account workspace may need to reconnect once.
+
+Each event gets one six-character code. The QR and copy action link to /p/{code}/. The host can replace the code. The old URL stops admitting new guests. Existing guests keep their session on that URL, including on reload and restart. Treat invite URLs as private and omit them from proxy logs. Ending an event archives it, sends the farewell and closes its guest streams. Expired links return HTTP 410 with a link back to guest entry. SQLite retains code reservations without owner details to prevent reuse, including after deletion. Personal mode remains available separately.

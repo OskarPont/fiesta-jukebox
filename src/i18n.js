@@ -2,6 +2,9 @@ export const MESSAGES = {
   en: {
   'public.limit': 'Too many attempts. Try again later.',
   'public.full': 'Party capacity reached.',
+  'public.another': 'Join another party',
+  'public.changed': 'This code has changed. Ask the host for the new one.',
+  'public.ended': 'This party has ended.',
   'public.missing': 'This party does not exist.',
     'err.settings': 'Invalid settings.',
     'err.unknownSetting': 'Unknown setting: {k}.',
@@ -107,6 +110,9 @@ export const MESSAGES = {
   es: {
   'public.limit': 'Demasiados intentos. Inténtalo más tarde.',
   'public.full': 'Se ha alcanzado el límite de fiestas.',
+  'public.another': 'Entrar en otra fiesta',
+  'public.changed': 'El código ha cambiado. Pide el nuevo al anfitrión.',
+  'public.ended': 'Esta fiesta ha terminado.',
   'public.missing': 'Esta fiesta no existe.',
     'err.settings': 'Ajustes no válidos.',
     'err.unknownSetting': 'Ajuste desconocido: {k}.',

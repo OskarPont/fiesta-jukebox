@@ -8,7 +8,7 @@ import { Carousel, CarouselContent, CarouselItem } from '@/components/ui/carouse
 import { NumberTicker } from '@/components/ui/number-ticker';
 import { Cover, Eq, Logo } from '@/components/bits';
 import { useSongColor } from '@/lib/song-color';
-import { api, artists, likesVotes, store } from '@/lib/api';
+import { api, API, ApiError, artists, likesVotes, store } from '@/lib/api';
 
 export interface JoinInfo { notice: Message; farewell: any; banned: boolean }
 
@@ -31,15 +31,19 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
   const pinRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (party?.ended) return;
     let alive = true;
-    const load = () => api('party').then((p) => alive && setParty(p)).catch(() => {});
+    const load = () => api('party').then((p) => alive && setParty(p)).catch((e) => {
+      if (alive && e instanceof ApiError && e.code === 'party_ended') setParty({ ended: e.message });
+    });
     load();
     const t = setInterval(load, 15000);
     return () => { alive = false; clearInterval(t); };
-  }, [info]);
+  }, [info, party?.ended]);
 
+  const needsPin = party?.needsPin !== false;
   const active = !!party?.active && !info.banned;
-  useEffect(() => { if (active) (pin.length === 4 ? nameRef : pinRef).current?.focus({ preventScroll: true }); }, [active]);
+  useEffect(() => { if (active) (!needsPin || pin.length === 4 ? nameRef : pinRef).current?.focus({ preventScroll: true }); }, [active]);
   const farewell = active ? null : info.farewell || party?.farewell;
   useSongColor(farewell?.songOfNight?.image);
 
@@ -47,16 +51,17 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
   async function submit(e: FormEvent) {
     e.preventDefault();
     const n = name.trim();
-    if (!/^\d{4}$/.test(pin)) return fail({ key: 'guest.enterThe4DigitPin' });
+    if (needsPin && !/^\d{4}$/.test(pin)) return fail({ key: 'guest.enterThe4DigitPin' });
     if (!n) return fail({ key: 'guest.enterYourName' });
     setError(''); setBusy(true);
     try {
-      const r = await api('join', 'POST', { pin, name: n });
+      const r = await api('join', 'POST', needsPin ? { pin, name: n } : { name: n });
       store.set('fiesta.name', n);
       onJoin(r.guest);
     } catch (err: any) {
       if (err.code === 'banned') return onBanned(err.message);
       fail(err.message);
+      if (err.code === 'party_ended') setParty({ ended: err.message });
       if (err.code === 'no_party') setParty({ active: false });
     } finally { setBusy(false); }
   }
@@ -75,7 +80,7 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
         <p role="status" className="mb-5 rounded-lg bg-raised px-4 py-3 font-semibold empty:hidden">{messageText(info.notice)}</p>
         {active && (
           <motion.form animate={shake} onSubmit={submit} noValidate autoComplete="off" className="flex flex-col gap-5">
-            <label className="block">
+            {needsPin && <label className="block">
               <span className="mb-2 block font-semibold">{t('guest.partyPin')}</span>
               <span className="relative block">
                 <input ref={pinRef} value={pin} onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 4); setPin(v); if (v.length === 4) nameRef.current?.focus(); }}
@@ -87,7 +92,7 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
                   ))}
                 </span>
               </span>
-            </label>
+            </label>}
             <label className="block">
               <span className="mb-2 block font-semibold">{t('guest.yourName')}</span>
               <Input ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} maxLength={24} placeholder={t('guest.namePlaceholder')} autoComplete="given-name" enterKeyHint="go" className="h-14 rounded-lg border-2 border-line bg-card px-4 text-lg md:text-lg dark:bg-card" />
@@ -97,7 +102,9 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
           </motion.form>
         )}
         {party && !party.active && !info.banned && (
-          <div className="flex items-center gap-4"><Eq playing={false} className="text-3xl text-song" /><p className="text-lg">{t('guest.noParty')}</p></div>
+          party.ended ? <div role="status"><p className="text-lg">{party.ended}</p>
+            <Button asChild className="mt-4"><a href={API + '../../../inicio/'}>{t('home.join')}</a></Button></div>
+            : <div className="flex items-center gap-4"><Eq playing={false} className="text-3xl text-song" /><p className="text-lg">{t('guest.noParty')}</p></div>
         )}
         <p className="mt-6 text-soft">{t('guest.joinHint')}</p>
         <LanguageSwitch />

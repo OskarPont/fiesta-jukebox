@@ -64,7 +64,7 @@ export function useLive({ path = 'events', enabled, ...cbs }: LiveOpts) {
         fails++; setOnline(false);
         if (fails >= 2) {
           try { await ref.current.probe(); } catch (e) {
-            if (e instanceof ApiError && (e.status === 401 || e.status === 403 || e.code === 'no_party')) { closed = true; ref.current.onUnauthorized?.(); return; }
+            if (e instanceof ApiError && (e.status === 401 || e.status === 403 || e.code === 'no_party' || e.code === 'party_ended')) { closed = true; ref.current.onUnauthorized?.(); return; }
           }
         }
         if (closed) return;

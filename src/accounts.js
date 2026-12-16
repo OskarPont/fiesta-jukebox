@@ -38,6 +38,8 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
     PRAGMA foreign_keys=ON;
     PRAGMA secure_delete=ON;
     CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, password TEXT, code TEXT UNIQUE);
+    CREATE TABLE IF NOT EXISTS invitations(code TEXT PRIMARY KEY, kind TEXT NOT NULL);
+    INSERT OR IGNORE INTO invitations SELECT code,'workspace' FROM users WHERE code IS NOT NULL;
     CREATE TABLE IF NOT EXISTS pending_delete(code TEXT PRIMARY KEY);
     CREATE TRIGGER IF NOT EXISTS queue_delete AFTER DELETE ON users WHEN OLD.code IS NOT NULL
       BEGIN INSERT INTO pending_delete VALUES(OLD.code); END;
@@ -270,6 +272,9 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
       }
     },
     pending: (code) => !!get('SELECT 1 FROM pending_delete WHERE code=?', code),
+    reserve: (code, kind) => run('INSERT OR IGNORE INTO invitations VALUES(?,?)', code, kind).changes === 1,
+    retired: (code) => !!get("SELECT 1 FROM invitations WHERE code=? AND kind='ended'", code),
+    retire: (code) => run("UPDATE invitations SET kind='ended' WHERE code=?", code),
     owned: (code) => !!get('SELECT 1 FROM users WHERE code=?', code),
     assign: (id, code) => run('UPDATE users SET code=? WHERE id=? AND code IS NULL', code, id).changes === 1,
   };

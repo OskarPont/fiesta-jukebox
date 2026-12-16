@@ -92,10 +92,10 @@ export class Party {
   resetSettings() { this.s.settings = { ...DEFAULT_SETTINGS }; this.dirty(); }
 
   // ---------- fiesta ----------
-  startParty(name, lang = 'en') {
+  startParty(name, lang = 'en', code) {
     if (this.active) throw new PartyError(409, 'already_active', 'err.alreadyActive');
     const nm = cleanName(name, 40) || tr(lang, 'misc.party');
-    this.s.party = { id: randId(10), active: true, pin: this.newPin(), startedAt: this.now(), name: nm };
+    this.s.party = { id: randId(10), active: true, ...(code ? { code } : { pin: this.newPin() }), startedAt: this.now(), name: nm };
     this.s.guests = {};
     this.s.queue = this.s.queue.filter((i) => i.fed);
     this.s.history = [];
@@ -161,7 +161,7 @@ export class Party {
   }
   touch(guest) { guest.lastSeen = this.now(); }
 
-  join({ pin, name, token }) {
+  join({ pin, name, token, invitation }) {
     if (!this.active) throw new PartyError(409, 'no_party', 'err.noPartyNow');
     const t = this.now();
     if (this.joinBlockedUntil > t) {
@@ -172,7 +172,7 @@ export class Party {
     if (this.isBanned(token)) throw new PartyError(403, 'banned', 'err.banned');
     const existing = this.getGuest(token);
     if (!existing) {
-      const ok = typeof pin === 'string' && /^\d{4}$/.test(pin) && safeEqual(pin, this.s.party.pin);
+      const ok = this.s.party.code ? invitation === this.s.party.code : typeof pin === 'string' && /^\d{4}$/.test(pin) && safeEqual(pin, this.s.party.pin);
       if (!ok) {
         this.pinFails = this.pinFails.filter((x) => t - x < 10 * 60 * 1000);
         this.pinFails.push(t);

@@ -77,17 +77,22 @@ export function PartyCard({ st }: { st: any }) {
   return (
     <Panel id="sec-party" title={t('admin.joinTheParty')} sub={st.party.name}>
       <div className="flex items-center gap-5">
-        <img src={`${API}admin/qr.svg?pin=${st.admin.pin}`} alt={t('admin.partyQrCode')} className="w-32 rounded-md bg-white" />
-        <p><span className="block font-semibold text-soft">{t('admin.pin')}</span><b data-testid="pin" className="poster text-7xl text-song tabular-nums">{st.admin.pin}</b></p>
+        <img src={`${API}admin/qr.svg?${st.admin.code ? "code=" + st.admin.code : "pin=" + st.admin.pin}`} alt={t('admin.partyQrCode')} className="w-28 rounded-md bg-white min-[360px]:w-32" />
+        {st.admin.code ? <p><span className="block font-semibold text-soft">{t('home.code')}</span>
+          <strong className="poster text-[clamp(2rem,10vw,3rem)] uppercase tracking-wide text-song">{st.admin.code}</strong></p>
+          : <p><span className="block font-semibold text-soft">{t('admin.pin')}</span><b data-testid="pin" className="poster text-[clamp(3rem,16vw,4.5rem)] text-song tabular-nums">{st.admin.pin}</b></p>}
       </div>
       <div className="mt-5 flex flex-wrap gap-2">
         <Button variant="secondary" onClick={async () => { await copyText(joinLink(st)); toast.success(t('admin.linkCopied')); }}><Copy aria-hidden="true" />{t('admin.copyLink')}</Button>
         {/* con «expulsar a todos» marcado tiene el mismo efecto que terminar para los invitados: se confirma igual (#78) */}
-        {kick
+        {st.admin.accounts && <Confirm trigger={<Button variant="secondary"><RefreshCw aria-hidden="true" />{t('admin.changeCode')}</Button>}
+          title={t('admin.confirmCode')} text={t('admin.codeWarning')} ok={t('admin.changeCode')}
+          onOk={() => act('party/code', 'POST', {}, t('admin.codeChanged'))} />}
+        {!st.admin.accounts && (kick
           ? <Confirm trigger={<Button variant="secondary"><RefreshCw aria-hidden="true" />{t('admin.newPin')}</Button>} title={t('admin.confirmNewPin')} text={t('admin.newPinWarning', { leaving })} ok={t('admin.changePinAndSignEveryoneOut')} onOk={() => act('party/pin', 'POST', { kickAll: true }, t('admin.pinChanged'))} />
-          : <Button variant="secondary" onClick={() => act('party/pin', 'POST', { kickAll: false }, t('admin.pinChanged'))}><RefreshCw aria-hidden="true" />{t('admin.newPin')}</Button>}
+          : <Button variant="secondary" onClick={() => act('party/pin', 'POST', { kickAll: false }, t('admin.pinChanged'))}><RefreshCw aria-hidden="true" />{t('admin.newPin')}</Button>)}
       </div>
-      <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3"><Checkbox checked={kick} onCheckedChange={(v) => setKick(v === true)} className="size-6 border-line" />{t('admin.kickOnPinChange')}</label>
+      {!st.admin.accounts && <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3"><Checkbox checked={kick} onCheckedChange={(v) => setKick(v === true)} className="size-6 border-line" />{t('admin.kickOnPinChange')}</label>}
       <Confirm trigger={<Button variant="destructive" className="mt-3 w-full">{t('admin.endParty')}</Button>} title={t('admin.endTheParty')} text={t('admin.endPartyWarning', { leaving })} ok={t('admin.endParty')} onOk={() => act('party/stop', 'POST', { kickAll: true }, t('admin.partyEnded'))} />
     </Panel>
   );

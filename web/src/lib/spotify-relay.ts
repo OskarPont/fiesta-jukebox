@@ -72,13 +72,13 @@ async function tokenRequest(ep: Endpoints, params: Record<string, string>) {
   // En la demo el adaptador simula las credenciales; jamás se le envían las del navegador.
   const body = new URLSearchParams(params);
   if (ep.mock) { body.delete('refresh_token'); body.delete('client_id'); body.delete('code_verifier'); }
-  const res = await fetch(ep.tokenUrl, { method: 'POST', redirect: 'error', credentials: 'omit', body });
+  const res = await fetch(ep.tokenUrl, { method: 'POST', redirect: 'error', credentials: ep.mock ? 'same-origin' : 'omit', body });
   const result = await res.json();
   if (!res.ok || !result.access_token) throw new TokenError(result.error || 'token', result.error_description);
   return result;
 }
 function spotifyFetch(ep: Endpoints, url: string, method: string, access: string, body?: string) {
-  return fetch(url, { method, redirect: 'error', credentials: 'omit', headers: {
+  return fetch(url, { method, redirect: 'error', credentials: ep.mock ? 'same-origin' : 'omit', headers: {
     ...(!ep.mock && { Authorization: 'Bearer ' + access }), ...(body !== undefined && { 'Content-Type': 'application/json' }),
   }, body });
 }
@@ -89,7 +89,7 @@ export async function finishConnect(base: string, back: (url: string) => void) {
   const q = new URLSearchParams(location.search);
   history.replaceState(null, '', location.pathname);
   const dest = new URL(flow?.returnTo || '/', location.origin);
-  const parties = base + 'p/';
+  const parties = base + (dest.pathname.startsWith(base + 'w/') ? 'w/' : 'p/');
   if (dest.origin !== location.origin || !dest.pathname.startsWith(parties) ||
       !/^[a-z2-9]{6}\/admin\/$/.test(dest.pathname.slice(parties.length))) throw new Error(t('admin.authorisationFailedTryAgain'));
   function failed(issue: Issue): never {
@@ -193,8 +193,17 @@ export function useRelay(sp?: RelayConfig) {
     if (!enabled) return;
     const ep = endpoints(mock, API);
     const es = new EventSource(API + 'admin/relay');
+    // A reply belongs to this page's relay channel. Discard in-flight work on navigation.
+    let replies = new AbortController();
+    const cancelReplies = () => {
+      replies.abort();
+      replies = new AbortController();
+    };
+    window.addEventListener('beforeunload', cancelReplies);
+    window.addEventListener('pagehide', cancelReplies);
     const rpc = (request: Rpc) => handleRpc(ep, request);
     es.addEventListener('rpc', async e => {
+      const { signal } = replies;
       const data = JSON.parse(e.data);
       if (typeof data.id !== 'string' || !/^[a-f0-9-]{36}$/.test(data.id)) return;
       let revoked: Revoked | undefined;
@@ -202,12 +211,19 @@ export function useRelay(sp?: RelayConfig) {
         if (error instanceof Revoked) { revoked = error; return { status: 401 }; }
         return { status: 502 };
       });
-      try { await fetch(API + 'admin/relay/' + data.id, { method: 'POST', redirect: 'error',
+      if (signal.aborted || es.readyState !== EventSource.OPEN) return;
+      try { await fetch(API + 'admin/relay/' + data.id, { signal, method: 'POST', redirect: 'error',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(result) }); } catch { /* canal caducado */ }
       if (revoked && read()?.accessToken === revoked.access) disconnect();
     });
     const debug = window as Window & { fiestaMockRpc?: typeof rpc };
     if (mock) debug.fiestaMockRpc = rpc;
-    return () => { es.close(); delete debug.fiestaMockRpc; };
+    return () => {
+      window.removeEventListener('beforeunload', cancelReplies);
+      window.removeEventListener('pagehide', cancelReplies);
+      es.close();
+      replies.abort();
+      delete debug.fiestaMockRpc;
+    };
   }, [enabled, mock]);
 }
