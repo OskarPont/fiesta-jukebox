@@ -173,7 +173,10 @@ a{display:inline-block;background:#fff4ef;color:#1b0f0a;padding:1rem 1.4rem;bord
   }
   app.get(base + '/api/parties/:code', async (req, reply) => {
     const code = req.params.code.toLowerCase();
-    if (auth && event(code) && lookups.allowed(req.ip)) return { exists: true };
+    if (auth && lookups.allowed(req.ip)) {
+      if (event(code)) return { exists: true };
+      if (auth.retired(code)) return missing(req, reply, code, true);
+    }
     if (limited(lookups, req, reply)) return reply;
     return !auth && tenants.has(code) ? { exists: true } : missing(req, reply, code, true);
   });
@@ -200,7 +203,8 @@ a{display:inline-block;background:#fff4ef;color:#1b0f0a;padding:1rem 1.4rem;bord
       const member = (tenant || prior)?.party?.getGuest(req.cookies[GUEST_COOKIE]);
       if (prior && member) tenant = prior;
       if (!member && !lookups.allowed(req.ip)) return fail(req, reply, 429, 'rate_limited', 'public.limit');
-      if (!tenant) lookups.hit(req.ip);
+      // A roomful of guests can all receive 410 at once. Count only unknown codes.
+      if (!tenant && !auth.retired(code)) lookups.hit(req.ip);
     }
     if (!tenant) return missing(req, reply, code, route.startsWith('api/'));
     const root = host ? privatePrefix : prefix;

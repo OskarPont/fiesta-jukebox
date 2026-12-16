@@ -8,7 +8,7 @@ import { Carousel, CarouselContent, CarouselItem } from '@/components/ui/carouse
 import { NumberTicker } from '@/components/ui/number-ticker';
 import { Cover, Eq, Logo } from '@/components/bits';
 import { useSongColor } from '@/lib/song-color';
-import { api, ApiError, artists, likesVotes, store } from '@/lib/api';
+import { api, API, ApiError, artists, likesVotes, store } from '@/lib/api';
 
 export interface JoinInfo { notice: Message; farewell: any; banned: boolean }
 
@@ -31,14 +31,15 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
   const pinRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (party?.ended) return;
     let alive = true;
     const load = () => api('party').then((p) => alive && setParty(p)).catch((e) => {
-      if (alive && e instanceof ApiError && e.code === 'party_ended') setParty({ ended: true });
+      if (alive && e instanceof ApiError && e.code === 'party_ended') setParty({ ended: e.message });
     });
     load();
     const t = setInterval(load, 15000);
     return () => { alive = false; clearInterval(t); };
-  }, [info]);
+  }, [info, party?.ended]);
 
   const needsPin = party?.needsPin !== false;
   const active = !!party?.active && !info.banned;
@@ -60,7 +61,7 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
     } catch (err: any) {
       if (err.code === 'banned') return onBanned(err.message);
       fail(err.message);
-      if (err.code === 'party_ended') setParty({ ended: true });
+      if (err.code === 'party_ended') setParty({ ended: err.message });
       if (err.code === 'no_party') setParty({ active: false });
     } finally { setBusy(false); }
   }
@@ -101,7 +102,9 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
           </motion.form>
         )}
         {party && !party.active && !info.banned && (
-          <div className="flex items-center gap-4"><Eq playing={false} className="text-3xl text-song" /><p className="text-lg">{t(party.ended ? 'guest.partyEnded' : 'guest.noParty')}</p></div>
+          party.ended ? <div role="status"><p className="text-lg">{party.ended}</p>
+            <Button asChild className="mt-4"><a href={API + '../../../inicio/'}>{t('home.join')}</a></Button></div>
+            : <div className="flex items-center gap-4"><Eq playing={false} className="text-3xl text-song" /><p className="text-lg">{t('guest.noParty')}</p></div>
         )}
         <p className="mt-6 text-soft">{t('guest.joinHint')}</p>
         <LanguageSwitch />

@@ -50,16 +50,6 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
   });
   ctx.engine = engine;
   const s = store.state;
-  if (accounts && party.active) {
-    delete s.party.pin;
-    // Upgrade an existing live workspace, or finish a stop interrupted before state.json was written.
-    if (!s.party.code) s.party.code = newEventCode();
-    else if (accounts.retired(s.party.code)) {
-      party.stopParty();
-      archiveCurrent();
-    }
-    store.flush();
-  }
 
   const app = Fastify({
     logger: logger ? { level: process.env.LOG_LEVEL || 'warn' } : false,
@@ -134,8 +124,23 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
     if (!s.party) return;
     const joined = Math.max(s.party.joined || 0, Object.values(s.guests).filter((g) => g.partyId === s.party.id).length);
     library.archiveParty({ ...s.party, joined }, s.history);
+    // Mark an account event archived only after the history file is committed.
+    if (accounts) library.flush({ strict: true });
     if (!s.party.active) s.party.archived = true;
     store.save();
+  }
+
+  if (accounts && s.party) {
+    if (party.active && !s.party.code) {
+      delete s.party.pin;
+      s.party.code = newEventCode();
+    }
+    if (party.active && accounts.retired(s.party.code)) party.stopParty();
+    if (!party.active && !s.party.archived) {
+      try { archiveCurrent(); }
+      catch { app.log.warn('Event archive pending. Check data directory permissions.'); }
+    }
+    store.flush();
   }
 
   // ================= API =================
@@ -399,10 +404,20 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
         const { name, settings } = req.body ?? {};
         if (name !== undefined && typeof name !== 'string') fail(400, 'bad_name', 'err.nameType');
         if (party.active) fail(409, 'already_active', 'err.alreadyActive');
-        if (settings !== undefined) party.updateSettings(settings);
+        if (settings !== undefined) validateSettings(settings);
         if (s.party && !s.party.archived) { archiveCurrent(); }
-        party.startParty(name, reqLang(req), accounts && newEventCode());
-        if (accounts) store.flush();
+        const before = accounts && structuredClone(s);
+        const eventCode = accounts && newEventCode();
+        if (settings !== undefined) party.updateSettings(settings);
+        party.startParty(name, reqLang(req), eventCode);
+        if (accounts) {
+          try { store.flush({ strict: true }); }
+          catch (error) {
+            Object.assign(s, before);
+            store.save();
+            throw error;
+          }
+        }
         s.showSummary = false;
         searchCache.map?.clear();
         engine.nudge(100);
@@ -415,13 +430,15 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
         if (accounts && s.party?.code) accounts.retire(s.party.code);
         party.stopParty({ kickAll });
         if (s.party) s.party.joined = Math.max(s.party.joined || 0, joinedNow);
-        archiveCurrent();
-        changed();
-        if (accounts) {
-          library.flush();
-          store.flush();
-          hub.endEvent();
-        } else if (kickAll) setTimeout(() => hub.drop(() => true), 800);
+        try {
+          archiveCurrent();
+        } finally {
+          changed();
+          if (accounts) {
+            hub.endEvent();
+            store.flush({ strict: true });
+          } else if (kickAll) setTimeout(() => hub.drop(() => true), 800);
+        }
         return { ok: true };
       });
       if (accounts) adm.post('/party/code', async () => {
@@ -430,7 +447,13 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
         const previous = s.party.code;
         (s.party.previousCodes ??= []).push(previous);
         s.party.code = next;
-        store.flush();
+        try { store.flush({ strict: true }); }
+        catch (error) {
+          s.party.code = previous;
+          s.party.previousCodes.pop();
+          store.save();
+          throw error;
+        }
         accounts.retire(previous);
         changed();
         return { code: next };

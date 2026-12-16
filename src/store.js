@@ -114,9 +114,9 @@ export class Store {
     this.timer = setTimeout(() => { this.timer = null; this.flush(); }, this.debounceMs);
     this.timer.unref?.();
   }
-  flush() {
+  flush({ strict = false } = {}) {
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
-    try { writeJsonAtomic(this.file, this.state); } catch (e) { console.error('[store] no se pudo guardar state.json', e.message); }
+    try { writeJsonAtomic(this.file, this.state); } catch (e) { if (strict) throw e; console.error('[store] no se pudo guardar state.json', e.message); }
   }
   saveTokens(t) {
     this.tokens = t;
