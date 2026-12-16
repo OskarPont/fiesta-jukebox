@@ -18,6 +18,10 @@ const pubTrack = (q, viewerId) => ({
   mine: viewerId ? q.addedBy.id === viewerId : false,
 });
 
+export function invitationUrl(config, party) {
+  return config.GUEST_ROOT ? config.GUEST_ROOT + (party?.code || '') : config.PUBLIC_URL;
+}
+
 /** Parte comun (sin datos de un invitado concreto). */
 export function buildCommon(ctx, lang = 'en') {
   const { store, party, spotify, config, engine, library } = ctx;
@@ -53,8 +57,8 @@ export function buildCommon(ctx, lang = 'en') {
     player: { status: s.player.status, deviceName: s.player.deviceName, volume: s.player.volume, supportsVolume: s.player.supportsVolume !== false && !s.player.isIphone, isIphone: !!s.player.isIphone, pausedByUs: !!s.pausedByUs },
     filler: np && np.isPlaying && !np.fromQueue ? (np.filler || 'host') : null,
     timeScale: engine.scale,
-    publicUrl: config.PUBLIC_URL,
-    publicHost: config.PUBLIC_URL.replace(/^https?:\/\//, ''),
+    publicUrl: invitationUrl(config, s.party),
+    publicHost: invitationUrl(config, s.party).replace(/^https?:\/\//, ''),
     activeGuests: present.filter((g) => party.isGuestActive(g)).length,
     skipNeeded: needed,
     lastGlobalControlAt: s.lastGlobalControlAt,
@@ -259,6 +263,14 @@ export class Hub {
       const text = tr(c.lang, key, vars);
       const payload = `event: toast\ndata: ${JSON.stringify(by ? { text, kind, by } : { text, kind })}\n\n`;
       this.write(c, payload);
+    }
+  }
+
+  endEvent() {
+    for (const c of [...this.clients]) {
+      if (c.isAdmin) continue;
+      this.sendState(c, buildCommon(this.ctx, c.lang));
+      this.remove(c);
     }
   }
 

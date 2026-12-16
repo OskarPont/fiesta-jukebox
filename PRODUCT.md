@@ -102,4 +102,6 @@ With FIESTA_MODE=public and FIESTA_ACCOUNTS=1, hosts sign in at /cuenta/ with ve
 
 Enable this mode only behind HTTPS with authenticated SMTP (STARTTLS on port 587 or TLS on port 465). Configure SPF and DKIM for the sending domain. Each social provider appears when its client ID and secret are configured. See .env.example for redirect paths. Keep the instance on one process and persist the entire data volume. Exclude credentials, callback queries and account payloads from proxy logs.
 
-This is a fresh start in data/accounts-v1. Existing host-key spaces stay on disk outside this mode. Disabling accounts switches back to them. Back up the entire volume before switching. Account workspaces currently keep a stable code until #113. Personal mode remains available separately.
+This is a fresh start in data/accounts-v1. Existing host-key spaces stay on disk outside this mode. Disabling accounts switches back to them. Back up the entire volume before switching. The account dashboard stays at /panel/. Its private API, Spotify relay and TV use a session-bound workspace path under /w/. A host who previously connected Spotify on an account workspace may need to reconnect once.
+
+Each event gets a fresh six-character code and PIN. The QR and copy action link to /p/{code}/?p={pin}. Ending an event archives it, sends the farewell and closes its guest streams. Expired links return HTTP 410 with a link back to guest entry. SQLite retains code reservations without owner details to prevent reuse, including after deletion. Personal mode remains available separately.

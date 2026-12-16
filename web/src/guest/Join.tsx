@@ -8,7 +8,7 @@ import { Carousel, CarouselContent, CarouselItem } from '@/components/ui/carouse
 import { NumberTicker } from '@/components/ui/number-ticker';
 import { Cover, Eq, Logo } from '@/components/bits';
 import { useSongColor } from '@/lib/song-color';
-import { api, artists, likesVotes, store } from '@/lib/api';
+import { api, ApiError, artists, likesVotes, store } from '@/lib/api';
 
 export interface JoinInfo { notice: Message; farewell: any; banned: boolean }
 
@@ -32,7 +32,9 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
 
   useEffect(() => {
     let alive = true;
-    const load = () => api('party').then((p) => alive && setParty(p)).catch(() => {});
+    const load = () => api('party').then((p) => alive && setParty(p)).catch((e) => {
+      if (alive && e instanceof ApiError && e.code === 'party_ended') setParty({ ended: true });
+    });
     load();
     const t = setInterval(load, 15000);
     return () => { alive = false; clearInterval(t); };
@@ -57,6 +59,7 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
     } catch (err: any) {
       if (err.code === 'banned') return onBanned(err.message);
       fail(err.message);
+      if (err.code === 'party_ended') setParty({ ended: true });
       if (err.code === 'no_party') setParty({ active: false });
     } finally { setBusy(false); }
   }
@@ -97,7 +100,7 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
           </motion.form>
         )}
         {party && !party.active && !info.banned && (
-          <div className="flex items-center gap-4"><Eq playing={false} className="text-3xl text-song" /><p className="text-lg">{t('guest.noParty')}</p></div>
+          <div className="flex items-center gap-4"><Eq playing={false} className="text-3xl text-song" /><p className="text-lg">{t(party.ended ? 'guest.partyEnded' : 'guest.noParty')}</p></div>
         )}
         <p className="mt-6 text-soft">{t('guest.joinHint')}</p>
         <LanguageSwitch />

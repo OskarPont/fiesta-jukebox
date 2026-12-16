@@ -72,13 +72,13 @@ async function tokenRequest(ep: Endpoints, params: Record<string, string>) {
   // En la demo el adaptador simula las credenciales; jamás se le envían las del navegador.
   const body = new URLSearchParams(params);
   if (ep.mock) { body.delete('refresh_token'); body.delete('client_id'); body.delete('code_verifier'); }
-  const res = await fetch(ep.tokenUrl, { method: 'POST', redirect: 'error', credentials: 'omit', body });
+  const res = await fetch(ep.tokenUrl, { method: 'POST', redirect: 'error', credentials: ep.mock ? 'same-origin' : 'omit', body });
   const result = await res.json();
   if (!res.ok || !result.access_token) throw new TokenError(result.error || 'token', result.error_description);
   return result;
 }
 function spotifyFetch(ep: Endpoints, url: string, method: string, access: string, body?: string) {
-  return fetch(url, { method, redirect: 'error', credentials: 'omit', headers: {
+  return fetch(url, { method, redirect: 'error', credentials: ep.mock ? 'same-origin' : 'omit', headers: {
     ...(!ep.mock && { Authorization: 'Bearer ' + access }), ...(body !== undefined && { 'Content-Type': 'application/json' }),
   }, body });
 }
@@ -89,7 +89,7 @@ export async function finishConnect(base: string, back: (url: string) => void) {
   const q = new URLSearchParams(location.search);
   history.replaceState(null, '', location.pathname);
   const dest = new URL(flow?.returnTo || '/', location.origin);
-  const parties = base + 'p/';
+  const parties = base + (dest.pathname.startsWith(base + 'w/') ? 'w/' : 'p/');
   if (dest.origin !== location.origin || !dest.pathname.startsWith(parties) ||
       !/^[a-z2-9]{6}\/admin\/$/.test(dest.pathname.slice(parties.length))) throw new Error(t('admin.authorisationFailedTryAgain'));
   function failed(issue: Issue): never {

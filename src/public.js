@@ -20,7 +20,7 @@ export const hostKey = (secret, code) => hmac(secret, 'host:' + code.toLowerCase
 export function tenantConfig(cfg, code) {
   if (!validCode(code)) throw new Error('Código no válido');
   code = code.toLowerCase();
-  const suffix = '/p/' + code;
+  const suffix = (cfg.ACCOUNTS ? '/w/' : '/p/') + code;
   return { ...cfg, BASE_PATH: cfg.BASE_PATH + suffix, PUBLIC_URL: cfg.PUBLIC_URL + suffix,
     REDIRECT_URI: cfg.PUBLIC_URL + '/conectar/',
     DATA_DIR: path.join(cfg.DATA_DIR, 'parties', code), ADMIN_KEY: hostKey(cfg.COOKIE_SECRET, code),
@@ -57,14 +57,21 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
   const auth = cfg.ACCOUNTS ? accounts(app, cfg, { mail, providers, now, remove: code => lock.run(async () => {
     if (!validCode(code)) throw new Error('Invalid workspace');
     const t = tenants.get(code);
+    if (t?.store.state.party?.code) auth.retire(t.store.state.party.code);
     tenants.delete(code);
     if (t) await t.app.close();
     await fs.rm(path.join(dir, code), { recursive: true, force: true });
   }) }) : null;
+  function newEventCode() {
+    let code;
+    do { code = generateCode(); } while (!auth.reserve(code, 'event'));
+    return code;
+  }
   async function load(code, fresh) {
     const tc = tenantConfig(cfg, code);
+    if (auth) tc.GUEST_ROOT = cfg.PUBLIC_URL + '/p/';
     // registro solo a partir de «warn»: errores sí, peticiones e IPs no
-    const tenant = await createApp(tc, { newPin, logger, relay: true, accounts: auth, code });
+    const tenant = await createApp(tc, { newPin, logger, relay: true, accounts: auth, code, newEventCode });
     try {
       await tenant.app.ready();
       if (fresh) writeJsonAtomic(path.join(tc.DATA_DIR, 'tenant.json'), { createdAt: Date.now() });
@@ -105,7 +112,7 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
     return lock.run(async () => {
       const owner = auth?.session(req);
       if (auth && !owner) return reply.code(401).send({error:'login'});
-      if (owner?.code) return { code: owner.code, url: tenantConfig(cfg, owner.code).PUBLIC_URL + '/admin/' };
+      if (owner?.code) return { code: owner.code, url: cfg.PUBLIC_URL + '/panel/' };
       if (limited(creates, req, reply)) return reply;
       if (tenants.size >= (cfg.MAX_PARTIES ?? 200)) return fail(req, reply, 503, 'full', 'public.full');
       let code;
@@ -113,6 +120,7 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
       for (;;) {
         code = generateCode();
         if (tenants.has(code) || auth?.pending(code)) continue;
+        if (auth && !auth.reserve(code, 'workspace')) continue;
         try { await fs.mkdir(path.join(dir, code)); break; }
         catch (e) { if (e.code !== 'EEXIST') throw e; }
       }
@@ -125,37 +133,89 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
           await fs.rm(tc.DATA_DIR, { recursive: true, force: true });
           return reply.code(401).send({error:'login'});
         }
-        return { code, url: tc.PUBLIC_URL + '/admin/' };
+        return { code, url: cfg.PUBLIC_URL + '/panel/' };
       }
       reply.setCookie(ADMIN_COOKIE, makeAdminCookie(tc.COOKIE_SECRET), cookieOpts(tc, { maxAgeS: 30 * 86400 }));
       return { code, hostKey: tc.ADMIN_KEY, url: tc.PUBLIC_URL + '/admin/' };
     });
   });
+  function event(code) {
+    for (const t of tenants.values()) {
+      if (t.party.active && t.store.state.party.code === code) return t;
+    }
+  }
+  function missing(req, reply, code, json) {
+    const ended = auth?.retired(code);
+    const status = ended ? 410 : 404;
+    const key = ended ? 'public.ended' : 'public.missing';
+    if (json) return fail(req, reply, status, ended ? 'party_ended' : 'no_party', key);
+    if (ended && !req.params['*']) {
+      const lang = reqLang(req);
+      const title = tr(lang, key);
+      const home = req.url.split('?')[0].endsWith('/') ? '../../inicio/' : '../inicio/';
+      return reply.code(410).type('text/html').send(`<!doctype html>
+<html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title} · fiesta.</title>
+<style>
+body{margin:0;display:grid;place-items:center;min-height:100dvh;background:#1b0f0a;color:#fff4ef;font:700 1rem system-ui}
+main{padding:2rem;max-width:34rem}strong{font-size:2rem;color:#ff8964}
+h1{font-size:clamp(2rem,7vw,4rem);line-height:1.04;letter-spacing:-.04em}
+a{display:inline-block;background:#fff4ef;color:#1b0f0a;padding:1rem 1.4rem;border-radius:4rem;text-decoration:none}
+</style><main><strong>fiesta.</strong><h1>${title}</h1>
+<a href="${home}">${tr(lang, 'public.another')}</a></main></html>`);
+    }
+    return reply.code(status).type('text/plain; charset=utf-8').send(tr(reqLang(req), key));
+  }
   app.get(base + '/api/parties/:code', async (req, reply) => {
     if (limited(lookups, req, reply)) return reply;
-    return tenants.has(req.params.code.toLowerCase()) ? { exists: true } : fail(req, reply, 404, 'no_party', 'public.missing');
+    const code = req.params.code.toLowerCase();
+    return (auth ? event(code) : tenants.has(code)) ? { exists: true } : missing(req, reply, code, true);
   });
+  const privatePrefix = base + '/w/';
+  if (auth) {
+    app.get(base + '/panel/', async (req, reply) => {
+      const owner = auth.session(req);
+      if (!owner?.code || !tenants.has(owner.code)) return reply.redirect(base + '/cuenta/');
+      const html = await fs.readFile(path.join(cfg.PUBLIC_DIR, 'admin/index.html'), 'utf8');
+      return reply.type('text/html').send(html.replace('name="fiesta-base" content="../"',
+        'name="fiesta-base" content="../w/' + owner.code + '/"'));
+    });
+  }
   async function dispatch(req, reply) {
     const code = req.params.code.toLowerCase();
-    const tenant = tenants.get(code);
-    if (!tenant) {
-      if (req.params['*']?.startsWith('api/')) return fail(req, reply, 404, 'no_party', 'public.missing');
-      return reply.code(404).type('text/plain; charset=utf-8').send(tr(reqLang(req), 'public.missing'));
-    }
-    if (auth) {
+    const url = req.raw.url;
+    const host = auth && url.startsWith(privatePrefix);
+    const guest = auth && !host;
+    const route = req.params['*'] || '';
+    const tenant = guest ? event(code) : tenants.get(code);
+    if (!tenant) return missing(req, reply, code, route.startsWith('api/'));
+    const root = host ? privatePrefix : prefix;
+    const suffix = url.slice(root.length).replace(/^[^/?]+/, '');
+    if (host) {
       const owner = auth.session(req);
-      const route = req.params['*'] || '';
-      if (/^(admin|pantalla)(\/|$)/.test(route) && owner?.code !== code) return reply.redirect(base + '/cuenta/');
-      if (owner?.code === code) auth.track(req,reply,owner);
+      if (owner?.code !== code) {
+        if (route.startsWith('api/')) return fail(req, reply, 401, 'account_required', 'err.adminRequired');
+        return reply.redirect(base + '/cuenta/');
+      }
+      if (route === 'admin/' || route === 'admin') {
+        return reply.redirect(base + '/panel/' + new URL(url, cfg.ORIGIN).search);
+      }
+      auth.track(req,reply,owner);
     }
-    const url = req.raw.url; // se conserva la consulta original
-    const canonical = prefix + code + url.slice(prefix.length).replace(/^[^/?]+/, '');
-    if (canonical !== url && req.method === 'GET' && !req.params['*']?.startsWith('api/')) return reply.redirect(canonical);
-    req.raw.url = canonical;
+    const canonical = root + code + suffix;
+    if (canonical !== url && req.method === 'GET' && !route.startsWith('api/')) return reply.redirect(canonical);
+    if (guest) {
+      if (!suffix || suffix.startsWith('?')) return reply.redirect(prefix + code + '/' + suffix);
+      if (/^(admin|pantalla)(\/|$)/.test(route)) return missing(req, reply, code, false);
+      req.raw.invitation = code;
+      req.raw.url = tenant.ctx.config.BASE_PATH + suffix;
+    } else req.raw.url = canonical;
     reply.hijack();
     tenant.app.routing(req.raw, reply.raw);
   }
-  for (const suffix of ['', '/*']) app.all(prefix + ':code' + suffix, { onRequest: dispatch }, () => {});
+  for (const root of auth ? [prefix, privatePrefix] : [prefix]) {
+    for (const suffix of ['', '/*']) app.all(root + ':code' + suffix, { onRequest: dispatch }, () => {});
+  }
   await app.register(files, { root: path.join(cfg.PUBLIC_DIR, 'assets'), prefix: base + '/assets/' });
   app.get(base + '/api/access', async () => ({ accounts: !!auth }));
   if (auth) app.get(base + '/cuenta/', (_, reply) => reply.sendFile('cuenta/index.html', cfg.PUBLIC_DIR));

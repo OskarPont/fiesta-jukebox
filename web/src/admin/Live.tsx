@@ -77,9 +77,10 @@ export function PartyCard({ st }: { st: any }) {
   return (
     <Panel id="sec-party" title={t('admin.joinTheParty')} sub={st.party.name}>
       <div className="flex items-center gap-5">
-        <img src={`${API}admin/qr.svg?pin=${st.admin.pin}`} alt={t('admin.partyQrCode')} className="w-32 rounded-md bg-white" />
-        <p><span className="block font-semibold text-soft">{t('admin.pin')}</span><b data-testid="pin" className="poster text-7xl text-song tabular-nums">{st.admin.pin}</b></p>
+        <img src={`${API}admin/qr.svg?pin=${st.admin.pin}`} alt={t('admin.partyQrCode')} className="w-28 rounded-md bg-white min-[360px]:w-32" />
+        <p><span className="block font-semibold text-soft">{t('admin.pin')}</span><b data-testid="pin" className="poster text-[clamp(3rem,16vw,4.5rem)] text-song tabular-nums">{st.admin.pin}</b></p>
       </div>
+      {st.admin.accounts && <p className="mt-4 font-semibold">{t('home.code')} <strong className="ml-2 uppercase tracking-wider text-song">{st.publicUrl.split('/').pop()}</strong></p>}
       <div className="mt-5 flex flex-wrap gap-2">
         <Button variant="secondary" onClick={async () => { await copyText(joinLink(st)); toast.success(t('admin.linkCopied')); }}><Copy aria-hidden="true" />{t('admin.copyLink')}</Button>
         {/* con «expulsar a todos» marcado tiene el mismo efecto que terminar para los invitados: se confirma igual (#78) */}
