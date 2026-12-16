@@ -40,8 +40,9 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
     return () => { alive = false; clearInterval(t); };
   }, [info]);
 
+  const needsPin = party?.needsPin !== false;
   const active = !!party?.active && !info.banned;
-  useEffect(() => { if (active) (pin.length === 4 ? nameRef : pinRef).current?.focus({ preventScroll: true }); }, [active]);
+  useEffect(() => { if (active) (!needsPin || pin.length === 4 ? nameRef : pinRef).current?.focus({ preventScroll: true }); }, [active]);
   const farewell = active ? null : info.farewell || party?.farewell;
   useSongColor(farewell?.songOfNight?.image);
 
@@ -49,11 +50,11 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
   async function submit(e: FormEvent) {
     e.preventDefault();
     const n = name.trim();
-    if (!/^\d{4}$/.test(pin)) return fail({ key: 'guest.enterThe4DigitPin' });
+    if (needsPin && !/^\d{4}$/.test(pin)) return fail({ key: 'guest.enterThe4DigitPin' });
     if (!n) return fail({ key: 'guest.enterYourName' });
     setError(''); setBusy(true);
     try {
-      const r = await api('join', 'POST', { pin, name: n });
+      const r = await api('join', 'POST', needsPin ? { pin, name: n } : { name: n });
       store.set('fiesta.name', n);
       onJoin(r.guest);
     } catch (err: any) {
@@ -78,7 +79,7 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
         <p role="status" className="mb-5 rounded-lg bg-raised px-4 py-3 font-semibold empty:hidden">{messageText(info.notice)}</p>
         {active && (
           <motion.form animate={shake} onSubmit={submit} noValidate autoComplete="off" className="flex flex-col gap-5">
-            <label className="block">
+            {needsPin && <label className="block">
               <span className="mb-2 block font-semibold">{t('guest.partyPin')}</span>
               <span className="relative block">
                 <input ref={pinRef} value={pin} onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 4); setPin(v); if (v.length === 4) nameRef.current?.focus(); }}
@@ -90,7 +91,7 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
                   ))}
                 </span>
               </span>
-            </label>
+            </label>}
             <label className="block">
               <span className="mb-2 block font-semibold">{t('guest.yourName')}</span>
               <Input ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} maxLength={24} placeholder={t('guest.namePlaceholder')} autoComplete="given-name" enterKeyHint="go" className="h-14 rounded-lg border-2 border-line bg-card px-4 text-lg md:text-lg dark:bg-card" />

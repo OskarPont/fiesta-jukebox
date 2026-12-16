@@ -7,7 +7,7 @@ import cookie from '@fastify/cookie';
 import files from '@fastify/static';
 import { writeJsonAtomic } from './store.js';
 import { createApp } from './server.js';
-import { ADMIN_COOKIE, cookieOpts, makeAdminCookie, originAllowed } from './auth.js';
+import { GUEST_COOKIE, ADMIN_COOKIE, cookieOpts, makeAdminCookie, originAllowed } from './auth.js';
 import { Mutex, WindowLimiter, hmac, randPin } from './util.js';
 import { tr, reqLang } from './i18n.js';
 import { securityHeaders } from './sse.js';
@@ -144,10 +144,15 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
       if (t.party.active && t.store.state.party.code === code) return t;
     }
   }
+  function previousEvent(code) {
+    for (const t of tenants.values()) {
+      if (t.party.active && t.store.state.party.previousCodes?.includes(code)) return t;
+    }
+  }
   function missing(req, reply, code, json) {
     const ended = auth?.retired(code);
     const status = ended ? 410 : 404;
-    const key = ended ? 'public.ended' : 'public.missing';
+    const key = ended ? (previousEvent(code) ? 'public.changed' : 'public.ended') : 'public.missing';
     if (json) return fail(req, reply, status, ended ? 'party_ended' : 'no_party', key);
     if (ended && !req.params['*']) {
       const lang = reqLang(req);
@@ -167,9 +172,10 @@ a{display:inline-block;background:#fff4ef;color:#1b0f0a;padding:1rem 1.4rem;bord
     return reply.code(status).type('text/plain; charset=utf-8').send(tr(reqLang(req), key));
   }
   app.get(base + '/api/parties/:code', async (req, reply) => {
-    if (limited(lookups, req, reply)) return reply;
     const code = req.params.code.toLowerCase();
-    return (auth ? event(code) : tenants.has(code)) ? { exists: true } : missing(req, reply, code, true);
+    if (auth && event(code) && lookups.allowed(req.ip)) return { exists: true };
+    if (limited(lookups, req, reply)) return reply;
+    return !auth && tenants.has(code) ? { exists: true } : missing(req, reply, code, true);
   });
   const privatePrefix = base + '/w/';
   if (auth) {
@@ -187,7 +193,15 @@ a{display:inline-block;background:#fff4ef;color:#1b0f0a;padding:1rem 1.4rem;bord
     const host = auth && url.startsWith(privatePrefix);
     const guest = auth && !host;
     const route = req.params['*'] || '';
-    const tenant = guest ? event(code) : tenants.get(code);
+    let tenant = guest ? event(code) : tenants.get(code);
+    if (guest) {
+      // Only an existing member can continue using an invitation after rotation.
+      const prior = !tenant && previousEvent(code);
+      const member = (tenant || prior)?.party?.getGuest(req.cookies[GUEST_COOKIE]);
+      if (prior && member) tenant = prior;
+      if (!member && !lookups.allowed(req.ip)) return fail(req, reply, 429, 'rate_limited', 'public.limit');
+      if (!tenant) lookups.hit(req.ip);
+    }
     if (!tenant) return missing(req, reply, code, route.startsWith('api/'));
     const root = host ? privatePrefix : prefix;
     const suffix = url.slice(root.length).replace(/^[^/?]+/, '');

@@ -238,7 +238,7 @@ test('bounded deliveries do not prevent login', async (t) => {
   assert.equal((await api('register', { email: 'five@example.org' })).statusCode, 200);
 });
 
-test('invitations expire independently of host, history, PIN and browser sessions', async (t) => {
+test('invitations expire independently of host, history and browser sessions', async (t) => {
   const { default: QRCode } = await import('qrcode');
   const { call, register, restart } = await setup(t);
   const a = await register(), b = await register('second@example.org');
@@ -253,12 +253,22 @@ test('invitations expire independently of host, history, PIN and browser session
   assert.match(first.code, /^[a-z2-9]{6}$/);
   const old = 'p/' + first.code + '/';
   const qr = (await call(admin + 'qr.svg', null, a)).body;
-  assert.equal(qr, await QRCode.toString(origin + '/f/' + old + '?p=' + first.pin,
+  assert.equal(qr, await QRCode.toString(origin + '/f/' + old,
     { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }));
-  const guest = cookieOf(await call(old + 'api/join', { name: 'Guest', pin: first.pin }));
+  const guest = cookieOf(await call(old + 'api/join', { name: 'Guest' }));
   assert.equal((await call(old + 'api/admin/status', null, a)).statusCode, 401);
   assert.equal((await call(admin + 'party/stop', {}, b)).statusCode, 401);
   assert.equal((await call('api/parties/' + workspace.code)).statusCode, 404);
+  assert.equal(first.pin, undefined);
+  assert.equal((await call(old + 'api/party')).json().needsPin, false);
+  assert.equal((await call(admin + 'party/code', {}, b)).statusCode, 401);
+  const rotated = (await call(admin + 'party/code', {}, a)).json().code;
+  assert.notEqual(rotated, first.code);
+  assert.equal((await call(old + 'api/join', { name: 'Late' })).statusCode, 410);
+  assert.equal((await call('api/parties/' + first.code)).statusCode, 410);
+  assert.equal((await call('p/' + rotated + '/api/join', { name: 'New guest' })).statusCode, 200);
+  assert.equal((await call(admin + 'qr.svg', null, a)).body, await QRCode.toString(origin + '/f/p/' + rotated + '/',
+    { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }));
   await restart();
   assert.equal((await call(old + 'api/me', null, guest)).statusCode, 200);
   assert.equal((await call(admin + 'party/stop', {}, a)).statusCode, 200);
@@ -271,9 +281,9 @@ test('invitations expire independently of host, history, PIN and browser session
   assert.equal((await call(admin + 'history/' + first.id, null, b)).statusCode, 401);
   assert.equal((await call(secondAdmin + 'history/' + first.id, null, b)).statusCode, 404);
   assert.equal((await call('api/parties/' + first.code)).statusCode, 410);
-  assert.equal((await call(old + 'api/join', { pin: next.pin, name: 'Old' }, guest)).statusCode, 410);
+  assert.equal((await call(old + 'api/join', { name: 'Old' }, guest)).statusCode, 410);
   assert.equal((await call('api/parties/' + next.code)).statusCode, 200);
   assert.equal((await call('p/' + next.code + '/api/me', null, guest)).statusCode, 401);
-  assert.equal((await call('p/' + next.code + '/api/join', { pin: next.pin, name: 'New' })).statusCode, 200);
+  assert.equal((await call('p/' + next.code + '/api/join', { name: 'New' })).statusCode, 200);
   assert.notEqual((await call(admin + 'qr.svg', null, a)).body, qr);
 });

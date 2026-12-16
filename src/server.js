@@ -51,6 +51,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
   ctx.engine = engine;
   const s = store.state;
   if (accounts && party.active) {
+    delete s.party.pin;
     // Upgrade an existing live workspace, or finish a stop interrupted before state.json was written.
     if (!s.party.code) s.party.code = newEventCode();
     else if (accounts.retired(s.party.code)) {
@@ -141,13 +142,14 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
   await app.register(async (api) => {
     if (accounts) api.addHook('preHandler', async (req) => {
       const invite = req.raw.invitation;
-      if (invite && (!party.active || invite !== s.party.code)) fail(410, 'party_ended', 'public.ended');
+      if (invite && (!party.active || (invite !== s.party.code &&
+          !(s.party.previousCodes?.includes(invite) && guestOf(req))))) fail(410, 'party_ended', 'public.ended');
       if (invite && req.url.startsWith(API + '/_mock/')) fail(404, 'not_found', 'err.notFound');
     });
     api.get('/health', async () => ({ ok: true }));
 
     api.get('/party', async (req) => ({
-      active: party.active, name: s.party?.name || null, needsPin: true,
+      active: party.active, name: s.party?.name || null, needsPin: !accounts,
       farewell: party.active ? null : party.farewellFor(req.cookies[GUEST_COOKIE]),
     }));
 
@@ -158,8 +160,8 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
       limiters.joinAll.hit(ip);
       const { pin, name } = req.body || {};
       try {
-        const r = party.join({ pin: typeof pin === 'string' ? pin : String(pin ?? ''), name, token: req.cookies[GUEST_COOKIE] });
-        reply.setCookie(GUEST_COOKIE, r.token, cookieOpts(cfg, { maxAgeS: GUEST_TTL_S, path: accounts ? new URL(invitationUrl(cfg, s.party)).pathname : undefined }));
+        const r = party.join({ invitation: req.raw.invitation, pin: typeof pin === 'string' ? pin : String(pin ?? ''), name, token: req.cookies[GUEST_COOKIE] });
+        reply.setCookie(GUEST_COOKIE, r.token, cookieOpts(cfg, { maxAgeS: GUEST_TTL_S, path: accounts ? new URL(cfg.GUEST_ROOT + req.raw.invitation).pathname : undefined }));
         if (r.created) hub.toast('toast.join', { name: r.guest.name }, 'join');
         changed();
         return { guest: { id: r.guest.id, name: r.guest.name } };
@@ -399,12 +401,8 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
         if (party.active) fail(409, 'already_active', 'err.alreadyActive');
         if (settings !== undefined) party.updateSettings(settings);
         if (s.party && !s.party.archived) { archiveCurrent(); }
-        const eventCode = accounts && newEventCode();
-        party.startParty(name, reqLang(req));
-        if (accounts) {
-          s.party.code = eventCode;
-          store.flush();
-        }
+        party.startParty(name, reqLang(req), accounts && newEventCode());
+        if (accounts) store.flush();
         s.showSummary = false;
         searchCache.map?.clear();
         engine.nudge(100);
@@ -426,7 +424,18 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
         } else if (kickAll) setTimeout(() => hub.drop(() => true), 800);
         return { ok: true };
       });
-      adm.post('/party/pin', async (req) => {
+      if (accounts) adm.post('/party/code', async () => {
+        if (!party.active) fail(409, 'no_party', 'err.noActiveParty');
+        const next = newEventCode();
+        const previous = s.party.code;
+        (s.party.previousCodes ??= []).push(previous);
+        s.party.code = next;
+        store.flush();
+        accounts.retire(previous);
+        changed();
+        return { code: next };
+      });
+      else adm.post('/party/pin', async (req) => {
         const kickAll = req.body?.kickAll === true;
         const pin = party.regenPin({ kickAll });
         if (kickAll) hub.drop((c) => !party.getGuest(c.guestToken));
@@ -598,7 +607,8 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
 
       adm.get('/qr.svg', async (req, reply) => {
         if (!party.active) fail(404, 'no_party', 'err.noActiveParty');
-        const svg = await QRCode.toString(`${invitationUrl(cfg, s.party)}/?p=${s.party.pin}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
+        const url = accounts ? invitationUrl(cfg, s.party) + '/' : cfg.PUBLIC_URL + '/?p=' + s.party.pin;
+        const svg = await QRCode.toString(url, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
         return reply.header('Content-Type', 'image/svg+xml').header('Cache-Control', 'no-store').send(svg);
       });
     }, { prefix: '/admin' });

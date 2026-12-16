@@ -89,7 +89,7 @@ function Stage({ st, sum }: { st: any; sum: any }) {
         <aside className="flex min-h-0 min-w-0 flex-col gap-[calc(3*var(--u))] p-[calc(4.5*var(--u))]">
           <p className="truncate text-[calc(3.2*var(--u))] font-semibold"><span className="poster mr-[calc(1.5*var(--u))] text-[calc(5.4*var(--u))]">fiesta<span className="text-song">.</span></span>{st.party.name}</p>
           <Next queue={st.queue} />
-          <Qr pin={st.admin?.pin} host={st.publicHost} />
+          <Qr code={st.admin?.code} pin={st.admin?.pin} host={st.admin?.code ? st.publicHost.replace(/\/p\/[^/]+$/, '') : st.publicHost} />
         </aside>
       </div>
       {sum && <Band s={sum} />}
@@ -131,18 +131,18 @@ function Next({ queue }: { queue: any[] }) {
   );
 }
 
-function Qr({ pin, host }: { pin?: string; host: string }) {
+function Qr({ code, pin, host }: { code?: string; pin?: string; host: string }) {
   // se desplaza un poco cada tres minutos para no quemar la pantalla
   const [p, setP] = useState({ x: 0, y: 0 });
   useEffect(() => { const t = setInterval(() => setP({ x: (Math.random() * 2 - 1) * 1.5, y: (Math.random() * 2 - 1) * 1.2 }), 180000); return () => clearInterval(t); }, []);
-  if (!pin) return null;
+  if (!code && !pin) return null;
   return (
     <section aria-label={tr('tv.howToJoin')} className="flex items-center gap-[calc(3*var(--u))] transition-transform duration-[3s]" style={{ transform: `translate(${p.x}vh, ${p.y}vh)` }}>
-      <img src={`${API}admin/qr.svg?pin=${pin}`} alt={tr('tv.qrAlt')} className="size-[calc(24*var(--u))] shrink-0 rounded-md bg-white" />
+      <img src={`${API}admin/qr.svg?${code ? 'code=' + code : 'pin=' + pin}`} alt={tr('tv.qrAlt')} className="size-[calc(24*var(--u))] shrink-0 rounded-md bg-white" />
       <div className="min-w-0">
         <p className="poster text-[calc(3.8*var(--u))]">{tr('tv.scanToAddYourSong')}</p>
         <p className="mt-[calc(.8*var(--u))] text-[calc(2.3*var(--u))] leading-tight break-all text-soft">{host}</p>
-        <p className="mt-[calc(.8*var(--u))] flex items-baseline gap-[calc(1.4*var(--u))] text-[calc(2.8*var(--u))] font-semibold">{tr('tv.pin')}<b className="poster text-[calc(8.5*var(--u))] text-song tabular-nums">{pin}</b></p>
+        <p className="mt-[calc(.8*var(--u))] flex items-baseline gap-[calc(1.4*var(--u))] text-[calc(2.8*var(--u))] font-semibold">{code ? <b className="poster text-[calc(7*var(--u))] uppercase tracking-wide text-song">{code}</b> : <>{tr('tv.pin')}<b className="poster text-[calc(8.5*var(--u))] text-song tabular-nums">{pin}</b></>}</p>
       </div>
     </section>
   );

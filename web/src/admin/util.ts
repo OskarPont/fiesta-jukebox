@@ -20,4 +20,4 @@ export const act = async (path: string, method: any = 'POST', body?: unknown, ok
 };
 export const undo = (text: string, path: string, done: string) =>
   toast(text, { duration: 8000, action: { label: t('admin.undo'), onClick: () => act(path, 'POST', undefined, done) } });
-export const joinLink = (st: any) => `${st.publicUrl}/?p=${st.admin.pin}`;
+export const joinLink = (st: any) => st.admin.code ? st.publicUrl + '/' : `${st.publicUrl}/?p=${st.admin.pin}`;

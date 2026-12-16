@@ -65,6 +65,7 @@ export function buildCommon(ctx, lang = 'en') {
     admin: {
       accounts: !!config.ACCOUNTS && !!spotify.relay,
       presets: s.presets,
+      code: s.party?.active ? s.party.code : undefined,
       pin: s.party?.active ? s.party.pin : null,
       guests: present.concat(Object.values(s.guests).filter((g) => g.banned && g.partyId === s.party?.id)).map((g) => ({
         id: g.id, name: g.name, active: party.isGuestActive(g), banned: !!g.banned,

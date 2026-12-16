@@ -29,7 +29,7 @@ export function Palette({ st, access, open, onOpenChange, onView, onToggle, onSk
             </CommandGroup>}
             {on && <CommandGroup heading={t('admin.party')}>
               <Item icon={Copy} run={async () => { await copyText(joinLink(st)); toast.success(t('admin.linkCopied')); }}>{t('admin.copyGuestLink')}</Item>
-              <Item icon={RefreshCw} run={() => act('party/pin', 'POST', { kickAll: false }, t('admin.pinChanged'))}>{t('admin.generateANewPin')}</Item>
+              {!st.admin.accounts && <Item icon={RefreshCw} run={() => act('party/pin', 'POST', { kickAll: false }, t('admin.pinChanged'))}>{t('admin.generateANewPin')}</Item>}
               <Item icon={Monitor} run={() => act('summary/show', 'POST', { on: !st.admin.showSummary })}>{st.admin.showSummary ? t('admin.hideTheRecapFromTheTv') : t('admin.showTheRecapOnTheTv')}</Item>
             </CommandGroup>}
             <CommandGroup heading={t('admin.goTo')}>
