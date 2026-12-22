@@ -80,6 +80,9 @@
 .eq[data-paused="true"] i { animation: none; transform: scaleY(0.3); }
 @keyframes eq { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
 
+/* Mientras el ratón gira el tono, cada fotograma reiniciaría las transiciones de color de los controles y se quedarían atrás. */
+:root[data-turning] *, :root[data-turning] ::before, :root[data-turning] ::after { transition-duration: 0s; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 }

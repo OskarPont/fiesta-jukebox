@@ -21,4 +21,6 @@ The latest decision in #104 supersedes its original anonymous host proposal. Hos
 3. #112 makes /cuenta/ the single screen to sign up or sign in. An open session goes straight to /panel/. #122 replaces its guest-only entry with the Kahoot layout the owner asked for: /inicio/ is a general front page for guests and hosts, /unirse/ holds only the code, and the TV shows the /unirse address. The front page knows whether there is a session and links to the panel. The privacy link is added with #102.
 4. #102 covers privacy and aggregate counts. #103 covers rollout and retention. Archive idle events after 12 hours, remove guest names after 90 days and delete accounts after six months without login.
 
+The resting colour is no longer a fixed coral: the owner asked for a random hue that turns with the mouse while no music plays (#127).
+
 Other open work includes counting the current song at the end of a party (#86) and reassessing design quality (#15).

@@ -1,4 +1,5 @@
 import '@/index.css';
+import '@/lib/song-color';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QrCode } from 'lucide-react';

@@ -1,4 +1,5 @@
 import '@/index.css';
+import '@/lib/song-color';
 import { createRoot } from 'react-dom/client';
 import { BASE } from '@/lib/api';
 import { initPage, t } from '@/lib/i18n';
