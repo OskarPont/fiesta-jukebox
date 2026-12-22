@@ -23,7 +23,7 @@ import {
 } from './auth.js';
 import { normQuery, LRU, randId, randToken, safeEqual } from './util.js';
 
-export async function createApp(cfg = config, { logger = false, newPin, relay = false, accounts, code, newEventCode } = {}) {
+export async function createApp(cfg = config, { logger = false, newPin, relay = false, accounts, code, newEventCode, count = () => {} } = {}) {
   const store = new Store(cfg.DATA_DIR).load({ spotify: !relay });
   const party = new Party({ newPin, state: store.state, onDirty: () => store.save() });
   const library = new Library(cfg.DATA_DIR).load();
@@ -167,7 +167,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
       try {
         const r = party.join({ invitation: req.raw.invitation, pin: typeof pin === 'string' ? pin : String(pin ?? ''), name, token: req.cookies[GUEST_COOKIE] });
         reply.setCookie(GUEST_COOKIE, r.token, cookieOpts(cfg, { maxAgeS: GUEST_TTL_S, path: accounts ? new URL(cfg.GUEST_ROOT + req.raw.invitation).pathname : undefined }));
-        if (r.created) hub.toast('toast.join', { name: r.guest.name }, 'join');
+        if (r.created) { count('guests'); hub.toast('toast.join', { name: r.guest.name }, 'join'); }
         changed();
         return { guest: { id: r.guest.id, name: r.guest.name } };
       } catch (e) {
@@ -216,6 +216,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
       const g = needGuest(req);
       rate('action', g.id);
       const item = party.addTrack(g, req.body?.uri);
+      count('songs');
       hub.toast('toast.add', { name: g.name, song: item.name }, 'add', g.id);
       changed(); engine.poke();
       const position = party.orderedQueue().findIndex((i) => i.qid === item.qid) + 1;
@@ -418,6 +419,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
             throw error;
           }
         }
+        count('parties');
         s.showSummary = false;
         searchCache.map?.clear();
         engine.nudge(100);
@@ -716,7 +718,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
   // ================= estaticos =================
   app.get(cfg.BASE_PATH, async (req, reply) => reply.redirect(cfg.BASE_PATH + '/'));
   // la portada para crear fiestas solo existe en el modo público (la sirve public.js)
-  for (const p of ['/cuenta', '/cuenta/', '/cuenta/index.html', '/inicio', '/inicio/', '/inicio/index.html', '/unirse', '/unirse/', '/unirse/index.html', '/conectar', '/conectar/', '/conectar/index.html']) app.get(cfg.BASE_PATH + p, async (req, reply) => reply.code(404).type('text/plain; charset=utf-8').send('Not found'));
+  for (const p of ['/cuenta', '/cuenta/', '/cuenta/index.html', '/inicio', '/inicio/', '/inicio/index.html', '/unirse', '/unirse/', '/unirse/index.html', '/conectar', '/conectar/', '/conectar/index.html', '/privacidad', '/privacidad/', '/privacidad/index.html', '/estadisticas', '/estadisticas/', '/estadisticas/index.html']) app.get(cfg.BASE_PATH + p, async (req, reply) => reply.code(404).type('text/plain; charset=utf-8').send('Not found'));
   await app.register(fastifyStatic, {
     root: cfg.PUBLIC_DIR,
     prefix: cfg.BASE_PATH + '/',

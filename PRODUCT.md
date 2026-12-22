@@ -105,3 +105,11 @@ Enable this mode only behind HTTPS with authenticated SMTP (STARTTLS on port 587
 This is a fresh start in data/accounts-v1. Existing host-key spaces stay on disk outside this mode. Disabling accounts switches back to them. Back up the entire volume before switching. The account dashboard stays at /panel/. Its private API, Spotify relay and TV use a session-bound workspace path under /w/. A host who previously connected Spotify on an account workspace may need to reconnect once.
 
 Each event gets one six-character code. The QR and copy action link to /p/{code}/. The host can replace the code. The old URL stops admitting new guests. Existing guests keep their session on that URL, including on reload and restart. Treat invite URLs as private and omit them from proxy logs. Ending an event archives it, sends the farewell and closes its guest streams. Expired links return HTTP 410 with a link to the code entry at /unirse/. SQLite retains code reservations without owner details to prevent reuse, including after deletion. Personal mode remains available separately.
+
+## Privacy and usage totals
+
+/privacidad/ states what public mode stores, where, for how long and who sees it. It is written from the code. Its limits live in web/src/privacy/facts.ts, and test/unit/privacy.test.mjs compares them with the server and fails when a new field or cookie is stored. Update the page in the same change that stores something new.
+
+The page can't know two things about an installation, so they are settings. PRIVACY_CONTACT is who to write to. PRIVACY_RETENTION_DAYS is the longest time that proxy logs and backups are kept. Set it only if they really are deleted by then. Without it, the page tells people to ask.
+
+Public mode counts parties started, guests who join and songs added, as three numbers per day in stats.json. Days follow TZ. Nothing else about a person or party is written there. /estadisticas/ shows the totals to whoever has ADMIN_KEY. The page and its data return 401 without it. Changing ADMIN_KEY signs that page out.

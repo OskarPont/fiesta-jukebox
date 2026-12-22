@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readJsonSafe, writeJsonAtomic } from './store.js';
 
-const PARTIES_MAX = 40;
+export const PARTIES_MAX = 40;
 
 export const likesOf = (h, type = 'total') =>
   type === 'play' ? (h.playLikes || 0) : type === 'queue' ? (h.queueLikes || 0) : (h.playLikes || 0) + (h.queueLikes || 0);

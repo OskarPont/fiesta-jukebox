@@ -282,6 +282,7 @@ function App() {
           <a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 hover:text-foreground" href={BASE + 'unirse/'}>{t('home.join')}</a></p>
       </section>}
       </main>}
+      <footer className="mt-auto pt-6 text-soft"><a className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground" href={BASE + 'privacidad/'}>{t('privacy.title')}</a></footer>
     </div>
   );
 }

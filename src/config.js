@@ -32,6 +32,9 @@ export const config = {
   GOOGLE_CLIENT_ID: env.GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET: env.GOOGLE_CLIENT_SECRET,
   APPLE_CLIENT_ID: env.APPLE_CLIENT_ID, APPLE_CLIENT_SECRET: env.APPLE_CLIENT_SECRET,
   PUBLIC_MODE: env.FIESTA_MODE === 'public',
+  // lo que la página de privacidad no puede saber por el código: con quién hablar y el plazo de registros y copias
+  PRIVACY_CONTACT: (env.PRIVACY_CONTACT || '').trim(),
+  PRIVACY_RETENTION_DAYS: /^\d+$/.test(env.PRIVACY_RETENTION_DAYS || '') ? Number(env.PRIVACY_RETENTION_DAYS) : 0,
   MAX_PARTIES: /^\d+$/.test(env.MAX_PARTIES || '') ? Number(env.MAX_PARTIES) : 200,
   PORT,
   BASE_PATH,

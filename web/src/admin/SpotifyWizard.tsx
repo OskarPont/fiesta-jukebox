@@ -3,7 +3,7 @@ import { Copy, ExternalLink, Link2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { api, copyText, store } from '@/lib/api';
+import { api, BASE, copyText, store } from '@/lib/api';
 import { t } from '@/lib/i18n';
 import { clientKey, connect, type RelayConfig } from '@/lib/spotify-relay';
 import { issues, isIssue, registrationKey, validClientId, wizardStepKey } from '@/lib/spotify-setup';
@@ -111,7 +111,8 @@ export function SpotifyWizard({ sp, initialStep, connectedId }: { sp: RelayConfi
         </label>
         {id && !valid && <p id="client-id-error" role="alert">{t('wizard.invalidId')}</p>}
       </>}
-      {step === 4 && <><p>{t('wizard.permissions')}</p><p className="border-l-4 border-song-ink pl-3">{t('wizard.invalidClient')}</p></>}
+      {step === 4 && <><p>{t('wizard.permissions')}{' '}
+        <a className="font-semibold underline underline-offset-4" href={BASE + '../../privacidad/'} target="_blank" rel="noopener">{t('privacy.title')}</a></p><p className="border-l-4 border-song-ink pl-3">{t('wizard.invalidClient')}</p></>}
       <div className="mt-2 flex flex-wrap gap-2">
         {step > 1 && <Button variant="inkline" onClick={() => move(step - 1)}>{t('wizard.back')}</Button>}
         {step < 4 ? <Button variant="ink" disabled={step === 3 && !valid} onClick={() => move(step + 1)}>{t('wizard.next')}</Button> :
