@@ -7,7 +7,7 @@ import { startPublicDemo } from '../scripts/demo.mjs';
 
 const shots = new URL('./shots-publica/', import.meta.url);
 await fs.mkdir(shots, { recursive: true });
-const demo = await startPublicDemo({ port: 3198 });
+const demo = await startPublicDemo({ port: process.env.PW === 'webkit' ? 3199 : 3198 });
 let browser;
 try {
   browser = await ({ chromium, webkit }[process.env.PW || 'chromium']).launch();
@@ -26,8 +26,16 @@ try {
     await panel.goto(demo.base + '/');
     const created = panel.waitForResponse(r => r.url().endsWith('/api/parties'));
     await panel.getByRole('button', { name: 'Create a party' }).click();
-    const { code } = await (await created).json();
+    const { code, hostKey } = await (await created).json();
     await panel.getByText('Your party code').waitFor();
+    // la clave solo se enseña aquí: tiene que verse entera y poder copiarse
+    assert.equal(await panel.locator('code').textContent(), hostKey);
+    if (browser.browserType().name() === 'chromium') {
+      await panel.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(demo.base).origin });
+      await panel.getByRole('button', { name: 'Copy key' }).click();
+      await panel.getByRole('button', { name: 'Copied' }).waitFor();
+      assert.equal(await panel.evaluate(() => navigator.clipboard.readText()), hostKey);
+    }
     if (name === 'Alpha') await panel.screenshot({ path: fileURLToPath(new URL('home-created.png', shots)) });
     await panel.getByRole('link', { name: 'Go to my party' }).click();
     const connect = panel.getByRole('button', { name: 'Connect Spotify', exact: true });
@@ -131,7 +139,23 @@ try {
     return { context, tv, base, code, pin: party.pin };
   };
   const landing = await page();
+  // el campo del código no se mueve cuando aparece la tarjeta del anfitrión
+  await landing.setViewportSize({ width: 390, height: 844 });
+  let release;
+  await landing.route('**/api/access', async route => { await new Promise(done => { release = done; }); await route.continue(); });
   await landing.goto(demo.base + '/');
+  const top = async () => { await landing.evaluate(() => document.fonts.ready); return (await landing.getByLabel('Party code').boundingBox()).y; };
+  const before = await top();
+  release();
+  await landing.getByRole('button', { name: 'Create a party' }).waitFor();
+  assert.equal(await top(), before, 'el campo del código salta al cargar');
+  await landing.unroute('**/api/access');
+  // un fallo al crear la fiesta se explica en la tarjeta del anfitrión
+  await landing.route('**/api/parties', route => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"full","message":"Party capacity reached."}' }));
+  await landing.getByRole('button', { name: 'Create a party' }).click();
+  await landing.getByRole('region', { name: 'Host your parties' }).getByRole('alert').filter({ hasText: 'Party capacity reached.' }).waitFor();
+  assert.equal(await landing.getByRole('region', { name: 'Join the party' }).getByRole('alert').count(), 0);
+  await landing.unroute('**/api/parties');
   for (const width of [320, 1440]) {
     await landing.setViewportSize({ width, height: 900 });
     await landing.getByLabel('Party code').waitFor();
