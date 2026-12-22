@@ -10,6 +10,8 @@ GitHub is the source of truth for issue and PR status. Check the latest comments
 
 - First end-to-end run with a real Spotify account on 2026-12-22 (#119). Spotify no longer returns `product` in GET /me, so Premium is only known from a PREMIUM_REQUIRED response. A wrong redirect URI shows a blank page with `redirect_uri: Not matching configuration` and a wrong Client ID shows `client_id: Invalid`. Neither returns to fiesta.
 
+- #121: a party's history holds only what belongs to the party. Songs nobody requested count when they got a like or a guest did something in the last 2 hours. An open guest tab does not count as activity. Nothing is recorded without an active party.
+
 ## Decisions and next steps
 
 The latest decision in #104 supersedes its original anonymous host proposal. Hosts need a permanent account for presets and history. Guests enter without accounts. The host opens the display from a signed-in laptop, so TV pairing was dropped (#114).

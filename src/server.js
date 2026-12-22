@@ -542,6 +542,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
       function withNowPlaying(history) {
         const np = s.nowPlaying;
         if (!s.party?.active || !np || !(np.maxProgress > 30000) || history.some((h) => h.trackId === np.trackId && h.playedAt >= (np.at - np.progressMs))) return history;
+        if (!party.belongs({ addedBy: np.fromQueue?.addedBy, playLikes: (np.playLikes || []).length })) return history;
         return [...history, {
           trackId: np.trackId, uri: np.uri, name: np.name, artists: np.artists, image: np.image, addedBy: np.fromQueue?.addedBy || null,
           playedAt: Date.now(), addedAt: np.addedAt, queueLikes: np.queueLikes || 0, playLikes: (np.playLikes || []).length, filler: np.fromQueue ? null : (np.filler || 'host'),

@@ -27,7 +27,7 @@ function setup() {
   const cat = mock.ctl.catalog;
   const add = (i) => { party.rememberTracks([{ uri: cat[i].uri, trackId: cat[i].id, name: cat[i].name, artists: [cat[i].artists[0].name], album: '', image: null, thumb: null, durationMs: cat[i].duration_ms, explicit: false }]); return party.addTrack(guest, cat[i].uri); };
   const adv = (ms) => { clock.t += ms; };
-  return { clock, store, party, mock, sp, engine, add, adv, cat, toasts, s: store.state, dir };
+  return { clock, store, party, guest, mock, sp, engine, add, adv, cat, toasts, s: store.state, dir };
 }
 const cleanup = (c) => fs.rmSync(c.dir, { recursive: true, force: true });
 
@@ -198,5 +198,66 @@ test('cola vacia: sigue el relleno y no se toca el player', async () => {
   c.adv(5000); await c.engine.tick();
   assert.equal(c.mock.ctl.state.calls.filter((x) => !x.startsWith('GET')).length, 0);
   assert.ok(c.mock.ctl.state.calls.length > calls - 1);
+  cleanup(c);
+});
+
+// lo que suena sin que nadie lo pida: arranca la música del anfitrión y pasa a la canción siguiente
+async function hostSong(c) {
+  c.mock.ctl.startFiller(5); await c.engine.tick();
+  const name = c.s.nowPlaying.name;
+  c.adv(c.s.nowPlaying.durationMs + 1000); await c.engine.tick();
+  assert.notEqual(c.s.nowPlaying.name, name, 'ha cambiado de canción');
+  return name;
+}
+
+test('la música del anfitrión solo cuenta si hay invitados haciendo algo (#121)', async () => {
+  const c = setup();
+  const played = await hostSong(c);
+  assert.deepEqual(c.s.history.map((h) => h.name), [played], 'con invitados recién llegados es parte de la fiesta');
+  // fiesta olvidada: el móvil de Laura sigue conectado, pero nadie toca nada
+  c.party.setConnected(c.guest.id, 1);
+  c.adv(2 * 3600000);
+  await hostSong(c);
+  assert.equal(c.s.history.length, 1, 'no guarda lo que escucha el anfitrión por su cuenta');
+  // vuelve la gente: lo que suena vuelve a ser de la fiesta
+  c.party.likeNow(c.guest);
+  await hostSong(c);
+  assert.ok(c.s.history.length > 1, 'vuelve a contar');
+  cleanup(c);
+});
+
+test('una canción pedida cuenta aunque suene horas después (#121)', async () => {
+  const c = setup();
+  c.add(1); await c.engine.tick(); await c.engine.tick();
+  c.add(2); c.adv(20000); await c.engine.tick();
+  c.s.party.lastGuestAt = 0;
+  await c.engine.skip(); await c.engine.tick();
+  assert.deepEqual(c.s.history.map((h) => h.trackId), [c.cat[1].id]);
+  cleanup(c);
+});
+
+test('sin fiesta no se guarda nada de lo que suena (#121)', async () => {
+  const c = setup();
+  const played = await hostSong(c);
+  c.party.stopParty();
+  await hostSong(c);
+  assert.deepEqual(c.s.history.map((h) => h.name), [played]);
+  cleanup(c);
+});
+
+test('cualquier acción de un invitado cuenta como actividad, y mirar no (#121)', () => {
+  const c = setup();
+  const song = { addedBy: null, playLikes: 0 };
+  const idle = () => { c.adv(3 * 3600000); assert.equal(c.party.belongs(song), false); };
+  const g2 = c.party.join({ pin: c.s.party.pin, name: 'Otro' }).guest;
+  assert.equal(c.party.belongs(song), true, 'entrar');
+  idle(); c.party.touch(g2); assert.equal(c.party.belongs(song), false, 'tener la app abierta no cuenta');
+  const item = c.add(1); assert.equal(c.party.belongs(song), true, 'pedir');
+  idle(); c.party.vote(g2, item.qid); assert.equal(c.party.belongs(song), true, 'votar');
+  c.s.nowPlaying = { trackId: 'x' };
+  idle(); c.party.likeNow(g2); assert.equal(c.party.belongs(song), true, 'dar like');
+  idle(); c.party.skipVote(g2); assert.equal(c.party.belongs(song), true, 'votar para saltar');
+  idle(); c.party.markControl(g2); assert.equal(c.party.belongs(song), true, 'pausar o saltar');
+  idle(); assert.equal(c.party.belongs({ addedBy: null, playLikes: 1 }), true, 'una canción con likes');
   cleanup(c);
 });

@@ -53,7 +53,7 @@ export function buildCommon(ctx, lang = 'en') {
       playLikes: np.playLikes || [], queueLikes: np.queueLikes || 0, filler: np.fromQueue ? null : (np.filler || 'host'),
     } : null,
     queue: ordered,
-    history: s.history,
+    history: party.partyHistory(),
     player: { status: s.player.status, deviceName: s.player.deviceName, volume: s.player.volume, supportsVolume: s.player.supportsVolume !== false && !s.player.isIphone, isIphone: !!s.player.isIphone, pausedByUs: !!s.pausedByUs },
     filler: np && np.isPlaying && !np.fromQueue ? (np.filler || 'host') : null,
     timeScale: engine.scale,
