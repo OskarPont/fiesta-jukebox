@@ -60,7 +60,7 @@ export function Night({ st, partyId, onStart, onBack }: { st: any; partyId?: str
               {hist.map((h) => (
                 <li key={`${h.playedAt}-${h.trackId}`} className="flex items-center gap-3 border-b py-2.5 last:border-0">
                   <Cover src={h.image} className="w-12 rounded-sm" />
-                  <div className="min-w-0 flex-1"><p className="truncate leading-tight font-bold">{h.name}</p><ArtBy className="text-[15px]" art={artists(h.artists)} by={h.addedBy} /></div>
+                  <div className="min-w-0 flex-1"><p className="truncate leading-tight font-bold">{h.name}</p><ArtBy className="text-[15px]" art={artists(h.artists) + (h.addedBy ? '' : ` · ${t('admin.nobodyRequested')}`)} by={h.addedBy} /></div>
                   <span className="flex items-center gap-1 text-[15px] font-bold tabular-nums"><Heart className="size-4 fill-current" aria-label={t('common.likesLabel')} role="img" />{h.playLikes}<ArrowUp className="ml-1 size-4" aria-label={t('common.voteCountLabel')} role="img" />{h.queueLikes}</span>
                   <span className="w-20 text-right text-[15px] text-soft max-sm:hidden">{live ? fmtAgo(h.playedAt) : new Date(h.playedAt).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
                 </li>

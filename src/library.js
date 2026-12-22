@@ -46,7 +46,7 @@ export class Library {
     const entry = {
       id: party.id, name: party.name, startedAt: party.startedAt, endedAt: party.endedAt || this.now(),
       joined: party.joined || 0, ...extra,
-      history: history.filter((h) => h.partyId === party.id || (!h.partyId && h.playedAt >= party.startedAt)).map((h) => ({ ...h })),
+      history: history.filter((h) => h.partyId === party.id || (!h.partyId && h.playedAt >= party.startedAt && (!party.endedAt || h.playedAt <= party.endedAt))).map((h) => ({ ...h })),
     };
     const i = this.data.parties.findIndex((p) => p.id === party.id);
     if (i >= 0) this.data.parties[i] = entry; else this.data.parties.unshift(entry);

@@ -15,6 +15,8 @@ const KNOWN_TTL_MS = 60 * 60 * 1000;
 const HISTORY_MAX = 500;
 const RESTORE_TTL_MS = 30 * 1000;
 const FAREWELL_TTL_MS = 24 * 60 * 60 * 1000;
+// si ningún invitado hace nada en este tiempo, lo que suena es del anfitrión y no de la fiesta
+const GUEST_IDLE_MS = 2 * 60 * 60 * 1000;
 
 const SETTING_RULES = {
   pauseMode: { type: 'enum', values: ['direct', 'admin'] },
@@ -160,6 +162,8 @@ export class Party {
     return null;
   }
   touch(guest) { guest.lastSeen = this.now(); }
+  /** Un invitado ha hecho algo. Tener la app abierta no cuenta: una pestaña olvidada pasa días conectada. */
+  guestActed() { if (this.active) this.s.party.lastGuestAt = this.now(); }
 
   join({ pin, name, token, invitation }) {
     if (!this.active) throw new PartyError(409, 'no_party', 'err.noPartyNow');
@@ -189,6 +193,7 @@ export class Party {
       existing.name = finalName;
       this.touch(existing);
       for (const q of this.s.queue) if (q.addedBy.id === existing.id) q.addedBy.name = finalName;
+      this.guestActed();
       this.dirty();
       return { guest: existing, token, created: false };
     }
@@ -199,6 +204,7 @@ export class Party {
     };
     this.s.guests[newToken] = guest;
     this.s.party.joined = (this.s.party.joined || 0) + 1;
+    this.guestActed();
     this.dirty();
     return { guest, token: newToken, created: true };
   }
@@ -345,6 +351,7 @@ export class Party {
     this.s.queue.push(item);
     guest.lastAddAt = this.now();
     guest.added = (guest.added || 0) + 1;
+    this.guestActed();
     this.dirty();
     return item;
   }
@@ -388,6 +395,7 @@ export class Party {
     const has = item.votes.includes(guest.id);
     if (on && !has) item.votes.push(guest.id);
     if (!on && has) item.votes = item.votes.filter((v) => v !== guest.id);
+    this.guestActed();
     this.dirty();
     return item;
   }
@@ -472,6 +480,7 @@ export class Party {
     const has = np.playLikes.includes(guest.id);
     if (on && !has) np.playLikes.push(guest.id);
     if (!on && has) np.playLikes = np.playLikes.filter((v) => v !== guest.id);
+    this.guestActed();
     this.dirty();
     return { liked: np.playLikes.includes(guest.id), likes: np.playLikes.length };
   }
@@ -513,8 +522,13 @@ export class Party {
   }
 
   // ---------- historial ----------
+  /** ¿Es de la fiesta lo que suena? El anfitrión puede dejarla abierta y seguir con su música (#121). */
+  belongs({ addedBy, playLikes }) {
+    return this.active && (!!addedBy || playLikes > 0 || this.now() - (this.s.party.lastGuestAt || 0) < GUEST_IDLE_MS);
+  }
   pushHistory(entry) {
-    if (this.active && !entry.partyId) entry.partyId = this.s.party.id;
+    if (!this.belongs(entry)) return;
+    if (!entry.partyId) entry.partyId = this.s.party.id;
     this.s.history.push(entry);
     if (this.s.history.length > HISTORY_MAX) this.s.history.splice(0, this.s.history.length - HISTORY_MAX);
     this.dirty();
@@ -538,6 +552,7 @@ export class Party {
   }
   markControl(guest) {
     guest.lastControlAt = this.now();
+    this.guestActed();
     this.s.lastGlobalControlAt = this.now();
   }
 
@@ -563,6 +578,7 @@ export class Party {
     if (!on && has) np.skipVotes = np.skipVotes.filter((v) => v !== guest.id);
     const votes = this.currentSkipVotes().length;
     const needed = this.skipNeeded();
+    this.guestActed();
     this.dirty();
     return { reached: on && votes >= needed, votes, needed, voted: np.skipVotes.includes(guest.id) };
   }
