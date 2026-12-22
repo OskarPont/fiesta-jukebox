@@ -68,7 +68,7 @@ A collaborative jukebox on top of the host's own Spotify:
   - history and the summary of the night;
   - party playlists;
   - rule presets.
-- **Three surfaces:** `/` (guests), `/admin/` (host) and `/pantalla/` (TV).
+- **Three surfaces:** `/` (guests), `/admin/` (host) and `/pantalla/` (TV). Public mode adds a general front page at `/inicio/` and the code entry at `/unirse/`.
 - **Open source and self-hosted (MIT):** everyone runs it on their own server with their own Spotify.
 - **Build:** Vite builds the React and Tailwind frontend. The Node + Fastify server serves `dist`.
 
@@ -104,4 +104,4 @@ Enable this mode only behind HTTPS with authenticated SMTP (STARTTLS on port 587
 
 This is a fresh start in data/accounts-v1. Existing host-key spaces stay on disk outside this mode. Disabling accounts switches back to them. Back up the entire volume before switching. The account dashboard stays at /panel/. Its private API, Spotify relay and TV use a session-bound workspace path under /w/. A host who previously connected Spotify on an account workspace may need to reconnect once.
 
-Each event gets one six-character code. The QR and copy action link to /p/{code}/. The host can replace the code. The old URL stops admitting new guests. Existing guests keep their session on that URL, including on reload and restart. Treat invite URLs as private and omit them from proxy logs. Ending an event archives it, sends the farewell and closes its guest streams. Expired links return HTTP 410 with a link back to guest entry. SQLite retains code reservations without owner details to prevent reuse, including after deletion. Personal mode remains available separately.
+Each event gets one six-character code. The QR and copy action link to /p/{code}/. The host can replace the code. The old URL stops admitting new guests. Existing guests keep their session on that URL, including on reload and restart. Treat invite URLs as private and omit them from proxy logs. Ending an event archives it, sends the farewell and closes its guest streams. Expired links return HTTP 410 with a link to the code entry at /unirse/. SQLite retains code reservations without owner details to prevent reuse, including after deletion. Personal mode remains available separately.

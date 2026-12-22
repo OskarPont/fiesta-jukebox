@@ -161,32 +161,29 @@ try {
     return { context, tv, base, code, pin: party.pin };
   };
   const landing = await page();
-  // el campo del código no se mueve cuando aparece la tarjeta del anfitrión
-  await landing.setViewportSize({ width: 390, height: 844 });
-  let release;
-  await landing.route('**/api/access', async route => { await new Promise(done => { release = done; }); await route.continue(); });
   await landing.goto(demo.base + '/');
-  const top = async () => { await landing.evaluate(() => document.fonts.ready); return (await landing.getByLabel('Party code').boundingBox()).y; };
-  const before = await top();
-  release();
-  await landing.getByRole('button', { name: 'Create a party' }).waitFor();
-  assert.equal(await top(), before, 'el campo del código salta al cargar');
-  await landing.unroute('**/api/access');
-  // un fallo al crear la fiesta se explica en la tarjeta del anfitrión
+  const create = landing.getByRole('button', { name: 'Create a party' });
+  // un fallo al crear la fiesta se explica junto al botón
   await landing.route('**/api/parties', route => route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"full","message":"Party capacity reached."}' }));
-  await landing.getByRole('button', { name: 'Create a party' }).click();
-  await landing.getByRole('region', { name: 'Host your parties' }).getByRole('alert').filter({ hasText: 'Party capacity reached.' }).waitFor();
-  assert.equal(await landing.getByRole('region', { name: 'Join the party' }).getByRole('alert').count(), 0);
+  await create.click();
+  await landing.getByRole('alert').filter({ hasText: 'Party capacity reached.' }).waitFor();
   await landing.unroute('**/api/parties');
-  for (const width of [320, 1440]) {
-    await landing.setViewportSize({ width, height: 900 });
-    await landing.getByLabel('Party code').waitFor();
-    await landing.getByRole('button', { name: 'Create a party' }).waitFor();
-    await landing.evaluate(() => document.fonts.ready);
-    assert.deepEqual((await new AxeBuilder({ page: landing }).analyze()).violations.map(v => [v.id,v.nodes.map(n => [n.target,n.failureSummary])]), []);
-    assert.ok(await landing.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await landing.screenshot({ path: fileURLToPath(new URL('home-' + width + '.png', shots)) });
-  }
+  // sin cuentas no hay dónde iniciar sesión
+  assert.equal(await landing.getByRole('link', { name: 'Sign in' }).count(), 0);
+  const look = async (name, ready) => {
+    for (const width of [320, 1440]) {
+      await landing.setViewportSize({ width, height: 900 });
+      await ready.waitFor();
+      await landing.evaluate(() => document.fonts.ready);
+      assert.deepEqual((await new AxeBuilder({ page: landing }).analyze()).violations.map(v => [v.id,v.nodes.map(n => [n.target,n.failureSummary])]), []);
+      assert.ok(await landing.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await landing.screenshot({ path: fileURLToPath(new URL(name + '-' + width + '.png', shots)) });
+    }
+  };
+  await look('home', create);
+  await landing.getByRole('main').getByRole('link', { name: 'Join a party' }).click();
+  await landing.waitForURL(demo.base + '/unirse/');
+  await look('join', landing.getByLabel('Party code'));
   await landing.getByLabel('Party code').fill('000000');
   await landing.getByRole('button', { name: 'Join a party' }).click();
   await landing.getByRole('alert').filter({ hasText: 'This party does not exist.' }).waitFor();

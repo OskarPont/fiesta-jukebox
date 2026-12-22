@@ -157,7 +157,7 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
     if (ended && !req.params['*']) {
       const lang = reqLang(req);
       const title = tr(lang, key);
-      const home = req.url.split('?')[0].endsWith('/') ? '../../inicio/' : '../inicio/';
+      const home = req.url.split('?')[0].endsWith('/') ? '../../unirse/' : '../unirse/';
       return reply.code(410).type('text/html').send(`<!doctype html>
 <html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · fiesta.</title>
@@ -235,11 +235,14 @@ a{display:inline-block;background:#fff4ef;color:#1b0f0a;padding:1rem 1.4rem;bord
     for (const suffix of ['', '/*']) app.all(root + ':code' + suffix, { onRequest: dispatch }, () => {});
   }
   await app.register(files, { root: path.join(cfg.PUBLIC_DIR, 'assets'), prefix: base + '/assets/' });
-  app.get(base + '/api/access', async () => ({ accounts: !!auth }));
+  app.get(base + '/api/access', async (req) => ({ accounts: !!auth, signedIn: !!auth?.session(req) }));
   if (auth) app.get(base + '/cuenta/', (_, reply) => reply.sendFile('cuenta/index.html', cfg.PUBLIC_DIR));
   app.get(base + '/icon.svg', (_, reply) => reply.sendFile('icon.svg', cfg.PUBLIC_DIR));
   app.get(base + '/conectar/', (_, reply) => reply.sendFile('conectar/index.html', cfg.PUBLIC_DIR));
   app.get(base + '/inicio/', (_, reply) => reply.sendFile('inicio/index.html', cfg.PUBLIC_DIR));
+  app.get(base + '/unirse/', (_, reply) => reply.sendFile('unirse/index.html', cfg.PUBLIC_DIR));
+  // la tele enseña esta dirección sin la barra final, y así la teclea la gente
+  app.get(base + '/unirse', (_, reply) => reply.redirect(base + '/unirse/'));
   if (base) app.get(base, (_, reply) => reply.redirect(base + '/inicio/'));
   app.get(base + '/', (_, reply) => reply.redirect(base + '/inicio/'));
   return { app, tenants, close: () => app.close() };

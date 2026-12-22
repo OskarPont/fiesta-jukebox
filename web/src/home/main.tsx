@@ -1,88 +1,98 @@
 import '@/index.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Check, Copy, Play, QrCode } from 'lucide-react';
+import { Check, Copy, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Logo } from '@/components/bits';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
 import { api, BASE, copyText } from '@/lib/api';
 import { initPage, useT } from '@/lib/i18n';
+import { cn } from '@/lib/utils';
+import phoneEn from '../../../docs/screenshots/en/guest-party.png';
+import phoneEs from '../../../docs/screenshots/es/guest-party.png';
 
-// Portada del modo público: entrar en una fiesta con su código.
+// Portada del modo público, para quien va a una fiesta y para quien la organiza.
+interface Access { accounts: boolean; signedIn: boolean }
 interface Party { code: string; hostKey: string; url: string }
 
 function Home() {
   const { t, lang } = useT();
-  // 'failed': no se sabe si hay cuentas; el código sigue funcionando y se ofrece reintentar
-  const [accounts, setAccounts] = useState<boolean | 'failed'>();
-  const loadAccess = useCallback(() => { setAccounts(undefined); api('access').then((r) => setAccounts(r.accounts), () => setAccounts('failed')); }, []);
-  useEffect(loadAccess, [loadAccess]);
+  const [access, setAccess] = useState<Access>();
+  const [settled, setSettled] = useState(false);
   const [party, setParty] = useState<Party>();
-  const [code, setCode] = useState('');
-  const [error, setError] = useState<{ on: 'join' | 'host'; text: string } | null>(null);
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const loadAccess = useCallback(async () => { const a = await api<Access>('access'); setAccess(a); return a; }, []);
+  useEffect(() => { loadAccess().catch(() => {}).finally(() => setSettled(true)); }, [loadAccess]);
   const confirmation = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (party) confirmation.current?.focus(); }, [party]);
-  async function act(on: 'join' | 'host', fn: () => Promise<void>) {
-    setBusy(true); setError(null);
-    try { await fn(); } catch (e) { setError({ on, text: e instanceof Error ? e.message : t('common.somethingWentWrongTryAgain') }); }
+
+  const hostUrl = (a: Access) => BASE + (a.signedIn ? 'panel/' : 'cuenta/?new=1');
+  // sin saber si hay cuentas (falló la carga), se vuelve a preguntar al pulsar
+  async function host() {
+    setBusy(true); setError('');
+    let known = access;
+    try {
+      known ??= await loadAccess();
+      if (known.accounts) location.assign(hostUrl(known));
+      else setParty(await api<Party>('parties', 'POST', { lang }));
+    } catch (e) { setError(known && e instanceof Error ? e.message : t('home.hostFailed')); }
     finally { setBusy(false); }
   }
+  const steps = ['home.step1', 'home.step2', 'home.step3'] as const;
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="mx-auto flex w-full max-w-xl items-center justify-between gap-4 px-4 py-4">
-        <p className="poster text-3xl" aria-hidden="true">fiesta<span className="text-song">.</span></p>
-        <LanguageSwitch />
+    <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 lg:px-8">
+      <header className="flex min-h-19 items-center gap-2 py-4">
+        <Logo className="mr-auto text-3xl sm:text-4xl" />
+        <Button asChild variant="ghost" className="hidden sm:inline-flex"><a href={BASE + 'unirse/'}>{t('home.join')}</a></Button>
+        {access?.accounts && <Button asChild variant="secondary"><a href={BASE + (access.signedIn ? 'panel/' : 'cuenta/')}>{t(access.signedIn ? 'home.panel' : 'account.login')}</a></Button>}
+        <div className="max-sm:hidden"><LanguageSwitch /></div>
       </header>
-      {/* la portada es del invitado: el código primero; organizar fiestas queda en segundo plano.
-          Alineada arriba, para que el campo no se mueva cuando llega la parte del anfitrión */}
-      <main className="mx-auto grid w-full max-w-xl flex-1 content-start gap-6 px-4 pt-[clamp(.5rem,10vh,7rem)] pb-6">
-        <section aria-labelledby="join-title" className="slab rounded-xl p-5 sm:p-8">
-          <h1 id="join-title" className="poster text-[clamp(3.25rem,15vw,5.5rem)] leading-[.9] break-words">{t('home.title')}</h1>
-          <form className="mt-6 grid gap-3" onSubmit={(e) => {
-            e.preventDefault();
-            void act('join', async () => { const id = code.trim().toLowerCase(); await api('parties/' + encodeURIComponent(id)); location.assign(BASE + 'p/' + id + '/'); });
-          }}>
-            <label htmlFor="party-code" className="text-lg font-semibold">{t('home.code')}</label>
-            <Input id="party-code" value={code} required minLength={6} maxLength={6} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} enterKeyHint="go"
-              aria-invalid={error?.on === 'join' || undefined} aria-describedby={error?.on === 'join' ? 'join-error' : 'join-hint'}
-              onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))} className="poster h-18 rounded-lg bg-background px-2 text-center text-4xl tracking-[.18em] text-foreground uppercase min-[380px]:text-5xl focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-song-ink focus-visible:outline-solid md:text-5xl dark:bg-background" />
-            {error?.on === 'join' && <p id="join-error" role="alert" className="rounded-lg border-2 border-current p-3 font-semibold">{error.text}</p>}
-            <Button variant="ink" size="lg" className="w-full" disabled={busy}>{t('home.join')}</Button>
-          </form>
-          <p id="join-hint" className="mt-4 flex items-center gap-3"><QrCode className="size-6 shrink-0" aria-hidden="true" />{t('home.scan')}</p>
+
+      <main className="grid flex-1 content-start gap-14 pb-10 lg:gap-20">
+        {party ? <section aria-labelledby="host-title" className="w-full max-w-xl justify-self-center rounded-xl bg-card p-5 sm:p-8">
+          <h1 id="host-title" tabIndex={-1} ref={confirmation} className="text-lg font-semibold outline-none">{t('home.yourCode')}</h1>
+          <p className="poster mt-1 text-6xl tracking-wider uppercase">{party.code}</p>
+          <p className="mt-5 font-semibold">{t('home.key')}</p>
+          <code className="mt-1 block rounded-lg bg-raised px-3 py-2 font-mono text-sm break-all">{party.hostKey}</code>
+          <p className="mt-2">{t('home.warning')}</p>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <Button asChild variant="song" size="lg"><a href={party.url}><Play className="fill-current" aria-hidden="true" />{t('home.go')}</a></Button>
+            <Button variant="secondary" size="lg" onClick={() => copyText(party.hostKey).then(() => setCopied(true), () => setError(t('common.somethingWentWrongTryAgain')))}>{copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}{t(copied ? 'home.copied' : 'home.copyKey')}</Button>
+          </div>
+          {error && <p role="alert" className="mt-3 font-semibold text-danger">{error}</p>}
         </section>
-
-        {accounts === undefined && <div className="h-11" aria-hidden="true" />}
-        {accounts === 'failed' && <div role="status" className="grid justify-items-center gap-2 text-center text-soft"><p>{t('home.hostFailed')}</p>
-          <Button variant="secondary" onClick={loadAccess}>{t('guest.tryAgain')}</Button></div>}
-        {accounts === true && <p className="text-center text-soft">{t('home.wantToHost')}{' '}
-          <a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 hover:text-foreground" href={BASE + 'cuenta/?new=1'}>{t('home.hostLink')}</a></p>}
-
-        {/* modo público sin cuentas: la fiesta se crea aquí y la clave se enseña una vez */}
-        {accounts === false && <section aria-labelledby="host-title" className="rounded-xl bg-card p-5 sm:p-8">
-          {party ? <>
-            <h2 id="host-title" tabIndex={-1} ref={confirmation} className="text-lg font-semibold outline-none">{t('home.yourCode')}</h2>
-            <p className="poster mt-1 text-6xl tracking-wider uppercase">{party.code}</p>
-            <p className="mt-5 font-semibold">{t('home.key')}</p>
-            <code className="mt-1 block rounded-lg bg-raised px-3 py-2 font-mono text-sm break-all">{party.hostKey}</code>
-            <p className="mt-2">{t('home.warning')}</p>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <Button asChild variant="song" size="lg"><a href={party.url}><Play className="fill-current" aria-hidden="true" />{t('home.go')}</a></Button>
-              <Button variant="secondary" size="lg" onClick={() => act('host', async () => { await copyText(party.hostKey); setCopied(true); })}>{copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}{t(copied ? 'home.copied' : 'home.copyKey')}</Button>
+        : <section aria-labelledby="title" className="slab grid gap-10 overflow-hidden rounded-xl px-5 pt-7 sm:px-10 sm:pt-12 md:grid-cols-[minmax(0,1fr)_auto] lg:gap-16 lg:px-16 lg:pt-16">
+          <div className="md:self-center md:pb-12 lg:pb-16">
+            <h1 id="title" className="poster text-[clamp(3.25rem,14vw,4.5rem)] leading-[.9] lg:text-[clamp(4.5rem,7vw,6rem)]">{t('home.headline')}</h1>
+            <p className="mt-5 max-w-[34ch] text-lg text-pretty lg:text-2xl">{t('home.sub')}</p>
+            <div className="mt-7 grid gap-3 sm:flex sm:flex-wrap">
+              <Button asChild variant="ink" size="lg"><a href={BASE + 'unirse/'}>{t('home.join')}</a></Button>
+              {access?.accounts
+                ? <Button asChild variant="inkline" size="lg"><a href={hostUrl(access)}>{t(access.signedIn ? 'home.goPanel' : 'home.create')}</a></Button>
+                : <Button variant="inkline" size="lg" className={cn(!settled && 'invisible')} disabled={busy} onClick={host}>{t('home.create')}</Button>}
             </div>
-          </> : <>
-            <h2 id="host-title" className="poster text-3xl">{t('home.hostTitle')}</h2>
-            <p className="mt-2 text-soft">{t('home.premium')}</p>
-            <Button variant="secondary" size="lg" className="mt-4 w-full" disabled={busy}
-              onClick={() => act('host', async () => { setParty(await api<Party>('parties', 'POST', { lang })); })}>{t('home.create')}</Button>
-          </>}
-          {error?.on === 'host' && <p role="alert" className="mt-3 font-semibold text-danger">{error.text}</p>}
+            {error && <p role="alert" className="mt-4 rounded-lg border-2 border-current p-3 font-semibold">{error}</p>}
+          </div>
+          <img src={lang === 'es' ? phoneEs : phoneEn} alt={t('home.phoneAlt')} width={780} height={1688}
+            className="mx-auto -mb-40 h-auto w-64 rounded-[2rem] border-8 border-foreground bg-background md:-mb-28 lg:w-80" />
         </section>}
+
+        <section aria-labelledby="how" className="grid gap-6 lg:grid-cols-[1fr_2fr] lg:gap-16">
+          <h2 id="how" className="poster text-4xl lg:text-6xl">{t('home.howItWorks')}</h2>
+          <div>
+            <ol>{steps.map((key, i) => <li key={key} className="flex items-center gap-5 border-t py-5 first:border-0 first:pt-0">
+              <span className="poster w-8 shrink-0 text-5xl text-song tabular-nums" aria-hidden="true">{i + 1}</span>
+              <span className="text-lg text-pretty lg:text-xl">{t(key)}</span>
+            </li>)}</ol>
+            <p className="border-t pt-5 text-soft">{t('home.premium')}</p>
+          </div>
+        </section>
       </main>
-      <footer className="mx-auto w-full max-w-xl px-4 pb-6 text-center text-soft">
+      <footer className="flex flex-wrap items-center justify-between gap-2 border-t py-4 text-soft">
         <a className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground" href="https://github.com/OskarPont/fiesta-jukebox" rel="noopener">{t('home.github')}</a>
+        <div className="sm:hidden"><LanguageSwitch /></div>
       </footer>
     </div>
   );

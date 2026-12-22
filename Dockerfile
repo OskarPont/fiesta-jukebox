@@ -6,6 +6,8 @@ COPY package.json package-lock.json ./
 RUN npm ci
 COPY vite.config.ts tsconfig.json ./
 COPY web ./web
+# la portada enseña capturas reales de la app
+COPY docs/screenshots ./docs/screenshots
 RUN npm run build
 
 # 2) Servidor: solo las dependencias de producción
