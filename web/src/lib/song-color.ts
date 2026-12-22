@@ -1,8 +1,51 @@
 // El color de la canción: tono e intensidad dominantes de la carátula, en OKLCH, a --h y --k.
 import { useEffect } from 'react';
 
-const REST: [number, number] = [35, 1];
 const cache = new Map<string, [number, number]>();
+const root = document.documentElement;
+
+// Sin música el tono sale al azar y gira al mover el ratón: tantos grados por píxel, así que más deprisa cuanto más rápido se mueve.
+const SPIN = 0.05; // cruzar una pantalla de 1440 px son unos 70 grados
+const SAVED = 'fiesta.hue';
+let hue = firstHue(); // el que se ve, sin recortar a 360 para girar siempre por el camino corto
+let rest = hue; // al que se vuelve cuando deja de sonar música
+let idle = true;
+
+/** Al azar en cada visita o recarga; al pasar de una página a otra sigue el mismo. */
+function firstHue() {
+  try {
+    const [nav] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+    const saved = sessionStorage.getItem(SAVED);
+    if (saved && nav?.type !== 'reload') return Number(saved);
+  } catch { /* sin almacenamiento */ }
+  return Math.random() * 360;
+}
+
+function paint(k: number, transition = '') {
+  root.style.transition = transition;
+  root.style.setProperty('--h', hue.toFixed(1)); root.style.setProperty('--k', k.toFixed(2));
+}
+
+paint(1, 'none');
+getComputedStyle(root).getPropertyValue('--h'); // el primer tono entra de golpe, sin venir del de la hoja de estilos
+root.style.transition = '';
+
+let at: [number, number] | null = null;
+let frame = 0, settle = 0;
+window.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  const from = at; at = [e.clientX, e.clientY];
+  if (!idle || !from) return;
+  rest = hue += Math.hypot(at[0] - from[0], at[1] - from[1]) * SPIN;
+  frame ||= requestAnimationFrame(() => {
+    frame = 0;
+    if (!idle) return;
+    root.dataset.turning = ''; clearTimeout(settle); settle = window.setTimeout(() => { delete root.dataset.turning; }, 300);
+    paint(1, '--h .25s linear');
+  });
+}, { passive: true, capture: true });
+root.addEventListener('pointerleave', () => { at = null; });
+window.addEventListener('pagehide', () => { try { sessionStorage.setItem(SAVED, (rest % 360).toFixed(1)); } catch { /* sin almacenamiento */ } });
 
 function dominant(img: HTMLImageElement): [number, number] {
   const c = document.createElement('canvas'); c.width = c.height = 24;
@@ -29,21 +72,21 @@ function dominant(img: HTMLImageElement): [number, number] {
 export function useSongColor(url?: string | null) {
   useEffect(() => {
     let alive = true;
-    const root = document.documentElement;
-    const set = ([h, k]: [number, number]) => {
+    const set = (cover?: [number, number]) => {
       if (!alive) return;
+      idle = !cover;
+      const [h, k] = cover ?? [rest, 1];
       // por el camino corto del círculo, para no pasar por todo el arcoíris
-      const cur = parseFloat(root.style.getPropertyValue('--h')) || REST[0];
-      const delta = ((((h - cur) % 360) + 540) % 360) - 180;
-      root.style.setProperty('--h', (cur + delta).toFixed(1)); root.style.setProperty('--k', k.toFixed(2));
+      hue += ((((h - hue) % 360) + 540) % 360) - 180;
+      paint(k);
     };
-    const hit = url ? cache.get(url) : REST;
-    if (hit) set(hit);
+    const hit = url ? cache.get(url) : undefined;
+    if (hit || !url) set(hit);
     else {
       const img = new Image(); img.crossOrigin = 'anonymous';
-      img.onload = () => { let v = REST; try { v = dominant(img); } catch { /* sin CORS */ } cache.set(url!, v); set(v); };
-      img.onerror = () => set(REST);
-      img.src = url!;
+      img.onload = () => { try { const v = dominant(img); cache.set(url, v); set(v); } catch { set(); /* sin CORS */ } };
+      img.onerror = () => set();
+      img.src = url;
     }
     return () => { alive = false; };
   }, [url]);

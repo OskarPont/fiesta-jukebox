@@ -46,7 +46,14 @@ try {
   const pass = (value) => page.locator('input[type=password]').fill(value);
   async function check(target = page) {
     // medir el contraste con los colores finales, no a mitad de una transición
-    await target.evaluate(() => Promise.allSettled([document.fonts.ready, ...document.getAnimations().map((animation) => animation.finished)]));
+    await target.evaluate(async () => {
+      await document.fonts.ready;
+      const running = () => document.getAnimations().filter((animation) => animation.playState === 'running');
+      do {
+        await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+        await Promise.allSettled(running().map((animation) => animation.finished));
+      } while (running().length);
+    });
     const report = await new AxeBuilder({ page: target }).analyze();
     assert.deepEqual(
       report.violations.map((v) => v.id),
@@ -87,6 +94,51 @@ try {
     }
     await page.screenshot({ path: `test/shots/home-${width}.png`, fullPage: true });
   }
+  // sin música, el tono gira en proporción a lo que se mueve el ratón
+  const hue = () => page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(Number(document.documentElement.style.getPropertyValue('--h')))))));
+  for (const [px, degrees] of [[100, 5], [1000, 50]]) {
+    await page.mouse.move(10, 300);
+    const from = await hue();
+    await page.mouse.move(10 + px, 300, { steps: 10 });
+    const turned = await hue() - from;
+    assert.ok(Math.abs(turned - degrees) < 0.3, `${px} px giran ${turned} grados`);
+  }
+  // al pasar por un botón mientras gira, su color cambia al momento y no se queda atrás
+  const button = page.getByRole('banner').getByRole('link', { name: 'Iniciar sesión' });
+  const box = await button.boundingBox();
+  await page.mouse.move(box.x - 300, box.y + 10);
+  await page.mouse.move(box.x + box.width / 2, box.y + 10, { steps: 10 });
+  await hue();
+  const lag = await button.evaluate((el) => el.getAnimations().length);
+  assert.equal(lag, 0, 'el botón se queda atrás al girar el tono');
+  // sigue igual en la página siguiente, y al recargar sale otro al azar
+  const before = await hue() % 360;
+  await page.goto(base + '/unirse/');
+  assert.ok(Math.abs(await hue() - before) < 0.2, 'el tono salta al cambiar de página');
+  const random = new Set();
+  for (let i = 0; i < 4; i++) { await page.reload(); random.add(await hue()); }
+  assert.ok(random.size > 1, 'el tono no es al azar');
+  // con cualquier tono se lee todo
+  const low = await page.evaluate(() => {
+    const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
+    const g = canvas.getContext('2d', { willReadFrequently: true }), root = document.documentElement;
+    const probe = document.body.appendChild(document.createElement('i'));
+    const luminance = (name) => {
+      probe.style.color = `var(--${name})`; g.fillStyle = getComputedStyle(probe).color; g.fillRect(0, 0, 1, 1);
+      const [r, gr, b] = [...g.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r + 0.7152 * gr + 0.0722 * b;
+    };
+    const pairs = [['song-ink', 'song', 4.5], ['foreground', 'background', 4.5], ['soft', 'raised', 4.5], ['song-text', 'raised', 4.5], ['danger', 'raised', 4.5], ['warn', 'raised', 4.5], ['ok', 'card', 4.5], ['song', 'card', 3], ['line', 'card', 3]];
+    root.style.transition = 'none';
+    const out = [];
+    for (let h = 0; h < 360; h += 5) {
+      root.style.setProperty('--h', h);
+      for (const [x, y, need] of pairs) { const [hi, lo] = [luminance(x), luminance(y)].sort((m, n) => n - m); if ((hi + 0.05) / (lo + 0.05) < need) out.push(`${x}/${y} a ${h}`); }
+    }
+    return out;
+  });
+  assert.deepEqual(low, [], 'contraste bajo: ' + low.join(', '));
+  await page.goto(base + '/inicio/');
   await enter.click();
   await page.waitForURL(base + '/unirse/');
   // la entrada del invitado: solo el código, y un enlace a la portada

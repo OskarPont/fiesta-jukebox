@@ -186,6 +186,12 @@ try {
     cutting = false;
   });
   await step('paleta Ctrl+K: pausar', async () => { await a.keyboard.press('Control+k'); await a.getByPlaceholder('¿Qué quieres hacer?').waitFor(); await axe(a, 'paleta'); await shot(a, '12-paleta'); await a.keyboard.type('pausar'); await a.keyboard.press('Enter'); await a.getByRole('button', { name: 'Seguir' }).waitFor({ timeout: 6000 }); });
+  await step('con una canción manda la carátula: el ratón no cambia el color', async () => {
+    const hue = () => a.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok(document.documentElement.style.getPropertyValue('--h'))))));
+    const from = await hue();
+    await a.mouse.move(100, 500); await a.mouse.move(900, 200, { steps: 10 });
+    if (await hue() !== from) throw new Error(`${from} -> ${await hue()}`);
+  });
   const titles = () => a.locator('#sec-queue ol > li p:first-child').allTextContents();
   await step('poner la siguiente y quitar la chincheta', async () => {
     const tv = await ctx('tv', true);

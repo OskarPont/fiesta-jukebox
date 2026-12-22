@@ -1,4 +1,5 @@
 import '@/index.css';
+import '@/lib/song-color';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Check, Copy, Play } from 'lucide-react';

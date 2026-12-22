@@ -5,6 +5,7 @@
 - **Colour:**
   - Two variables, `--h` (hue) and `--k` (intensity), are taken from the cover in OKLCH (`web/src/lib/song-color.ts`).
   - Lightness is fixed, so contrast holds with any cover.
+  - With no music, `--h` starts at a random hue and turns as the mouse moves, 5 degrees per 100 px. It carries over between pages.
   - Red, green and amber are only for states.
 - **Type:** Bricolage Grotesque, bundled with the app. Narrow and heavy (`poster`) for titles and numbers; regular for reading.
 - **Shapes:**
