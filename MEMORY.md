@@ -13,7 +13,8 @@ GitHub is the source of truth for issue and PR status. Check the latest comments
 The latest decision in #104 supersedes its original anonymous host proposal. Hosts need a permanent account for presets and history. Guests enter without accounts. The host opens the display from a signed-in laptop, so TV pairing was dropped (#114).
 
 1. #111 adds opt-in accounts in a fresh directory, SMTP verification, Google and configurable Apple access. A live SMTP provider and provider credentials are needed before rollout.
-2. #113 separates the account dashboard at /panel/ from event codes and QR links. The owner chose a single code without a separate PIN in account mode. Changing it keeps existing guests connected. Guest links expire at stop. #112 separates guest entry from host registration and sign-in.
-3. #102 covers privacy and aggregate counts. #103 covers rollout and retention. Archive idle events after 12 hours, remove guest names after 90 days and delete accounts after six months without login.
+2. #113 separates the account dashboard at /panel/ from event codes and QR links. The owner chose a single code without a separate PIN in account mode. Changing it keeps existing guests connected. Guest links expire at stop.
+3. #112 makes /inicio/ the guest entry (code first, one quiet link for hosts) and /cuenta/ the single screen to sign up or sign in. An open session goes straight to /panel/. The privacy link is added with #102.
+4. #102 covers privacy and aggregate counts. #103 covers rollout and retention. Archive idle events after 12 hours, remove guest names after 90 days and delete accounts after six months without login.
 
 Other open work includes counting the current song at the end of a party (#86) and reassessing design quality (#15).

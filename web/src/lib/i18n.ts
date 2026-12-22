@@ -32,7 +32,7 @@ export function setLang(next: Lang) {
   change(next);
 }
 
-export function initPage(page: 'guest' | 'admin' | 'tv' | 'home') {
+export function initPage(page: 'guest' | 'admin' | 'tv' | 'home' | 'account') {
   const update = () => {
     document.documentElement.lang = lang;
     document.title = t(`${page}.pageTitle`);
