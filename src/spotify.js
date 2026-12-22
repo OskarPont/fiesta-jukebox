@@ -121,7 +121,7 @@ export class Spotify {
     });
     try {
       const me = await this.me();
-      this.store.saveTokens({ ...this.tokens, userName: me.display_name || me.id || null, product: me.product || null });
+      this.store.saveTokens({ ...this.tokens, userName: me.display_name || me.id || null });
     } catch (e) { this.log('no se pudo leer /me', e.message); }
     return this.tokens;
   }
@@ -262,7 +262,12 @@ export class Spotify {
   }
   async search(q) {
     const r = await this.call('GET', '/search', { query: { q, type: 'track', limit: 10, market: process.env.SPOTIFY_MARKET || 'ES' } });
-    return (r?.tracks?.items || []).map(normTrack).filter(Boolean);
+    // la misma canción sale varias veces, de discos distintos: se queda la primera, que es la más relevante
+    const seen = new Set();
+    return (r?.tracks?.items || []).map(normTrack).filter((t) => {
+      const key = t && JSON.stringify([t.name.toLowerCase(), t.artists, t.explicit]);
+      return key && !seen.has(key) && seen.add(key);
+    });
   }
 
   /** Crea playlist privada con los uris dados. Devuelve {id, url, added}. */

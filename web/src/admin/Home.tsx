@@ -18,7 +18,7 @@ export function Home({ st, onNew, onPast, onProfile }: { st: any; onNew: () => v
         {sp.userName && <p className="mt-3 text-2xl font-semibold">{t('admin.readyToThrowAParty')}</p>}
         <div className="my-5 flex flex-wrap gap-2 font-semibold">
           <span className="inline-flex items-center gap-2 rounded-full bg-song-ink/10 px-3 py-1"><CircleCheck className="size-4 shrink-0" aria-hidden="true" />{t('admin.spotifyConnected')}</span>
-          <span className="inline-flex min-w-0 items-center gap-2 rounded-full bg-song-ink/10 px-3 py-1"><Speaker className="size-4 shrink-0" aria-hidden="true" /><span className="break-words">{st.player.status !== 'no_device' && st.player.deviceName ? t('admin.speaker', { deviceName: st.player.deviceName }) : t('admin.noActiveSpeaker')}</span></span>
+          <span className="inline-flex min-w-0 items-center gap-2 rounded-full bg-song-ink/10 px-3 py-1"><Speaker className="size-4 shrink-0" aria-hidden="true" /><span className="break-words">{(st.player.status !== 'no_device' || st.admin.chosenDeviceId) && st.player.deviceName ? t('admin.speaker', { deviceName: st.player.deviceName }) : t('admin.noActiveSpeaker')}</span></span>
         </div>
         <Button size="lg" variant="ink" onClick={onNew}><Plus aria-hidden="true" />{t('admin.newParty')}</Button>
       </section>

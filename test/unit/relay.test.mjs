@@ -83,3 +83,14 @@ test('el relay comprueba la cookie de su fiesta y nunca guarda credenciales', as
   const files = await fs.readdir(path.join(dir, 'parties', code));
   for (const name of ['spotify.json', 'config.json']) assert.ok(!files.includes(name));
 });
+
+test('la búsqueda no repite la misma canción de discos distintos (#119)', async () => {
+  const relay = new RelayHub();
+  const track = (id, name, artist, explicit = false) => ({ id, name, artists: [{ name: artist }], explicit, album: { name: 'Disco ' + id, images: [] }, duration_ms: 157000 });
+  relay.attach(rpc => relay.answer(rpc.id, { status: 200, body: JSON.stringify({ tracks: { items: [
+    track('1', 'DESPECHÁ', 'ROSALÍA', true), track('2', 'Despechá', 'ROSALÍA', true), null, track('3', 'DESPECHÁ RMX', 'ROSALÍA', true),
+    track('4', 'DESPECHÁ', 'Otra banda', true), track('5', 'DESPECHÁ', 'ROSALÍA'),
+  ] } }) }));
+  const found = await new RelaySpotify({ relay }).search('despecha');
+  assert.deepEqual(found.map(t => t.trackId), ['1', '3', '4', '5']);
+});

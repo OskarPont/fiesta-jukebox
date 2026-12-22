@@ -122,6 +122,28 @@ try {
     await panel.setViewportSize({ width: 1440, height: 900 });
     const sections = panel.getByRole('navigation', { name: 'Sections' }).first();
     await sections.getByRole('button', { name: 'New party', exact: true }).waitFor();
+    // Spotify ya no dice si la cuenta es Premium: sin ese dato no se avisa de nada (#119)
+    await panel.getByText('Spotify connected', { exact: true }).waitFor();
+    assert.equal(await panel.getByText(/Premium/).count(), 0, 'aviso de Premium sin motivo');
+    // al recargar con Spotify vinculado, el asistente no asoma mientras se abre el canal
+    await panel.addInitScript(() => new MutationObserver(() => { if (document.querySelector('[aria-current=step]')) sessionStorage.setItem('wizardFlash', '1'); }).observe(document, { childList: true, subtree: true }));
+    await panel.reload();
+    await panel.getByText('Spotify connected', { exact: true }).waitFor();
+    assert.equal(await panel.evaluate(() => sessionStorage.getItem('wizardFlash')), null, 'el asistente asoma al recargar');
+    // al cambiar de sección la página empieza arriba, con el menú a la vista
+    await panel.setViewportSize({ width: 1440, height: 420 });
+    await panel.getByRole('button', { name: 'Profile', exact: true }).click();
+    await panel.getByRole('button', { name: 'Change Spotify app' }).waitFor();
+    await panel.waitForFunction(() => document.activeElement?.id === 'main');
+    assert.equal(await panel.evaluate(() => scrollY), 0, 'el menú queda escondido al cambiar de sección');
+    // el dibujo del formulario cabe en su recuadro aunque la dirección sea larga
+    await panel.getByRole('button', { name: 'Change Spotify app' }).click();
+    await panel.getByRole('button', { name: 'Back', exact: true }).click();
+    await panel.getByText(/Already have a Spotify app\?/).waitFor();
+    const drawing = panel.locator('main [aria-hidden=true][lang=en]');
+    assert.ok(await drawing.evaluate(el => { const value = el.children[2].querySelector('div'); value.textContent = 'https://a-rather-long-subdomain.example.org/fiesta/conectar/';
+      return [...el.children].every(child => child.getBoundingClientRect().right <= el.getBoundingClientRect().right); }), 'el dibujo se sale de su recuadro');
+    await panel.setViewportSize({ width: 1440, height: 900 });
     assert.equal(await sections.getByRole('button', { name: 'Past parties', exact: true }).count(), 0);
     assert.equal(await panel.getByRole('link', { name: 'Open TV display' }).count(), 0);
     await panel.getByRole('button', { name: 'New party', exact: true }).last().click();
@@ -213,6 +235,9 @@ try {
   if (!(await input.isVisible())) await landing.getByRole('button', { name: 'Add a song' }).click();
   await input.fill('offline');
   await landing.getByText('The host needs to keep fiesta open on their computer or TV for the music to play.').waitFor();
+  // la canción sigue sonando en Spotify: no se dice que la música está parada (#119)
+  await landing.getByText('The host has closed fiesta. The queue carries on as soon as they open it again.').waitFor();
+  assert.equal(await landing.getByText('The music has stopped', { exact: false }).count(), 0);
   // Con HTTP/1 (solo en local) WebKit admite 6 conexiones por servidor y cada página del anfitrión abre dos SSE
   // (estado y relé): se libera la TV de B. En producción va por HTTP/2.
   await B.tv.close();

@@ -17,7 +17,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { SearchSheet } from './SearchSheet';
 
-const DOWN = ['host_offline', 'no_device', 'disconnected', 'not_configured', 'premium_required'];
+const DOWN = ['no_device', 'disconnected', 'not_configured', 'premium_required'];
 const err = (e: any) => toast.error(e.message);
 const secsTo = (t: number) => Math.max(0, Math.ceil((t - serverTime()) / 1000));
 // sin worker: la CSP no deja crear blobs
@@ -36,7 +36,7 @@ export function Party({ st, setState, online }: { st: any; setState: (f: any) =>
   const np = st.nowPlaying;
   useSongColor(np?.image);
   const status = st.player.status;
-  const banner = !online ? t('common.reconnecting') : status === 'rate_limited' ? t('common.spotifyBusy') : DOWN.includes(status) ? t('common.musicStopped') : '';
+  const banner = !online ? t('common.reconnecting') : status === 'rate_limited' ? t('common.spotifyBusy') : status === 'host_offline' ? t('common.hostAway') : DOWN.includes(status) ? t('common.musicStopped') : '';
   const closeHelp = (o: boolean) => { setHelp(o); if (!o) store.set('fiesta.help.seen', '1'); };
 
   return (
