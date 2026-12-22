@@ -93,6 +93,7 @@ function Home() {
       </main>
       <footer className="flex flex-wrap items-center justify-between gap-2 border-t py-4 text-soft">
         <a className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground" href="https://github.com/OskarPont/fiesta-jukebox" rel="noopener">{t('home.github')}</a>
+        <a className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground sm:mr-auto sm:ml-6" href={BASE + 'privacidad/'}>{t('privacy.title')}</a>
         <div className="sm:hidden"><LanguageSwitch /></div>
       </footer>
     </div>

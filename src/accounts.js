@@ -13,7 +13,9 @@ const secret = () => randomBytes(32).toString('base64url');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const cookie = 'fiesta_session';
 const minute = 60000;
-const ttl = 30 * 86400;
+export const SESSION_DAYS = 30;
+export const LINK_MINUTES = 30;
+const ttl = SESSION_DAYS * 86400;
 const emailOf = (v) =>
   typeof v === 'string' && v.length <= 254 && /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/.test(v.trim())
     ? v.trim().toLowerCase()
@@ -115,7 +117,7 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
   async function send(email, kind, uid, es) {
     const token = secret();
     const url = cfg.PUBLIC_URL + '/cuenta/#' + kind + '=' + token;
-    run('INSERT INTO links VALUES(?,?,?,?,?)', hash(token), uid, email, kind, now() + 30 * minute);
+    run('INSERT INTO links VALUES(?,?,?,?,?)', hash(token), uid, email, kind, now() + LINK_MINUTES * minute);
     const subject =
       kind === 'reset'
         ? es

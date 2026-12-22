@@ -8,7 +8,7 @@ import { Carousel, CarouselContent, CarouselItem } from '@/components/ui/carouse
 import { NumberTicker } from '@/components/ui/number-ticker';
 import { Cover, Eq, Logo } from '@/components/bits';
 import { useSongColor } from '@/lib/song-color';
-import { api, API, ApiError, artists, likesVotes, store } from '@/lib/api';
+import { api, API, ApiError, BASE, artists, likesVotes, store } from '@/lib/api';
 
 export interface JoinInfo { notice: Message; farewell: any; banned: boolean }
 
@@ -107,7 +107,11 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
             : <div className="flex items-center gap-4"><Eq playing={false} className="text-3xl text-song" /><p className="text-lg">{t('guest.noParty')}</p></div>
         )}
         <p className="mt-6 text-soft">{t('guest.joinHint')}</p>
-        <LanguageSwitch />
+        <div className="flex flex-wrap items-center gap-x-4">
+          <LanguageSwitch />
+          {/* en la instalación personal no hay página de privacidad: solo en /p/<código>/ */}
+          {/\/p\/[^/]+\/$/.test(BASE) && <a className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground text-soft" href={BASE + '../../privacidad/'}>{t('privacy.title')}</a>}
+        </div>
       </div>
     </main>
   );

@@ -7,11 +7,13 @@ import cookie from '@fastify/cookie';
 import files from '@fastify/static';
 import { writeJsonAtomic } from './store.js';
 import { createApp } from './server.js';
-import { GUEST_COOKIE, ADMIN_COOKIE, cookieOpts, makeAdminCookie, originAllowed } from './auth.js';
-import { Mutex, WindowLimiter, hmac, randPin } from './util.js';
+import { GUEST_COOKIE, ADMIN_COOKIE, cookieOpts, makeAdminCookie, originAllowed, verifyAdminCookie } from './auth.js';
+import { Mutex, WindowLimiter, hmac, randPin, safeEqual } from './util.js';
+import { Stats } from './stats.js';
 import { tr, reqLang } from './i18n.js';
 import { securityHeaders } from './sse.js';
 
+const STATS_COOKIE = 'fiesta_stats';
 const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
 export const generateCode = () => Array.from({ length: 6 }, () => alphabet[randomInt(alphabet.length)]).join('');
 export const validCode = code => typeof code === 'string' && /^[abcdefghjkmnpqrstuvwxyz23456789]{6}$/i.test(code);
@@ -38,11 +40,13 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
   const lock = new Mutex();
   const creates = new WindowLimiter({ max: 5, windowMs: 600000 });
   const lookups = new WindowLimiter({ max: 20, windowMs: 60000 });
-  const gc = setInterval(() => { creates.prune(); lookups.prune(); }, 600000).unref();
+  const keys = new WindowLimiter({ max: 5, windowMs: 60000 });
+  const gc = setInterval(() => { creates.prune(); lookups.prune(); keys.prune(); }, 600000).unref();
   app.addHook('preClose', async () => { for (const t of tenants.values()) { t.engine.stop(); t.hub.close(); t.spotify.relay.close(); } });
   app.addHook('onClose', async () => {
     clearInterval(gc);
     await Promise.all([...tenants.values()].map(t => t.app.close()));
+    stats.flush();
   });
   // Un PIN activo no debe abrir otra fiesta, incluso tras regenerarlo.
   function newPin() {
@@ -53,6 +57,7 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
     return pin;
   }
   await fs.mkdir(dir, { recursive: true, mode: 0o700 });
+  const stats = new Stats(cfg.DATA_DIR, { now, onError: () => app.log.warn('Usage totals not saved. Check data directory permissions.') });
   await app.register(cookie);
   const auth = cfg.ACCOUNTS ? accounts(app, cfg, { mail, providers, now, remove: code => lock.run(async () => {
     if (!validCode(code)) throw new Error('Invalid workspace');
@@ -71,7 +76,7 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
     const tc = tenantConfig(cfg, code);
     if (auth) tc.GUEST_ROOT = cfg.PUBLIC_URL + '/p/';
     // registro solo a partir de «warn»: errores sí, peticiones e IPs no
-    const tenant = await createApp(tc, { newPin, logger, relay: true, accounts: auth, code, newEventCode });
+    const tenant = await createApp(tc, { newPin, logger, relay: true, accounts: auth, code, newEventCode, count: kind => stats.add(kind) });
     try {
       await tenant.app.ready();
       if (fresh) writeJsonAtomic(path.join(tc.DATA_DIR, 'tenant.json'), { createdAt: Date.now() });
@@ -104,10 +109,11 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
     return true;
   }
   app.get(base + '/api/health', async () => ({ ok: true }));
-  app.post(base + '/api/parties', { onRequest: async (req, reply) => {
+  const ownJson = { onRequest: async (req, reply) => {
     if (!originAllowed(cfg, req.headers.origin)) return fail(req, reply, 403, 'bad_origin', 'err.badOrigin');
     if (!/^application\/json/i.test(req.headers['content-type'] || '')) return fail(req, reply, 415, 'bad_content_type', 'err.jsonExpected');
-  } }, async (req, reply) => {
+  } };
+  app.post(base + '/api/parties', ownJson, async (req, reply) => {
     if (auth && (req.headers.origin !== cfg.ORIGIN || !auth.session(req))) return reply.code(401).send({error:'login'});
     return lock.run(async () => {
       const owner = auth?.session(req);
@@ -236,6 +242,26 @@ a{display:inline-block;background:#fff4ef;color:#1b0f0a;padding:1rem 1.4rem;bord
   }
   await app.register(files, { root: path.join(cfg.PUBLIC_DIR, 'assets'), prefix: base + '/assets/' });
   app.get(base + '/api/access', async (req) => ({ accounts: !!auth, signedIn: !!auth?.session(req) }));
+  app.get(base + '/api/privacy', async () => ({ accounts: !!auth, contact: cfg.PRIVACY_CONTACT || null, retentionDays: cfg.PRIVACY_RETENTION_DAYS || null }));
+
+  // Estadísticas: solo para quien tiene la clave del servidor. Cambiar la clave cierra las sesiones abiertas.
+  const statsSecret = hmac(cfg.COOKIE_SECRET, 'stats:' + cfg.ADMIN_KEY);
+  const knowsKey = req => !!cfg.ADMIN_KEY && verifyAdminCookie(statsSecret, req.cookies[STATS_COOKIE]);
+  const usage = () => ({ today: stats.today(), days: stats.days });
+  app.get(base + '/api/stats', async (req, reply) => knowsKey(req) ? usage() : fail(req, reply, 401, 'key_required', 'public.statsKey'));
+  app.post(base + '/api/stats', ownJson, async (req, reply) => {
+    if (limited(keys, req, reply)) return reply;
+    const key = req.body?.key;
+    if (typeof key !== 'string' || !cfg.ADMIN_KEY || !safeEqual(key, cfg.ADMIN_KEY)) return fail(req, reply, 401, 'bad_key', 'err.badKey');
+    reply.setCookie(STATS_COOKIE, makeAdminCookie(statsSecret), cookieOpts(cfg, { maxAgeS: 30 * 86400 }));
+    return usage();
+  });
+  // sin la clave se sirve la misma página, vacía y con el 401: es la que la pide
+  app.get(base + '/estadisticas/', async (req, reply) => reply.code(knowsKey(req) ? 200 : 401).type('text/html; charset=utf-8')
+    .header('Cache-Control', 'no-store').send(await fs.readFile(path.join(cfg.PUBLIC_DIR, 'estadisticas/index.html'), 'utf8')));
+  app.get(base + '/estadisticas', (_, reply) => reply.redirect(base + '/estadisticas/'));
+  app.get(base + '/privacidad/', (_, reply) => reply.sendFile('privacidad/index.html', cfg.PUBLIC_DIR));
+  app.get(base + '/privacidad', (_, reply) => reply.redirect(base + '/privacidad/'));
   if (auth) app.get(base + '/cuenta/', (_, reply) => reply.sendFile('cuenta/index.html', cfg.PUBLIC_DIR));
   app.get(base + '/icon.svg', (_, reply) => reply.sendFile('icon.svg', cfg.PUBLIC_DIR));
   app.get(base + '/conectar/', (_, reply) => reply.sendFile('conectar/index.html', cfg.PUBLIC_DIR));

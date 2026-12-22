@@ -200,7 +200,7 @@ test('el anfitrión puede usar la vista de invitado en el mismo navegador (?view
 test('el modo personal no enseña las páginas del modo público', async () => {
   const { app, cleanup } = await makeApp(false);
   try {
-    for (const page of ['inicio', 'unirse', 'cuenta', 'conectar']) for (const end of ['', '/', '/index.html']) {
+    for (const page of ['inicio', 'unirse', 'cuenta', 'conectar', 'privacidad', 'estadisticas']) for (const end of ['', '/', '/index.html']) {
       assert.equal((await app.inject('/fiesta/' + page + end)).statusCode, 404, page + end);
     }
   } finally { await cleanup(); }

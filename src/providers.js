@@ -2,6 +2,8 @@ import * as oidc from 'openid-client';
 import { cookieOpts } from './auth.js';
 import { WindowLimiter } from './util.js';
 
+export const FLOW_MINUTES = 10;
+
 export function installProviders(app, cfg, { providers, session, sign, create, get, run, emailOf }) {
   const enabled = [];
   const base = cfg.BASE_PATH + '/cuenta/';
@@ -28,7 +30,7 @@ export function installProviders(app, cfg, { providers, session, sign, create, g
     const callback = start + '/callback';
     const uri = cfg.PUBLIC_URL + '/cuenta/' + provider + '/callback';
     const cookie = 'fiesta_flow_' + provider;
-    const opts = { ...cookieOpts(cfg, { path: callback, maxAgeS: 600 }), sameSite: apple ? 'none' : 'lax' };
+    const opts = { ...cookieOpts(cfg, { path: callback, maxAgeS: FLOW_MINUTES * 60 }), sameSite: apple ? 'none' : 'lax' };
     const failure = base + '?error=provider';
     let client = providers?.[provider];
     app.get(start, async (req, reply) => {
@@ -44,7 +46,7 @@ export function installProviders(app, cfg, { providers, session, sign, create, g
         if (u && req.query.link !== '1') return reply.redirect(base);
         if (!u && req.query.link === '1') return reply.redirect(failure);
         const key = oidc.randomState();
-        flows.set(key, { provider, state, nonce, verifier, sid: u?.sid, expires: Date.now() + 600000 });
+        flows.set(key, { provider, state, nonce, verifier, sid: u?.sid, expires: Date.now() + FLOW_MINUTES * 60000 });
         const url = oidc.buildAuthorizationUrl(client, {
           redirect_uri: uri,
           scope: 'openid email',

@@ -18,8 +18,8 @@ The latest decision in #104 supersedes its original anonymous host proposal. Hos
 
 1. #111 adds opt-in accounts in a fresh directory, SMTP verification, Google and configurable Apple access. A live SMTP provider and provider credentials are needed before rollout.
 2. #113 separates the account dashboard at /panel/ from event codes and QR links. The owner chose a single code without a separate PIN in account mode. Changing it keeps existing guests connected. Guest links expire at stop.
-3. #112 makes /cuenta/ the single screen to sign up or sign in. An open session goes straight to /panel/. #122 replaces its guest-only entry with the Kahoot layout the owner asked for: /inicio/ is a general front page for guests and hosts, /unirse/ holds only the code, and the TV shows the /unirse address. The front page knows whether there is a session and links to the panel. The privacy link is added with #102.
-4. #102 covers privacy and aggregate counts. #103 covers rollout and retention. Archive idle events after 12 hours, remove guest names after 90 days and delete accounts after six months without login.
+3. #112 makes /cuenta/ the single screen to sign up or sign in. An open session goes straight to /panel/. #122 replaces its guest-only entry with the Kahoot layout the owner asked for: /inicio/ is a general front page for guests and hosts, /unirse/ holds only the code, and the TV shows the /unirse address. The front page knows whether there is a session and links to the panel.
+4. #102 adds the privacy page and the anonymous daily totals. While writing it we found that deploy backups hold account data and that the proxy logs keep IPs for about 5 weeks (errors, about 11). The page discloses both. #103 covers rollout and retention, including IPs in proxy logs. Archive idle events after 12 hours, remove guest names after 90 days and delete accounts after six months without login.
 
 The resting colour is no longer a fixed coral: the owner asked for a random hue that turns with the mouse while no music plays (#127).
 

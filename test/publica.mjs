@@ -187,6 +187,13 @@ try {
   await landing.getByLabel('Party code').fill('000000');
   await landing.getByRole('button', { name: 'Join a party' }).click();
   await landing.getByRole('alert').filter({ hasText: 'This party does not exist.' }).waitFor();
+  // sin cuentas ni ajustes de contacto, la página de privacidad no habla de correos ni promete plazos
+  await landing.goto(demo.base + '/privacidad/');
+  await look('privacy', landing.getByText('This server works without accounts.', { exact: false }));
+  assert.equal(await landing.getByText('fiesta_admin').count(), 1);
+  assert.equal(await landing.getByText(/fiesta_session|delivers our emails|within \d+ days/).count(), 0);
+  await landing.getByText('Ask whoever runs the server', { exact: false }).waitFor();
+  await landing.goto(demo.base + '/unirse/');
 
   const A = await host('Alpha');
   const B = await host('Beta');

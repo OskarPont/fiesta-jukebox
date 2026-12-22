@@ -25,6 +25,9 @@ const { app, close } = await createPublicApp(
     ACCOUNTS: true,
     MOCK: true,
     COOKIE_SECRET: 'local-browser-test-secret',
+    ADMIN_KEY: 'local-server-key',
+    PRIVACY_CONTACT: 'privacy@example.org',
+    PRIVACY_RETENTION_DAYS: 90,
   },
   // los proveedores solo se enseñan: su intercambio se prueba en test/unit/accounts.test.mjs
   { mail: (m) => mail.push(m), providers: { google: {}, apple: {} } },
@@ -200,6 +203,13 @@ try {
     await narrow.goto(base + '/unirse/');
     await narrow.getByRole('main').getByRole('button').waitFor();
     await check(narrow);
+    await narrow.goto(base + '/inicio/');
+    await narrow.getByRole('contentinfo').getByRole('link', { name: locale === 'es-ES' ? 'Privacidad' : 'Privacy' }).click();
+    await narrow.waitForURL(base + '/privacidad/');
+    await narrow.getByRole('link', { name: 'privacy@example.org' }).waitFor();
+    assert.equal(await narrow.getByText(/\b90 (días|days)/).count(), 1);
+    assert.equal(await narrow.getByText('fiesta_session').count(), 1);
+    await check(narrow);
     await narrow.goto(base + '/cuenta/?new=1');
     for (const name of [modes[1], modes[0], modes[2]]) {
       await narrow.getByRole('button', { name, exact: true }).first().click();
@@ -237,6 +247,7 @@ try {
   await click('Listo, siguiente');
   await page.getByLabel('Client ID', { exact: true }).fill('mock');
   await click('Listo, siguiente');
+  assert.equal(await page.locator('#sec-spotify, main').getByRole('link', { name: 'Privacidad' }).first().evaluate((a) => a.href), base + '/privacidad/');
   const returned = page.waitForResponse(r => r.url() === base + '/panel/' && r.request().isNavigationRequest());
   await click('Conectar Spotify');
   assert.ok((await returned).ok());
@@ -290,6 +301,7 @@ try {
   await guest.getByRole('button', { name: 'Entrar en una fiesta' }).click();
   await guest.waitForURL(invite + '/');
   await guest.getByLabel('Tu nombre').fill('Pat');
+  assert.equal(await guest.getByRole('link', { name: 'Privacidad' }).evaluate((a) => a.href), base + '/privacidad/');
   assert.equal(await guest.getByLabel('PIN de la fiesta').count(), 0);
   await guest.getByRole('button', { name: 'Entrar', exact: true }).click();
   await guest.getByRole('button', { name: 'Entendido' }).click();
@@ -341,6 +353,26 @@ try {
   await guest.getByRole('link', { name: 'Entrar en otra fiesta' }).click();
   await guest.waitForURL(base + '/unirse/');
   await guest.close();
+  // quien lleva el servidor ve los totales de la noche (una fiesta y dos invitados), y solo con su clave
+  const owner = await (await browser.newContext({ locale: 'es-ES', viewport: { width: 320, height: 780 } })).newPage();
+  assert.equal((await owner.goto(base + '/estadisticas/')).status(), 401);
+  const key = owner.getByLabel('Clave del servidor');
+  await key.fill('otra-clave');
+  await owner.getByRole('button', { name: 'Ver los números' }).click();
+  await owner.getByRole('alert').filter({ hasText: 'Clave incorrecta.' }).waitFor();
+  await check(owner);
+  await key.fill('local-server-key');
+  await owner.getByRole('button', { name: 'Ver los números' }).click();
+  for (const [name, total] of [['Fiestas empezadas', 1], ['Invitados que entraron', 2], ['Canciones pedidas', 0]]) await owner.getByRole('region', { name }).getByText(String(total), { exact: true }).first().waitFor();
+  await owner.getByText('Números por día').click();
+  assert.deepEqual(await owner.locator('tbody td').allTextContents(), ['1', '2', '0']);
+  await check(owner);
+  assert.equal(new URL(owner.url()).search, '');
+  assert.equal((await owner.reload()).status(), 200);
+  await owner.setViewportSize({ width: 1440, height: 900 });
+  await owner.getByRole('region', { name: 'Fiestas empezadas' }).waitFor();
+  await check(owner);
+  await owner.context().close();
   await context.clearCookies();
   await page.goto(base + '/cuenta/');
   await click('¿Has olvidado tu contraseña?');
