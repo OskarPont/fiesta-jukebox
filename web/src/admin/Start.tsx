@@ -54,6 +54,7 @@ export function Start({ st, onPast, onProfile }: { st: any; onPast: () => void; 
         <Button type="button" className="self-start" variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>{t('admin.adjustSettingsBeforeYouStart')}</Button>
         {open && <div className="grid items-start gap-x-8 gap-y-5 lg:grid-cols-2">{rulePanels({ flat: true, v: settings, set: (k, val) => setEdits((prev) => ({ id: preset?.id, values: { ...(prev.id === preset?.id && prev.values), [k]: val } })), ios: !!st.player.isIphone, active: st.activeGuests })}</div>}
         {open && changed && <Button type="button" variant="secondary" className="self-start" onClick={() => setEdit({ settings })}>{t('admin.saveAsANewPreset')}</Button>}
+        <p className="-mb-2 text-soft">{t('admin.startHint')}</p>
         <div className="flex flex-wrap items-center gap-3"><Button type="submit" variant="song" size="lg" disabled={busy}><Play className="fill-current" aria-hidden="true" />{busy ? t('admin.starting') : t('admin.startParty')}</Button>
           {!!st.admin.parties.length && <Button type="button" variant="link" onClick={onPast}>{t('admin.viewPastParties')}</Button>}
         </div>

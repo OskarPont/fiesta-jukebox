@@ -74,6 +74,9 @@ try {
   const signIn = page.getByRole('banner').getByRole('link', { name: 'Iniciar sesión' });
   await create.waitFor();
   assert.equal(await page.getByLabel('Código de fiesta').count(), 0, 'el código va en su propia página');
+  // los pasos, en el orden en que los da el anfitrión: sin Spotify el panel no deja crear una fiesta
+  const steps = () => page.getByRole('region', { name: 'Cómo funciona' }).locator('li b').allTextContents();
+  assert.deepEqual(await steps(), ['Conecta tu Spotify Premium', 'Crea una fiesta', 'Invita a tus amigos']);
   for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await check();
@@ -164,6 +167,7 @@ try {
   for (const [width, height] of [[1440, 900], [320, 780]]) {
     await page.setViewportSize({ width, height });
     await check();
+    assert.deepEqual(await steps(), ['Conecta tu Spotify Premium', 'Crea una fiesta', 'Invita a tus amigos']);
     await page.screenshot({ path: `test/shots/account-${width}.png`, fullPage: true });
   }
   await page.goto(base + '/cuenta/');

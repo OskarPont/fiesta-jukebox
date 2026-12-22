@@ -82,11 +82,11 @@ function Home() {
         <section aria-labelledby="how" className="grid gap-6 lg:grid-cols-[1fr_2fr] lg:gap-16">
           <h2 id="how" className="poster text-4xl lg:text-6xl">{t('home.howItWorks')}</h2>
           <div>
-            <ol>{steps.map((key, i) => <li key={key} className="flex items-center gap-5 border-t py-5 first:border-0 first:pt-0">
+            <ol>{steps.map((key, i) => <li key={key} className="flex items-start gap-5 border-t py-5 first:border-0 first:pt-0">
               <span className="poster w-8 shrink-0 text-5xl text-song tabular-nums" aria-hidden="true">{i + 1}</span>
-              <span className="text-lg text-pretty lg:text-xl">{t(key)}</span>
+              <span className="min-w-0"><b className="block text-xl lg:text-2xl">{t(key)}</b>
+                <span className="mt-1 block max-w-[60ch] text-lg text-pretty text-soft">{t(`${key}Text`)}</span></span>
             </li>)}</ol>
-            <p className="border-t pt-5 text-soft">{t('home.premium')}</p>
           </div>
         </section>
       </main>

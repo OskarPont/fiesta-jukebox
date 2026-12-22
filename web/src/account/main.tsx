@@ -272,9 +272,9 @@ function App() {
       {guestView && <section aria-labelledby="how" className="grid gap-5">
         <h2 id="how" className="poster text-3xl lg:text-5xl">{t('home.howItWorks')}</h2>
         <ol className="grid gap-4">
-          {steps.map(([Icon, key]) => <li key={key} className="flex items-center gap-4">
+          {steps.map(([Icon, key]) => <li key={key} className="flex items-start gap-4">
             <span className="grid size-12 shrink-0 place-items-center rounded-full bg-raised text-song-text"><Icon className="size-6" aria-hidden="true" /></span>
-            <span className="text-lg">{t(key)}</span>
+            <span className="min-w-0"><b className="block text-lg">{t(key)}</b><span className="text-pretty text-soft">{t(`${key}Text`)}</span></span>
           </li>)}
         </ol>
         <p className="text-soft">{t('account.guest')}{' '}
