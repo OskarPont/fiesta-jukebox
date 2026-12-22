@@ -81,6 +81,7 @@ export function SpotifyWizard({ sp, initialStep, connectedId }: { sp: RelayConfi
       </>}
       {step === 2 && <>
         <p>{t('wizard.fill')}</p>
+        <p>{t('wizard.existing')}</p>
         <div className="grid min-w-0 gap-4 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div className="grid min-w-0 gap-3">
             {fields.map(({ label, value }) => <div key={label} className="border-t border-song-ink/40 pt-2">
@@ -92,7 +93,7 @@ export function SpotifyWizard({ sp, initialStep, connectedId }: { sp: RelayConfi
               </div></div>)}
             <strong>{t('wizard.exact')}</strong>
           </div>
-          <div aria-hidden="true" lang="en" className="grid min-w-0 max-md:hidden content-start gap-2 self-start rounded-lg bg-background p-3 text-sm text-foreground">
+          <div aria-hidden="true" lang="en" className="grid min-w-0 grid-cols-[minmax(0,1fr)] max-md:hidden content-start gap-2 self-start rounded-lg bg-background p-3 text-sm text-foreground">
             {fields.map(({ label, value }) => <div key={label}>{label}<div className={'truncate rounded border px-2 py-1 ' +
               (label === copied ? 'border-song bg-song text-song-ink' : 'bg-raised')}>{value}</div></div>)}
             <span>☑ {t('wizard.termsLabel')}</span><b className="w-fit rounded-full bg-song px-3 text-song-ink">{t('wizard.save')}</b>

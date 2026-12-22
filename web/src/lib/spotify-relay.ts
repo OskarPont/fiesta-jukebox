@@ -11,7 +11,7 @@ const spotifyApi = 'https://api.spotify.com/v1';
 const spotifyToken = 'https://accounts.spotify.com/api/token';
 
 interface Tokens {
-  clientId: string; accessToken: string; refreshToken: string; expiresAt: number; userName: string; product: string;
+  clientId: string; accessToken: string; refreshToken: string; expiresAt: number; userName: string;
 }
 export interface RelayConfig {
   mode: string; accounts?: boolean; clientId?: string; mock: boolean; redirectUri: string; scopes: string; apiBase: string; tokenUrl: string;
@@ -113,7 +113,7 @@ export async function finishConnect(base: string, back: (url: string) => void) {
     if (!result.refresh_token) throw new Error();
     const me = await res.json();
     save({ clientId: flow.clientId, accessToken: result.access_token, refreshToken: result.refresh_token,
-      expiresAt: Date.now() + result.expires_in * 1000, userName: me.display_name || me.id, product: me.product }, 'fiesta.spotify:' + new URL('../',dest).pathname);
+      expiresAt: Date.now() + result.expires_in * 1000, userName: me.display_name || me.id }, 'fiesta.spotify:' + new URL('../',dest).pathname);
     store.set(registrationKey, '');
     location.replace(dest.href);
   } catch (e) {

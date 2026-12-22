@@ -51,8 +51,6 @@ function RelayProfile({ sp }: { sp: RelayConfig }) {
   const [change, setChange] = useState(() => new URLSearchParams(location.search).has('spotifyError'));
   return <Panel title={t('admin.spotify')} sub={account ? t('admin.connectedAs', { name: account.userName }) : t('admin.disconnected')}>
     {account && <div className="mb-4 grid gap-3">
-      <p>{t(account.product === 'premium' ? 'wizard.premiumAccount' : 'wizard.freeAccount')}</p>
-      {account.product !== 'premium' && <p role="status">{t('wizard.warning')}</p>}
       <div className="flex flex-wrap gap-2">
         <Button variant="destructive" onClick={disconnect}><Unplug />{t('admin.disconnect')}</Button>
         <Button variant="secondary" aria-expanded={change} onClick={() => setChange(!change)}>{t('wizard.change')}</Button>

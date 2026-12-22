@@ -121,7 +121,9 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
     if (v === 'past') setPastId(null);
     setView(v);
     const id = v === 'queue' ? 'sec-queue' : v === 'guests' ? 'sec-guests' : 'main';
-    setTimeout(() => document.getElementById(id)?.focus({ preventScroll: false }), 30);
+    // una sección nueva empieza arriba, con el menú a la vista; Cola y Gente llevan a su panel
+    if (id === 'main') scrollTo(0, 0);
+    setTimeout(() => document.getElementById(id)?.focus({ preventScroll: id === 'main' }), 30);
   };
   useEffect(() => {
     const f = (e: KeyboardEvent) => {
@@ -144,10 +146,13 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
 
   if (!st?.admin) return <main className="grid min-h-dvh place-items-center text-soft" aria-busy="true">{tr('admin.loading')}</main>;
   const sp = st.admin.spotify; const ready = sp.configured && sp.connected; const ps = st.player.status;
+  // con la cuenta en este navegador, el canal con el servidor tarda un momento en abrirse: no es que falte conectar
+  const attaching = relay && !!account && !sp.connected;
+  const connecting = <p role="status" className="py-10 text-xl text-soft">{tr('admin.connectingSpotify')}</p>;
   const alerts = [...st.admin.alerts];
-  if (view !== 'profile' && account && account.product !== 'premium') alerts.push({ level: 'warn', text: tr('wizard.warning') });
   if (!online) alerts.unshift({ level: 'warn', text: tr('common.reconnecting') });
-  if (sp.connected && ps === 'no_device') alerts.push({ level: 'warn', text: st.player.isIphone ? tr('admin.iphoneAsleep') : tr('admin.missingDevice') });
+  // con un altavoz elegido, Spotify lo despierta al empezar la fiesta: antes no hay nada que avisar
+  if (sp.connected && ps === 'no_device' && (on || !(st.admin.chosenDeviceId && st.player.deviceName))) alerts.push({ level: 'warn', text: st.player.isIphone ? tr('admin.iphoneAsleep') : tr('admin.missingDevice') });
   if (sp.connected && ps === 'rate_limited') alerts.push({ level: 'warn', text: tr('admin.spotifyBusy') });
 
   const logout = async () => { try { await api('admin/logout', 'POST'); if(st.admin.accounts){ location.replace(BASE+'../../cuenta/'); return; } } catch { toast.error(tr('account.retry')); return; } onOut(''); };
@@ -176,9 +181,9 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
       </div>
 
       <main id="main" tabIndex={-1} className="mx-auto max-w-[96rem] px-4 outline-none lg:px-8">
-        {view === 'home' && !on && <Home st={st} onNew={() => go('new')} onPast={(id) => { setPastId(id); setView('past'); }} onProfile={() => go('profile')} />}
+        {view === 'home' && !on && (attaching ? connecting : <Home st={st} onNew={() => go('new')} onPast={(id) => { setPastId(id); setView('past'); }} onProfile={() => go('profile')} />)}
         {view === 'new' && !on && ready && <Start st={st} onPast={() => go('past')} onProfile={() => go('profile')} />}
-        {!ready && ((on && inLive) || view === 'new') && <Setup st={st} onSettings={() => go('profile')} />}
+        {!ready && ((on && inLive) || view === 'new') && (attaching ? connecting : <Setup st={st} onSettings={() => go('profile')} />)}
         {view === 'profile' && <Profile st={st} onLogout={logout} />}
         {on && ready && inLive && <nav aria-label={tr('admin.live')} className="mb-3 flex flex-wrap gap-2 lg:hidden">
           {([['live', tr('admin.player')], ['queue', tr('admin.queue')], ['guests', tr('admin.guests')]] as const).map(([v, label]) => <Button key={v} variant={view === v ? 'default' : 'secondary'} aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}>{label}</Button>)}

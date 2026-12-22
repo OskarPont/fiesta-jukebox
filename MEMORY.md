@@ -8,6 +8,8 @@ GitHub is the source of truth for issue and PR status. Check the latest comments
 - Public mode supports isolated host spaces (#106), browser-based Spotify access via PKCE and an SSE relay (#107), and a setup wizard (#108). Tokens stay in the host browser. Keep the personal installation compatible.
 - #109 fixed startup in public mode. #110 adapts navigation to Spotify connectivity, party history and active playback.
 
+- First end-to-end run with a real Spotify account on 2026-12-22 (#119). Spotify no longer returns `product` in GET /me, so Premium is only known from a PREMIUM_REQUIRED response. A wrong redirect URI shows a blank page with `redirect_uri: Not matching configuration` and a wrong Client ID shows `client_id: Invalid`. Neither returns to fiesta.
+
 ## Decisions and next steps
 
 The latest decision in #104 supersedes its original anonymous host proposal. Hosts need a permanent account for presets and history. Guests enter without accounts. The host opens the display from a signed-in laptop, so TV pairing was dropped (#114).

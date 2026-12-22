@@ -138,7 +138,7 @@ export function createMock({ now = Date.now, speed = 1 } = {}) {
     const q = u.searchParams;
     advance();
 
-    if (method === 'GET' && path === '/me') return new Resp(200, { id: 'mockuser', display_name: 'Anfitrión (mock)', product: 'premium' });
+    if (method === 'GET' && path === '/me') return new Resp(200, { id: 'mockuser', display_name: 'Anfitrión (mock)' });
 
     if (method === 'GET' && path === '/me/player') {
       if (!S.deviceConnected || !S.active) return new Resp(204, '');

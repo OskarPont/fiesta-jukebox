@@ -55,7 +55,7 @@ function Poster({ text, children }: { text: string; children?: ReactNode }) {
 
 const stopNote = (st: any) => {
   const status = st.party?.active && st.player?.status;
-  return status === 'rate_limited' ? tr('common.spotifyBusy') : ['host_offline', 'no_device', 'disconnected', 'not_configured', 'premium_required'].includes(status) ? tr('common.musicStopped') : '';
+  return status === 'rate_limited' ? tr('common.spotifyBusy') : status === 'host_offline' ? tr('common.hostAway') : ['no_device', 'disconnected', 'not_configured', 'premium_required'].includes(status) ? tr('common.musicStopped') : '';
 };
 
 function Stage({ st, sum }: { st: any; sum: any }) {
