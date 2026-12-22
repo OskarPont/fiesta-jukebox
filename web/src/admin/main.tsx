@@ -163,7 +163,7 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
   return (
     <div className={nav.length ? 'pb-24 lg:pb-8' : 'pb-8'}>
       <header className="mx-auto flex max-w-[96rem] items-center gap-3 px-4 py-3 lg:px-8 lg:py-5">
-        <h1 className="flex min-w-0 items-baseline gap-3"><Logo className="text-4xl" />{!newcomer && <span className="truncate font-semibold text-soft">{on ? st.party.name : tr('admin.noActiveParty')}</span>}</h1>
+        <h1 className="flex min-w-0 items-baseline gap-3">{relay ? <a href={BASE + '../../inicio/'} aria-label={tr('account.back')} {...(on && { target: '_blank', rel: 'noopener' })}><Logo className="text-4xl" /></a> : <Logo className="text-4xl" />}{!newcomer && <span className="truncate font-semibold text-soft">{on ? st.party.name : tr('admin.noActiveParty')}</span>}</h1>
         {nav.length > 0 && <nav aria-label={tr('admin.sections')} className="ml-6 hidden gap-1 lg:flex">
           {nav.map(([v, label]) => { const cur = v === view || (v === 'live' && inLive); return <Button key={v} variant={cur ? 'default' : 'ghost'} aria-current={cur ? 'page' : undefined} onClick={() => go(v)}>{label}</Button>; })}
         </nav>}

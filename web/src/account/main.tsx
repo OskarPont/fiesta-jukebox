@@ -278,7 +278,7 @@ function App() {
           </li>)}
         </ol>
         <p className="text-soft">{t('account.guest')}{' '}
-          <a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 hover:text-foreground" href={BASE + 'inicio/'}>{t('home.join')}</a></p>
+          <a className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 hover:text-foreground" href={BASE + 'unirse/'}>{t('home.join')}</a></p>
       </section>}
       </main>}
     </div>

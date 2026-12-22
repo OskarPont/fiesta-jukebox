@@ -89,7 +89,7 @@ function Stage({ st, sum }: { st: any; sum: any }) {
         <aside className="flex min-h-0 min-w-0 flex-col gap-[calc(3*var(--u))] p-[calc(4.5*var(--u))]">
           <p className="truncate text-[calc(3.2*var(--u))] font-semibold"><span className="poster mr-[calc(1.5*var(--u))] text-[calc(5.4*var(--u))]">fiesta<span className="text-song">.</span></span>{st.party.name}</p>
           <Next queue={st.queue} />
-          <Qr code={st.admin?.code} pin={st.admin?.pin} host={st.admin?.code ? st.publicHost.replace(/\/p\/[^/]+$/, '') : st.publicHost} />
+          <Qr code={st.admin?.code} pin={st.admin?.pin} host={st.admin?.code ? st.publicHost.replace(/\/p\/[^/]+$/, '/unirse') : st.publicHost} />
         </aside>
       </div>
       {sum && <Band s={sum} />}

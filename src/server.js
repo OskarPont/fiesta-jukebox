@@ -715,7 +715,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
   // ================= estaticos =================
   app.get(cfg.BASE_PATH, async (req, reply) => reply.redirect(cfg.BASE_PATH + '/'));
   // la portada para crear fiestas solo existe en el modo público (la sirve public.js)
-  for (const p of ['/cuenta', '/cuenta/', '/cuenta/index.html', '/inicio', '/inicio/', '/inicio/index.html', '/conectar', '/conectar/', '/conectar/index.html']) app.get(cfg.BASE_PATH + p, async (req, reply) => reply.code(404).type('text/plain; charset=utf-8').send('Not found'));
+  for (const p of ['/cuenta', '/cuenta/', '/cuenta/index.html', '/inicio', '/inicio/', '/inicio/index.html', '/unirse', '/unirse/', '/unirse/index.html', '/conectar', '/conectar/', '/conectar/index.html']) app.get(cfg.BASE_PATH + p, async (req, reply) => reply.code(404).type('text/plain; charset=utf-8').send('Not found'));
   await app.register(fastifyStatic, {
     root: cfg.PUBLIC_DIR,
     prefix: cfg.BASE_PATH + '/',

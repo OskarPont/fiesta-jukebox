@@ -103,7 +103,7 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
         )}
         {party && !party.active && !info.banned && (
           party.ended ? <div role="status"><p className="text-lg">{party.ended}</p>
-            <Button asChild className="mt-4"><a href={API + '../../../inicio/'}>{t('home.join')}</a></Button></div>
+            <Button asChild className="mt-4"><a href={API + '../../../unirse/'}>{t('home.join')}</a></Button></div>
             : <div className="flex items-center gap-4"><Eq playing={false} className="text-3xl text-song" /><p className="text-lg">{t('guest.noParty')}</p></div>
         )}
         <p className="mt-6 text-soft">{t('guest.joinHint')}</p>

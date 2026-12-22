@@ -64,15 +64,31 @@ try {
     });
     assert.deepEqual(out, [], 'contenido fuera de su sitio: ' + out.join(', '));
   }
-  // la portada es del invitado: el código manda y crear cuenta queda como un enlace
+  // la portada es de los dos: entrar en una fiesta u organizar una, las dos cosas a la vista
   const fits = (target) => target.evaluate((el) => el.scrollWidth <= el.clientWidth);
   const tall = (target) => target.evaluate((el) => el.getBoundingClientRect().height >= 44);
   await page.goto(base + '/');
   await page.waitForURL(base + '/inicio/');
-  const host = page.getByRole('link', { name: 'Crea una cuenta o inicia sesión' });
-  await host.waitFor();
-  assert.equal(await page.getByRole('button', { name: 'Crear una fiesta' }).count(), 0);
+  const enter = page.getByRole('main').getByRole('link', { name: 'Entrar en una fiesta' });
+  const create = page.getByRole('main').getByRole('link', { name: 'Crear una fiesta' });
+  const signIn = page.getByRole('banner').getByRole('link', { name: 'Iniciar sesión' });
+  await create.waitFor();
+  assert.equal(await page.getByLabel('Código de fiesta').count(), 0, 'el código va en su propia página');
+  for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await check();
+    for (const target of [enter, create, signIn]) {
+      assert.ok(await tall(target), 'control demasiado pequeño');
+      const box = await target.boundingBox();
+      assert.ok(box.y + box.height <= height, `hay que desplazarse para elegir a ${width} px`);
+    }
+    await page.screenshot({ path: `test/shots/home-${width}.png`, fullPage: true });
+  }
+  await enter.click();
+  await page.waitForURL(base + '/unirse/');
+  // la entrada del invitado: solo el código, y un enlace a la portada
   const join = page.getByRole('button', { name: 'Entrar en una fiesta' });
+  const host = page.getByRole('link', { name: 'Empieza aquí' });
   for (const [width, height] of [[320, 640], [390, 844], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await page.evaluate(() => document.fonts.ready);
@@ -95,24 +111,23 @@ try {
   await page.getByLabel('Código de fiesta').press('End');
   const outline = await page.getByLabel('Código de fiesta').evaluate((el) => { const c = getComputedStyle(el); return [c.outlineStyle, c.outlineWidth, c.outlineColor === getComputedStyle(el.closest('.slab')).color]; });
   assert.deepEqual(outline, ['solid', '3px', true]);
-  // si no carga la parte del anfitrión, el código sigue ahí, no se mueve y se puede reintentar
+  // la tele enseña la dirección sin la barra final
+  await page.goto(base + '/unirse');
+  await page.waitForURL(base + '/unirse/');
+  await host.click();
+  await page.waitForURL(base + '/inicio/');
+  // si no se sabe si hay cuentas, se puede entrar igual, y «Crear una fiesta» vuelve a preguntar
   const flaky = await context.newPage();
-  await flaky.setViewportSize({ width: 390, height: 844 });
-  let answer;
-  await flaky.route('**/api/access', (route) => new Promise((done) => { answer = async (ok) => { await (ok ? route.continue() : route.fulfill({ status: 500, body: '{}' })); done(); }; }));
-  const top = async () => { await flaky.evaluate(() => document.fonts.ready); return (await flaky.getByLabel('Código de fiesta').boundingBox()).y; };
+  await flaky.route('**/api/access', (route) => route.fulfill({ status: 500, body: '{}' }));
   await flaky.goto(base + '/inicio/');
-  await flaky.getByLabel('Código de fiesta').waitFor();
-  const before = await top();
-  await answer(false);
-  await flaky.getByText('No se han podido cargar las opciones para organizar una fiesta.').waitFor();
-  assert.equal(await top(), before);
+  const retry = flaky.getByRole('button', { name: 'Crear una fiesta' });
+  await retry.click();
+  await flaky.getByRole('alert').filter({ hasText: 'No se han podido cargar las opciones para organizar una fiesta.' }).waitFor();
+  await flaky.getByRole('main').getByRole('link', { name: 'Entrar en una fiesta' }).waitFor();
   await check(flaky);
-  await flaky.getByRole('button', { name: 'Reintentar' }).click();
-  await flaky.waitForTimeout(50);
-  await answer(true);
-  await flaky.getByRole('link', { name: 'Crea una cuenta o inicia sesión' }).waitFor();
-  assert.equal(await top(), before);
+  await flaky.unroute('**/api/access');
+  await retry.click();
+  await flaky.waitForURL(base + '/cuenta/');
   // un error del proveedor se enseña una vez, junto al formulario y no en una tarjeta vacía
   await flaky.addInitScript(() => {
     new MutationObserver(() => { if (document.querySelector('main h1') && !document.querySelector('main form')) sessionStorage.setItem('bare', '1'); }).observe(document, { childList: true, subtree: true });
@@ -125,7 +140,10 @@ try {
   for (const [locale, modes] of [['es-ES', ['Iniciar sesión', 'Crear cuenta', '¿Has olvidado tu contraseña?']], ['en-US', ['Sign in', 'Create account', 'Forgot your password?']]]) {
     const narrow = await (await browser.newContext({ locale, viewport: { width: 320, height: 640 } })).newPage();
     await narrow.goto(base + '/inicio/');
-    await narrow.getByRole('link', { name: /cuenta|account/ }).waitFor();
+    await narrow.getByRole('banner').getByRole('link', { name: modes[0] }).waitFor();
+    await check(narrow);
+    await narrow.goto(base + '/unirse/');
+    await narrow.getByRole('main').getByRole('button').waitFor();
     await check(narrow);
     await narrow.goto(base + '/cuenta/?new=1');
     for (const name of [modes[1], modes[0], modes[2]]) {
@@ -134,7 +152,7 @@ try {
     }
     await narrow.context().close();
   }
-  await host.click();
+  await create.click();
   await page.waitForURL(base + '/cuenta/');
   // la misma pantalla sirve para crear cuenta (abierta desde la portada) y para iniciar sesión
   const tab = (name) => page.getByRole('button', { name, exact: true, pressed: true });
@@ -187,6 +205,14 @@ try {
   await page.unroute('**/fiesta/api/parties');
   await click('Ir al panel');
   await page.waitForURL('**/panel/');
+  // desde el panel se vuelve a la portada, que ya sabe que hay sesión y lleva de vuelta
+  await page.getByRole('link', { name: 'Volver a fiesta' }).click();
+  await page.waitForURL(base + '/inicio/');
+  await page.getByRole('banner').getByRole('link', { name: 'Mi panel' }).waitFor();
+  await check();
+  assert.equal(await create.count(), 0);
+  await page.getByRole('link', { name: 'Ir a mi panel' }).click();
+  await page.waitForURL('**/panel/');
   await page.goto(base + '/cuenta/?profile=1');
   await page.getByText(email).waitFor();
   await check();
@@ -203,7 +229,7 @@ try {
   const invite = base + '/p/' + party.code;
   assert.ok((await other.request.post(invite + '/api/join', { data: { name: 'Alex' }, headers: { origin } })).ok());
   const guest = await browser.newPage({ locale: 'es-ES' });
-  await guest.goto(base + '/inicio/');
+  await guest.goto(base + '/unirse/');
   await guest.getByLabel('Código de fiesta').fill(party.code.toUpperCase());
   await guest.getByRole('button', { name: 'Entrar en una fiesta' }).click();
   await guest.waitForURL(invite + '/');
@@ -215,6 +241,7 @@ try {
   await tv.goto(workspace + 'pantalla/');
   await tv.getByText('Noche de verano').first().waitFor();
   await tv.getByText(party.code, { exact: true }).waitFor();
+  await tv.getByText(`127.0.0.1:${port}/fiesta/unirse`, { exact: true }).waitFor();
   await click('Cerrar todas las sesiones');
   await tv.getByText(/Abre esta pantalla desde el panel/).waitFor({ timeout: 12000 });
   assert.ok((await other.request.get(invite + '/api/me')).ok());
@@ -228,6 +255,8 @@ try {
   await page.waitForURL('**/panel/');
   await page.getByRole('button', { name: 'Perfil', exact: true }).first().waitFor();
   await page.locator('#sec-party').getByText(party.code, { exact: true }).waitFor();
+  // con la fiesta en marcha, el panel tiene que seguir abierto para que suene la música
+  assert.equal(await page.getByRole('link', { name: 'Volver a fiesta' }).getAttribute('target'), '_blank');
   await page.locator('#sec-party').screenshot({ path: 'test/shots/event-code.png' });
   const pending = await browser.newPage({ locale: 'es-ES' });
   await pending.goto(invite + '/');
@@ -241,7 +270,7 @@ try {
   await pending.getByRole('button', { name: 'Entrar', exact: true }).click();
   await pending.getByText('El código ha cambiado. Pide el nuevo al anfitrión.').waitFor();
   await pending.getByRole('link', { name: 'Entrar en una fiesta' }).click();
-  await pending.waitForURL(base + '/inicio/');
+  await pending.waitForURL(base + '/unirse/');
   await pending.close();
   assert.ok((await guest.request.get(invite + '/api/me')).ok());
   await guest.reload();
@@ -254,7 +283,7 @@ try {
   assert.equal(ended.status(), 410);
   await guest.getByText('Esta fiesta ha terminado.').waitFor();
   await guest.getByRole('link', { name: 'Entrar en otra fiesta' }).click();
-  await guest.waitForURL(base + '/inicio/');
+  await guest.waitForURL(base + '/unirse/');
   await guest.close();
   await context.clearCookies();
   await page.goto(base + '/cuenta/');
