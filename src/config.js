@@ -35,7 +35,10 @@ export const config = {
   // lo que la página de privacidad no puede saber por el código: con quién hablar y el plazo de registros y copias
   PRIVACY_CONTACT: (env.PRIVACY_CONTACT || '').trim(),
   PRIVACY_RETENTION_DAYS: /^\d+$/.test(env.PRIVACY_RETENTION_DAYS || '') ? Number(env.PRIVACY_RETENTION_DAYS) : 0,
+  // el código no sabe si el proxy apunta las IP: solo se dice que no cuando quien lleva el servidor lo confirma
+  PRIVACY_NO_IP_LOGS: env.PRIVACY_NO_IP_LOGS === '1',
   MAX_PARTIES: /^\d+$/.test(env.MAX_PARTIES || '') ? Number(env.MAX_PARTIES) : 200,
+  MAX_HOSTS: /^\d+$/.test(env.MAX_HOSTS || '') ? Number(env.MAX_HOSTS) : 300,
   PORT,
   BASE_PATH,
   PUBLIC_URL,

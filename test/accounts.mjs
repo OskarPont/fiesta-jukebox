@@ -14,7 +14,7 @@ const port = process.env.PW === 'webkit' ? 3289 : 3288;
 const origin = 'http://127.0.0.1:' + port;
 const base = origin + '/fiesta';
 const mail = [];
-const { app, close } = await createPublicApp(
+const { app, close, tenants, expire } = await createPublicApp(
   {
     ...config,
     BASE_PATH: '/fiesta',
@@ -207,7 +207,9 @@ try {
     await narrow.getByRole('contentinfo').getByRole('link', { name: locale === 'es-ES' ? 'Privacidad' : 'Privacy' }).click();
     await narrow.waitForURL(base + '/privacidad/');
     await narrow.getByRole('link', { name: 'privacy@example.org' }).waitFor();
-    assert.equal(await narrow.getByText(/\b90 (días|days)/).count(), 1);
+    const spanish = locale === 'es-ES';
+    for (const limit of spanish ? ['en un máximo de 90 días', 'A los 90 días de acabar la fiesta', '12 horas sin actividad', 'durante 180 días', 'sí la apunta']
+      : ['deleted within 90 days', '90 days after the party ends', '12 hours without activity', 'for 180 days', 'does record it']) assert.equal(await narrow.getByText(limit).count(), 1, limit);
     assert.equal(await narrow.getByText('fiesta_session').count(), 1);
     await check(narrow);
     await narrow.goto(base + '/cuenta/?new=1');
@@ -346,6 +348,29 @@ try {
   const archived = page.waitForResponse(workspace + 'api/admin/history/' + party.id);
   assert.ok((await context.request.post(workspace + 'api/admin/party/stop', { data: {}, headers: { origin } })).ok());
   assert.ok((await archived).ok());
+  // pasan 90 días: el historial pierde los nombres, no las canciones ni los números
+  const space = new URL(workspace).pathname.split('/').at(-2);
+  const { ctx } = tenants.get(space);
+  const old = ctx.library.getParty(party.id);
+  const played = { uri: 'spotify:track:x', artists: ['Banda'], image: null, playedAt: old.endedAt, durationMs: 180000, playLikes: 2, queueLikes: 0, partyId: party.id };
+  old.history.push({ ...played, trackId: 'x', name: 'La que pidió Nerea', addedBy: { id: 'g1', name: 'Nerea' } }, { ...played, trackId: 'y', name: 'La del anfitrión', addedBy: null, filler: 'host', playLikes: 0 });
+  const reopen = async () => {
+    await page.goto(base + '/panel/');
+    await page.getByRole('button', { name: 'Fiestas anteriores' }).last().click();
+    await page.getByRole('main').getByRole('button', { name: party.name }).click();
+  };
+  await reopen();
+  await page.getByText('Nerea', { exact: true }).first().waitFor();
+  old.endedAt -= 91 * 86400000;
+  await expire();
+  await reopen();
+  await page.getByText('Los nombres se borran a los 90 días.').waitFor();
+  assert.equal(await page.getByText('Nerea', { exact: true }).count(), 0);
+  const row = (name) => page.getByRole('listitem').filter({ hasText: name });
+  assert.doesNotMatch(await row('La que pidió Nerea').first().innerText(), /Sin pedir/);
+  assert.match(await row('La del anfitrión').first().innerText(), /Sin pedir/);
+  await check();
+  await page.screenshot({ path: new URL('./shots/' + engine.name() + '-forgotten.png', import.meta.url).pathname.replace(/^\/(\w:)/, '$1').replaceAll('%20', ' ') });
   await guest.getByText('La fiesta ha terminado. ¡Gracias por venir!').first().waitFor();
   const ended = await guest.goto(invite + '/');
   assert.equal(ended.status(), 410);
@@ -390,6 +415,17 @@ try {
   await pass('changed-browser-pass');
   await click('Guardar contraseña');
   await page.getByRole('status').waitFor();
+  // sin la carpeta de su espacio, /panel/ y /cuenta/ se mandaban la una a la otra sin fin
+  const lost = tenants.get(space);
+  tenants.delete(space);
+  await lost.app.close();
+  await fs.rm(path.join(dir, 'accounts-v1', 'parties', space), { recursive: true });
+  const recovered = await context.newPage();
+  await recovered.goto(base + '/panel/');
+  await recovered.getByRole('button', { name: 'Perfil', exact: true }).first().waitFor();
+  assert.equal(recovered.url(), base + '/panel/');
+  await recovered.close();
+  await page.getByText('Si no entras en 180 días, tu cuenta se borra sola.').waitFor();
   const dashboard = await context.newPage();
   await dashboard.goto(workspace + 'admin/');
   await dashboard.getByRole('button', { name: 'Perfil', exact: true }).first().waitFor();

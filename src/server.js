@@ -10,7 +10,7 @@ import QRCode from 'qrcode';
 import { config, assertConfig } from './config.js';
 import { DEFAULT_SETTINGS, defaultPresets } from './presets.js';
 import { Store } from './store.js';
-import { Library, selectForPlaylist, summarize } from './library.js';
+import { Library, NAMES_DAYS, selectForPlaylist, summarize } from './library.js';
 import { Party, PartyError, validateSettings } from './party.js';
 import { Spotify, SpotifyError, friendlyError } from './spotify.js';
 import { RelayHub, RelaySpotify } from './relay.js';
@@ -21,12 +21,12 @@ import {
   ADMIN_COOKIE, GUEST_COOKIE, GUEST_TTL_S, makeAdminCookie, verifyAdminCookie,
   createLimiters, cookieOpts, originAllowed,
 } from './auth.js';
-import { normQuery, LRU, randId, randToken, safeEqual } from './util.js';
+import { normQuery, LRU, logSerializers, randId, randToken, safeEqual } from './util.js';
 
-export async function createApp(cfg = config, { logger = false, newPin, relay = false, accounts, code, newEventCode, count = () => {} } = {}) {
+export async function createApp(cfg = config, { logger = false, newPin, relay = false, accounts, code, newEventCode, count = () => {}, room = () => true, now = Date.now, logStream } = {}) {
   const store = new Store(cfg.DATA_DIR).load({ spotify: !relay });
-  const party = new Party({ newPin, state: store.state, onDirty: () => store.save() });
-  const library = new Library(cfg.DATA_DIR).load();
+  const party = new Party({ newPin, now, state: store.state, onDirty: () => store.save() });
+  const library = new Library(cfg.DATA_DIR, { now }).load();
   const limiters = createLimiters();
   const searchCache = new LRU(300, 10 * 60 * 1000);
 
@@ -40,7 +40,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
   const ctx = { store, party, spotify, config: cfg, engine: null, library };
   const hub = new Hub({ ctx, hbMs: cfg.HB_MS });
   const engine = new Engine({
-    store, party, spotify,
+    store, party, spotify, now,
     onChange: (force) => hub.changed(force),
     toast: (...args) => hub.toast(...args),
     hasClients: () => hub.hasClients(),
@@ -52,7 +52,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
   const s = store.state;
 
   const app = Fastify({
-    logger: logger ? { level: process.env.LOG_LEVEL || 'warn' } : false,
+    logger: logger ? { level: process.env.LOG_LEVEL || 'warn', serializers: logSerializers, stream: logStream } : false,
     // Solo se confia en X-Forwarded-For si viene de un proxy de la lista (por defecto, redes privadas):
     // con `true` cualquiera podria falsear su IP y saltarse los limites de PIN y de login.
     trustProxy: cfg.TRUST_PROXY,
@@ -117,6 +117,12 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
   function rate(kind, key) {
     if (!limiters[kind].take(key)) fail(429, 'slow_down', 'err.slowDown');
   }
+  // En público, cada fiesta y cada cambio de código gastan un código para siempre
+  function limitCodes() {
+    if (!relay) return;
+    if (!limiters.codes.allowed('host')) fail(429, 'too_many', 'public.limit');
+    limiters.codes.hit('host');
+  }
   const changed = (force = true) => hub.changed(force);
 
   /** Guarda la fiesta (activa o recien terminada) en la biblioteca. */
@@ -128,6 +134,30 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
     if (accounts) library.flush({ strict: true });
     if (!s.party.active) s.party.archived = true;
     store.save();
+  }
+
+  /** Termina la fiesta y la pasa al historial. */
+  function endParty({ kickAll = true, endedAt } = {}) {
+    const joinedNow = s.party ? Object.values(s.guests).filter((g) => g.partyId === s.party.id).length : 0;
+    if (accounts && s.party?.code) accounts.retire(s.party.code);
+    party.stopParty({ kickAll, endedAt });
+    if (s.party) s.party.joined = Math.max(s.party.joined || 0, joinedNow);
+    try {
+      archiveCurrent();
+    } finally {
+      changed();
+      if (accounts) {
+        hub.endEvent();
+        store.flush({ strict: true });
+      } else if (kickAll) setTimeout(() => hub.drop(() => true), 800);
+    }
+  }
+  /** Aplica los plazos (#103). Solo lo llama el modo público: la instalación personal no caduca. */
+  function expire() {
+    if (party.idle) endParty({ endedAt: party.lastActivity() });
+    const before = now() - NAMES_DAYS * 86400000;
+    party.forgetGuests(before);
+    library.forgetGuests(before);
   }
 
   if (accounts && s.party) {
@@ -328,7 +358,11 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
     });
 
     await api.register(async (adm) => {
-      adm.addHook('preHandler', async (req) => needAdmin(req));
+      adm.addHook('preHandler', async (req) => {
+        needAdmin(req);
+        // el navegador del anfitrión contesta solo al servidor: eso no es que alguien haga algo
+        if (req.method !== 'GET' && !req.url.startsWith(API + '/admin/relay/')) party.hostActed();
+      });
 
       if (relay) {
         adm.get('/relay', async (req, reply) => {
@@ -406,6 +440,8 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
         if (name !== undefined && typeof name !== 'string') fail(400, 'bad_name', 'err.nameType');
         if (party.active) fail(409, 'already_active', 'err.alreadyActive');
         if (settings !== undefined) validateSettings(settings);
+        if (!room()) fail(429, 'full', 'public.full');
+        limitCodes();
         if (s.party && !s.party.archived) { archiveCurrent(); }
         const before = accounts && structuredClone(s);
         const eventCode = accounts && newEventCode();
@@ -427,24 +463,12 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
         return { party: s.party };
       });
       adm.post('/party/stop', async (req) => {
-        const kickAll = req.body?.kickAll !== false;
-        const joinedNow = s.party ? Object.values(s.guests).filter((g) => g.partyId === s.party.id).length : 0;
-        if (accounts && s.party?.code) accounts.retire(s.party.code);
-        party.stopParty({ kickAll });
-        if (s.party) s.party.joined = Math.max(s.party.joined || 0, joinedNow);
-        try {
-          archiveCurrent();
-        } finally {
-          changed();
-          if (accounts) {
-            hub.endEvent();
-            store.flush({ strict: true });
-          } else if (kickAll) setTimeout(() => hub.drop(() => true), 800);
-        }
+        endParty({ kickAll: req.body?.kickAll !== false });
         return { ok: true };
       });
       if (accounts) adm.post('/party/code', async () => {
         if (!party.active) fail(409, 'no_party', 'err.noActiveParty');
+        limitCodes();
         const next = newEventCode();
         const previous = s.party.code;
         (s.party.previousCodes ??= []).push(previous);
@@ -735,7 +759,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
 
   // limpieza periodica
   const gc = setInterval(() => {
-    limiters.search.prune(); limiters.action.prune(); limiters.adminLogin.prune(); limiters.joinFail.prune(); limiters.joinAll.prune();
+    limiters.search.prune(); limiters.action.prune(); limiters.adminLogin.prune(); limiters.joinFail.prune(); limiters.joinAll.prune(); limiters.codes.prune();
     party.pruneKnown();
   }, 5 * 60 * 1000);
   gc.unref();
@@ -745,7 +769,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
     engine.stop(); hub.close(); clearInterval(gc); store.flush(); library.flush();
   });
 
-  return { app, store, party, engine, spotify, hub, mock, ctx };
+  return { app, store, party, engine, spotify, hub, mock, ctx, expire };
 }
 
 // ---------- arranque ----------

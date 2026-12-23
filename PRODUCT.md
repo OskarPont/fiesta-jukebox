@@ -110,6 +110,16 @@ Each event gets one six-character code. The QR and copy action link to /p/{code}
 
 /privacidad/ states what public mode stores, where, for how long and who sees it. It is written from the code. Its limits live in web/src/privacy/facts.ts, and test/unit/privacy.test.mjs compares them with the server and fails when a new field or cookie is stored. Update the page in the same change that stores something new.
 
-The page can't know two things about an installation, so they are settings. PRIVACY_CONTACT is who to write to. PRIVACY_RETENTION_DAYS is the longest time that proxy logs and backups are kept. Set it only if they really are deleted by then. Without it, the page tells people to ask.
+The page can't know three things about an installation, so they are settings. PRIVACY_NO_IP_LOGS=1 says that the reverse proxy keeps no IP addresses for fiesta. PRIVACY_CONTACT is who to write to. PRIVACY_RETENTION_DAYS is the longest time that proxy logs and backups are kept. Set it only if they really are deleted by then. Without it, the page tells people to ask.
 
 Public mode counts parties started, guests who join and songs added, as three numbers per day in stats.json. Days follow TZ. Nothing else about a person or party is written there. /estadisticas/ shows the totals to whoever has ADMIN_KEY. The page and its data return 401 without it. Changing ADMIN_KEY signs that page out.
+
+## Expiry and limits
+
+Public mode applies these when it starts and every ten minutes. The personal installation never expires anything.
+
+- A party with no activity for 12 hours closes and goes to the host's history, ending at its last activity. Activity is a guest or the host doing something, or a party song playing. An open panel doesn't count, and neither does the host's own music.
+- 90 days after a party ends, who requested each song is forgotten. Songs and totals stay.
+- An account nobody signs in to for 180 days is deleted with everything in it. There is no email warning.
+
+Limits answer 429 with a message in the visitor's language: MAX_PARTIES running at once, MAX_HOSTS host spaces (about 1 MB of memory each), 200 songs in a queue, 10 new party codes per host in 10 minutes, and 40 guests per minute from one IP address. IP addresses stay in memory only.

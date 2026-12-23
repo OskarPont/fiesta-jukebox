@@ -3,9 +3,13 @@ import path from 'node:path';
 import { readJsonSafe, writeJsonAtomic } from './store.js';
 
 export const PARTIES_MAX = 40;
+export const NAMES_DAYS = 90;
 
 export const likesOf = (h, type = 'total') =>
   type === 'play' ? (h.playLikes || 0) : type === 'queue' ? (h.queueLikes || 0) : (h.playLikes || 0) + (h.queueLikes || 0);
+
+/** La misma canción sin decir quién la pidió. Sigue constando que la pidió alguien. */
+export const anonymous = (h) => (h.addedBy ? { ...h, addedBy: {} } : h);
 
 /**
  * Biblioteca persistente entre fiestas (data/library.json):
@@ -54,6 +58,14 @@ export class Library {
     if (this.data.parties.length > PARTIES_MAX) this.data.parties.length = PARTIES_MAX;
     this.save();
   }
+  /** Olvida quién pidió cada canción en las fiestas que acabaron antes de `before`. */
+  forgetGuests(before) {
+    for (const p of this.data.parties) {
+      if (!(p.endedAt < before) || !p.history.some((h) => h.addedBy?.id)) continue;
+      p.history = p.history.map(anonymous);
+      this.save();
+    }
+  }
   getParty(id) { return this.data.parties.find((p) => p.id === id) || null; }
   listParties() {
     return this.data.parties.map((p, i) => {
@@ -101,6 +113,7 @@ export function summarize(history, { name = null, startedAt = null, endedAt = nu
     songOfNight: ranked[0] ? pick(ranked[0]) : null,
     top: ranked.slice(0, 5).map(pick),
     bestDj,
+    forgotten: history.some((h) => h.addedBy && !h.addedBy.id),
   };
 }
 

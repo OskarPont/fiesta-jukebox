@@ -73,6 +73,9 @@ export class RateLimiter {
 }
 
 /** Ventana deslizante: max eventos en windowMs. */
+/** Lo que se apunta de cada petición con LOG_LEVEL=info: nada que diga quién la hizo ni qué buscaba. */
+export const logSerializers = { req: (req) => ({ method: req.method, url: req.url?.split('?')[0] }) };
+
 export class WindowLimiter {
   constructor({ max, windowMs, now = Date.now }) {
     this.max = max; this.windowMs = windowMs; this.now = now; this.m = new Map();

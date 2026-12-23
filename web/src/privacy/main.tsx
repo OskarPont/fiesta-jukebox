@@ -9,7 +9,7 @@ import { getLocale, initPage, useT } from '@/lib/i18n';
 import { FACTS } from './facts';
 
 // Página de privacidad: cuenta lo que hace el código. Los plazos salen de facts.ts y una prueba los compara con el servidor.
-interface Server { accounts: boolean; contact: string | null; retentionDays: number | null }
+interface Server { accounts: boolean; contact: string | null; retentionDays: number | null; ipLogs: boolean }
 
 const link = 'font-semibold underline underline-offset-4 hover:text-song-text';
 
@@ -29,7 +29,8 @@ function Privacy() {
   const [failed, setFailed] = useState(false);
   useEffect(() => { api<Server>('privacy').then(setServer, () => setFailed(true)); }, []);
   const accounts = server?.accounts;
-  const parties = t('privacy.host5', { n: FACTS.parties });
+  const parties = t('privacy.host5', { n: FACTS.parties, days: FACTS.namesDays });
+  const logs = server?.ipLogs ? '' : 'NoLogs';
   const cookies: [string, string, string][] = [
     ...(accounts ? [['fiesta_session', t('privacy.cookieSession'), t('privacy.days', { n: FACTS.sessionDays })]] as [string, string, string][]
       : [['fiesta_admin', t('privacy.cookieAdmin'), t('privacy.days', { n: FACTS.sessionDays })]] as [string, string, string][]),
@@ -60,13 +61,15 @@ function Privacy() {
           </section>
 
           <Section id="guests" title={t('privacy.guestTitle')}>
-            <List items={[t('privacy.guest1'), t('privacy.guest2'), t('privacy.guest3'), t('privacy.guest4'), t('privacy.guest5', { n: FACTS.parties })]} />
+            <List items={[t('privacy.guest1'), t('privacy.guest2'), t('privacy.guest3'), t('privacy.guest6', { days: FACTS.namesDays }), t('privacy.guest4', { days: FACTS.namesDays }),
+              t('privacy.guest5', { n: FACTS.parties }), t('privacy.guest7', { hours: FACTS.idleHours })]} />
           </Section>
 
           <Section id="hosts" title={t('privacy.hostTitle')}>
             {accounts
               ? <><List items={[t('privacy.host1'), t('privacy.host2'), t('privacy.host3', { days: FACTS.sessionDays, minutes: FACTS.linkMinutes }), t('privacy.host4'), parties]} />
-                <p className="text-pretty">{t('privacy.host6')}</p></>
+                <p className="text-pretty">{t('privacy.host6')}</p>
+                <p className="text-pretty">{t('privacy.host7', { days: FACTS.accountDays })}</p></>
               : <List items={[t('privacy.hostKey'), t('privacy.host4'), parties]} />}
           </Section>
 
@@ -86,8 +89,8 @@ function Privacy() {
           </Section>
 
           <Section id="server" title={t('privacy.serverTitle')}>
-            <List items={[t('privacy.server1'), t('privacy.server2'),
-              server.retentionDays ? t('privacy.server3', { n: server.retentionDays }) : t('privacy.server3Unknown')]} />
+            <List items={[t('privacy.server1'), t(`privacy.server2${logs}`),
+              server.retentionDays ? t(`privacy.server3${logs}`, { n: server.retentionDays }) : t(`privacy.server3Unknown${logs}`)]} />
           </Section>
 
           <Section id="count" title={t('privacy.countTitle')}><p className="text-pretty">{t('privacy.count')}</p></Section>

@@ -1,7 +1,8 @@
 export const MESSAGES = {
   en: {
   'public.limit': 'Too many attempts. Try again later.',
-  'public.full': 'Party capacity reached.',
+  'public.full': 'Too many parties are running right now. Try again in a while.',
+  'public.hostsFull': 'There’s no room for new hosts right now.',
   'public.another': 'Join another party',
   'public.changed': 'This code has changed. Ask the host for the new one.',
   'public.ended': 'This party has ended.',
@@ -30,6 +31,7 @@ export const MESSAGES = {
     'err.playing': 'That song is playing now.',
     'err.recent': 'That song played recently.',
     'err.queueLimit': 'You already have {limit} songs in the queue. Wait for one to play.',
+    'err.queueFull': 'The queue is full: {limit} songs. Wait for some to play.',
     'err.addCooldown': 'Wait {s}s before adding another song.',
     'err.trackGone': 'That song is no longer in the queue.',
     'err.removeFed': 'That song is up next on Spotify and can\'t be removed.',
@@ -110,7 +112,8 @@ export const MESSAGES = {
   },
   es: {
   'public.limit': 'Demasiados intentos. Inténtalo más tarde.',
-  'public.full': 'Se ha alcanzado el límite de fiestas.',
+  'public.full': 'Ahora mismo hay demasiadas fiestas en marcha. Prueba dentro de un rato.',
+  'public.hostsFull': 'Ahora mismo no caben más anfitriones.',
   'public.another': 'Entrar en otra fiesta',
   'public.changed': 'El código ha cambiado. Pide el nuevo al anfitrión.',
   'public.ended': 'Esta fiesta ha terminado.',
@@ -139,6 +142,7 @@ export const MESSAGES = {
     'err.playing': 'Esa canción está sonando ahora.',
     'err.recent': 'Esa canción sonó hace poco.',
     'err.queueLimit': 'Ya tienes {limit} canciones en cola. Espera a que suene alguna.',
+    'err.queueFull': 'La cola está llena: {limit} canciones. Espera a que suenen unas cuantas.',
     'err.addCooldown': 'Espera {s} s para añadir otra.',
     'err.trackGone': 'Esa canción ya no está en la cola.',
     'err.removeFed': 'Esa canción ya está lista en Spotify y no se puede quitar.',
