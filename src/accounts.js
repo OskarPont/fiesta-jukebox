@@ -8,6 +8,7 @@ import { cookieOpts } from './auth.js';
 import { WindowLimiter } from './util.js';
 import { reqLang, tr } from './i18n.js';
 import { installProviders } from './providers.js';
+import { installTv } from './tv.js';
 
 const secret = () => randomBytes(32).toString('base64url');
 const hash = (value) => createHash('sha256').update(value).digest('hex');
@@ -27,7 +28,7 @@ async function derive(password, salt = secret()) {
   return salt + '.' + key.toString('hex');
 }
 
-export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) {
+export function accounts(app, cfg, { mail, remove, providers, tenant = () => null, now = Date.now }) {
   const base = cfg.BASE_PATH;
   const root = base + '/api/account';
   app.addHook('onRequest', async (req, reply) => {
@@ -49,6 +50,7 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
     CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY, digest TEXT UNIQUE, uid TEXT REFERENCES users ON DELETE CASCADE, expires INTEGER, device TEXT);
     CREATE TABLE IF NOT EXISTS links(digest TEXT PRIMARY KEY, uid TEXT REFERENCES users ON DELETE CASCADE, email TEXT, kind TEXT, expires INTEGER);
     CREATE TABLE IF NOT EXISTS identities(provider TEXT, sub TEXT, uid TEXT REFERENCES users ON DELETE CASCADE, PRIMARY KEY(provider, sub), UNIQUE(uid, provider));
+    CREATE TABLE IF NOT EXISTS tvs(id TEXT PRIMARY KEY, digest TEXT UNIQUE, uid TEXT REFERENCES users ON DELETE CASCADE, linked INTEGER, expires INTEGER);
   `);
   // última vez que se entró en la cuenta; a las de antes les empieza a contar ahora
   if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'seen')) db.exec('ALTER TABLE users ADD COLUMN seen INTEGER');
@@ -77,6 +79,12 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
     run('DELETE FROM sessions WHERE expires<=?', now());
     run('DELETE FROM links WHERE expires<=?', now());
     for (const [res, sid] of streams) if (!get('SELECT 1 FROM sessions WHERE id=?', sid)) res.end();
+    tv.prune();
+  }
+  /** Cierra las sesiones de la cuenta, menos `keep`, y desvincula sus teles. */
+  function signOut(uid, keep = '') {
+    run('DELETE FROM sessions WHERE uid=? AND id<>?', uid, keep);
+    run('DELETE FROM tvs WHERE uid=?', uid);
   }
   const limits = [40, 10].map((max) => new WindowLimiter({ max, windowMs: 10 * minute, now }));
   const timer = setInterval(() => {
@@ -148,6 +156,7 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
     }
   }
   const enabled = installProviders(app, cfg, { providers, session, sign, create, get, run, emailOf });
+  const tv = installTv(app, cfg, { session, get, run, secret, hash, tenant, now });
   const methods = (uid) =>
     rows('SELECT provider FROM identities WHERE uid=?', uid).map((x) => x.provider).filter((p) => enabled.includes(p));
   app.get(root, async (req) => {
@@ -162,6 +171,7 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
             sessions: rows('SELECT id,device,expires FROM sessions WHERE uid=? ORDER BY expires DESC', u.id).map(
               (s) => ({ ...s, current: s.id === u.sid }),
             ),
+            tvs: rows('SELECT id,linked FROM tvs WHERE uid=? ORDER BY linked DESC', u.id),
           }
         : null,
     };
@@ -216,7 +226,7 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
         if (l.kind === 'email') {
           if (!u || l.uid !== u.id) return bad(401);
           run('UPDATE users SET email=? WHERE id=?', l.email, u.id);
-          run('DELETE FROM sessions WHERE uid=? AND id<>?', u.id, u.sid);
+          signOut(u.id, u.sid);
         } else {
           if (!valid(password)) return bad();
           const digest = await derive(password);
@@ -226,7 +236,7 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
             sign(req, reply, create(l.email, digest));
           } else {
             run('UPDATE users SET password=? WHERE id=?', digest, l.uid);
-            run('DELETE FROM sessions WHERE uid=?', l.uid);
+            signOut(l.uid);
             sign(req, reply, l.uid);
           }
         }
@@ -239,11 +249,11 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
           if (!session(req)) return bad(401);
           run('UPDATE users SET password=? WHERE id=?', digest, u.id);
           run('DELETE FROM links WHERE uid=?', u.id);
-          run('DELETE FROM sessions WHERE uid=? AND id<>?', u.id, u.sid);
+          signOut(u.id, u.sid);
         } else if (action === 'revoke') {
           if (typeof id !== 'string') return bad();
-          if (id === 'all') run('DELETE FROM sessions WHERE uid=?', u.id);
-          else run('DELETE FROM sessions WHERE uid=? AND id=?', u.id, id);
+          if (id === 'all') signOut(u.id);
+          else for (const table of ['sessions', 'tvs']) run(`DELETE FROM ${table} WHERE uid=? AND id=?`, u.id, id);
           if (id === 'all' || id === u.sid) logout(req, reply);
         } else if (action === 'unlink') {
           if (

@@ -1,0 +1,139 @@
+/* La tele (#114). Para navegadores de tele, que se quedan en el año en que se vendió: flexbox y poco más.
+   Nada de grid, gap, variables, min(), oklch() ni inset. Los colores los pone tv.js. */
+@font-face {
+  font-family: "Bricolage";
+  src: url("font.woff2") format("woff2");
+  font-weight: 200 800;
+  font-stretch: 75% 100%;
+}
+/* 1rem es la décima parte del alto de la pantalla: todo se mide con eso */
+html { font-size: 10vh; }
+@media (max-aspect-ratio: 10/9) { html { font-size: 9vw; } }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body, #screen { height: 100%; }
+body { overflow: hidden; font-family: "Bricolage", "Segoe UI", Roboto, Arial, sans-serif; font-weight: 400; line-height: 1.2; }
+ol, dl { list-style: none; }
+img, svg { display: block; }
+.poster { font-weight: 800; font-stretch: 75%; letter-spacing: -.008em; line-height: .95; }
+.strong { font-weight: 600; }
+.cut { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.nums { font-variant-numeric: tabular-nums; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+/* al cambiar de canción cambia el color de todo a la vez; al cargar, no */
+.ready, .ready .slab, .ready .tone, .ready .tint, .ready .soft, .ready .band, .ready .next li, .ready .eq i, .ready .track, .ready .track div, .ready #toast { transition: background-color 1.2s ease, color 1.2s ease, border-color 1.2s ease; }
+.logo { font-size: .54rem; }
+
+/* el código */
+.link { display: flex; height: 100%; }
+.link .slab { display: flex; flex: 1.65; min-width: 0; flex-direction: column; justify-content: space-between; padding: .6rem; }
+.link h1 { font-size: 1.05rem; }
+.link .code { font-size: 3.1rem; line-height: .9; }
+.link .code span { margin-left: .5rem; }
+.link .wait, .wait-host .ok { font-size: .32rem; line-height: 1.35; }
+.full .ok { display: none; }
+.link ol { display: flex; flex: 1; min-width: 0; flex-direction: column; justify-content: center; padding: .6rem; font-size: .42rem; line-height: 1.25; }
+.link li { display: flex; align-items: flex-start; margin: .32rem 0; }
+.link li b { flex: none; width: .7rem; font-size: .8rem; line-height: .75; }
+.link li svg { display: inline-block; width: .5rem; height: .5rem; vertical-align: -.1rem; }
+
+/* la fiesta */
+.party { display: flex; height: 100%; flex-direction: column; }
+.stage { display: flex; flex: 1; min-height: 0; }
+.now { display: flex; flex: 1.65; min-width: 0; flex-direction: column; justify-content: space-between; padding: .45rem; }
+.now .top { display: flex; align-items: flex-start; justify-content: space-between; }
+.cover { width: 4.4rem; height: 4.4rem; border-radius: .15rem; object-fit: cover; }
+.recap .cover { width: 2.6rem; height: 2.6rem; }
+.likes { display: flex; align-items: center; font-size: 1.1rem; }
+.likes svg { width: .9rem; height: .9rem; margin-right: .14rem; }
+.state { display: flex; align-items: center; font-size: .3rem; }
+.now h1 { margin-top: .06rem; word-wrap: break-word; }
+.now .artists { margin-top: .16rem; font-size: .42rem; }
+.now .by { font-size: .32rem; }
+.track { height: .14rem; margin-top: .24rem; overflow: hidden; border-radius: 1rem; }
+.track div { width: 100%; height: 100%; transform: scaleX(0); transform-origin: left; }
+.times { display: flex; justify-content: space-between; margin-top: .06rem; font-size: .28rem; }
+.eq { display: flex; align-items: flex-end; width: .3rem; height: .3rem; margin-right: .14rem; }
+.eq i { width: .06rem; height: 100%; margin-right: .04rem; transform: scaleY(.3); transform-origin: bottom; }
+.eq.on i { animation: eq .9s ease-in-out infinite alternate; }
+.eq.on i:nth-child(2) { animation-duration: .62s; }
+.eq.on i:nth-child(3) { animation-duration: .76s; }
+@keyframes eq { from { transform: scaleY(.25); } to { transform: scaleY(1); } }
+
+.side { display: flex; flex: 1; min-width: 0; flex-direction: column; padding: .45rem; }
+.side header { font-size: .32rem; font-weight: 600; }
+.side header .logo { margin-right: .15rem; }
+.side h2 { margin-top: .3rem; font-size: .5rem; }
+.next { flex: 1; min-height: 0; margin-top: .1rem; overflow: hidden; }
+.next li { display: flex; align-items: center; height: 1.02rem; border-bottom-width: 1px; border-bottom-style: solid; }
+.next .n { flex: none; width: .5rem; margin-right: .2rem; font-size: .7rem; text-align: center; }
+.next .what { flex: 1; min-width: 0; }
+.next .name { font-size: .35rem; font-weight: 700; font-stretch: 75%; }
+.next .who { display: flex; font-size: .26rem; }
+.next .who span:last-child { flex: none; white-space: pre; }
+.next .votes { display: flex; flex: none; align-items: center; margin-left: .2rem; font-size: .36rem; font-weight: 700; }
+.next .votes svg { width: .32rem; height: .32rem; margin-right: .06rem; }
+.empty { font-size: .32rem; }
+.more { min-height: .4rem; padding-top: .1rem; font-size: .26rem; }
+.join { display: flex; align-items: center; margin-top: .3rem; transition: transform 3s; }
+.join img { flex: none; width: 2.4rem; height: 2.4rem; margin-right: .3rem; border-radius: .12rem; background: #fff; }
+.join div { min-width: 0; }
+.join h2 { margin: 0; font-size: .38rem; }
+.join .where { margin-top: .08rem; font-size: .23rem; word-break: break-all; }
+.join .key { margin-top: .08rem; font-size: .7rem; letter-spacing: .02em; text-transform: uppercase; }
+
+/* el resumen, en una franja durante la fiesta */
+.band { display: flex; align-items: center; padding: .26rem .45rem; border-top-width: .08rem; border-top-style: solid; font-size: .22rem; }
+.band > * { flex: 1; min-width: 0; margin-right: .4rem; }
+.band > :last-child { margin-right: 0; }
+.band dl { display: flex; flex-wrap: wrap; }
+.band dl div { display: flex; width: 50%; flex-direction: row-reverse; align-items: baseline; justify-content: flex-end; }
+.band dd { margin-right: .1rem; font-size: .5rem; }
+.band h2 { font-size: .22rem; font-weight: 400; }
+.band .big { padding: .03rem 0; font-size: .38rem; }
+.top3 li { display: flex; align-items: center; font-size: .24rem; }
+.top3 li .poster { flex: none; width: .24rem; }
+.top3 li .cut { flex: 1; font-weight: 700; }
+.top3 li .nums { flex: none; margin-left: .1rem; }
+
+/* el resumen a toda pantalla, al terminar */
+.final { display: flex; height: 100%; flex-direction: column; justify-content: space-between; padding: .6rem; }
+.final header { display: flex; align-items: baseline; justify-content: space-between; }
+.final h1 { font-size: 1.2rem; }
+.final header p { font-size: .36rem; }
+.final .row { display: flex; align-items: center; }
+.final .song { display: flex; flex: 1.4; min-width: 0; align-items: center; margin-right: .6rem; }
+.final .song .cover { flex: none; width: 3.4rem; height: 3.4rem; margin-right: .4rem; }
+.final .song div, .final .dj { min-width: 0; }
+.final .dj { flex: 1; }
+.final h2 { font-size: .3rem; font-weight: 600; }
+.final .soft { color: inherit; }
+.final .title { margin-top: .1rem; font-size: .8rem; word-wrap: break-word; }
+.final .dj .title { margin-bottom: .3rem; }
+.final .artists { margin-top: .1rem; font-size: .32rem; }
+.final .top3 li { font-size: .34rem; }
+.final .top3 li .poster { width: .34rem; }
+.final dl { display: flex; padding-top: .3rem; border-top-width: .06rem; border-top-style: solid; }
+.final dl div { display: flex; flex: 1; flex-direction: column-reverse; }
+.final dt { font-size: .3rem; font-weight: 600; }
+.final dd { font-size: 1.1rem; }
+
+/* sin fiesta */
+.wait-host { display: flex; height: 100%; flex-direction: column; justify-content: space-between; padding: .6rem; }
+.wait-host .giant { font-size: 4.6rem; line-height: .85; }
+.wait-host h1 { max-width: 11em; font-size: .7rem; }
+.wait-host .ok { margin-top: .2rem; }
+
+/* avisos */
+#note, #toast { position: fixed; z-index: 2; border-radius: 2rem; font-weight: 700; }
+#note:empty, #toast:empty { display: none; }
+/* sobre la carátula: el nombre de la fiesta, la cola y el QR no se tapan nunca */
+#note { top: .2rem; left: 31%; padding: .12rem .3rem; background: #f3c34f; color: #000; font-size: .26rem; white-space: nowrap; transform: translateX(-50%); }
+#toast { top: .2rem; left: .2rem; max-width: 9rem; padding: .16rem .26rem; font-size: .24rem; }
+#note:not(:empty) ~ #toast { top: 1rem; }
+
+@media (max-aspect-ratio: 10/9) {
+  .link, .stage { flex-direction: column; }
+  .link .slab, .link ol, .now { flex: none; }
+  .link .code { font-size: 2.4rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

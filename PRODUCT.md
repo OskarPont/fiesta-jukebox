@@ -51,7 +51,8 @@ A collaborative jukebox on top of the host's own Spotify:
 - **Host:** the panel on a laptop or phone, checked now and then during the party. The rest of the time they're with people.
 - **TV:**
   - several metres away, 1080p or more, always on;
-  - hence the slight anti-burn-in motion of the QR code.
+  - hence the slight anti-burn-in motion of the QR code;
+  - either a laptop on a cable or projector, or the TV's own browser, which is often years old.
 - **Live updates over SSE:** what one guest does, everyone else sees at once.
 
 ## Capabilities and Constraints
@@ -68,7 +69,7 @@ A collaborative jukebox on top of the host's own Spotify:
   - history and the summary of the night;
   - party playlists;
   - rule presets.
-- **Three surfaces:** `/` (guests), `/admin/` (host) and `/pantalla/` (TV). Public mode adds a general front page at `/inicio/` and the code entry at `/unirse/`.
+- **Three surfaces:** `/` (guests), `/admin/` (host) and `/pantalla/` (TV). Public mode adds a general front page at `/inicio/` and the code entry at `/unirse/`. With accounts, `/tv/` is the display for a TV's own browser.
 - **Open source and self-hosted (MIT):** everyone runs it on their own server with their own Spotify.
 - **Build:** Vite builds the React and Tailwind frontend. The Node + Fastify server serves `dist`.
 
@@ -105,6 +106,14 @@ Enable this mode only behind HTTPS with authenticated SMTP (STARTTLS on port 587
 This is a fresh start in data/accounts-v1. Existing host-key spaces stay on disk outside this mode. Disabling accounts switches back to them. Back up the entire volume before switching. The account dashboard stays at /panel/. Its private API, Spotify relay and TV use a session-bound workspace path under /w/. A host who previously connected Spotify on an account workspace may need to reconnect once.
 
 Each event gets one six-character code. The QR and copy action link to /p/{code}/. The host can replace the code. The old URL stops admitting new guests. Existing guests keep their session on that URL, including on reload and restart. Treat invite URLs as private and omit them from proxy logs. Ending an event archives it, sends the farewell and closes its guest streams. Expired links return HTTP 410 with a link to the code entry at /unirse/. SQLite retains code reservations without owner details to prevent reuse, including after deletion. Personal mode remains available separately.
+
+## Linking a TV
+
+With accounts, a TV opens /tv/ and shows a six-digit code. The host types it in the panel, under "Show on a TV", while a party is on. TV browsers that open the front page go to /tv/ on their own.
+
+A linked TV only watches. It gets the party name, what is playing, the queue, the guest code and the recap, and has no access to the panel, the account or Spotify. Codes work once, last 10 minutes and are never written to disk. A link lasts 30 days from the last use. The host removes it from the account page. Closing all sessions, changing the password or email, or deleting the account removes every linked TV.
+
+The music still runs from the host's browser, so the panel has to stay open on a phone or laptop.
 
 ## Privacy and usage totals
 

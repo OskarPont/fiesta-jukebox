@@ -14,7 +14,9 @@ GitHub is the source of truth for issue and PR status. Check the latest comments
 
 ## Decisions and next steps
 
-The latest decision in #104 supersedes its original anonymous host proposal. Hosts need a permanent account for presets and history. Guests enter without accounts. The host opens the display from a signed-in laptop, so TV pairing was dropped (#114).
+The latest decision in #104 supersedes its original anonymous host proposal. Hosts need a permanent account for presets and history. Guests enter without accounts. The host opens the display from a signed-in laptop, so TV pairing was dropped at first (#114).
+
+On 2026-12-24 the owner reversed that and asked for a TV mode of its own (#114). fiesta did not work in the browser of an LG TV that identifies as Chrome 79, and the compiled pages need roughly Chrome 111. /tv/ is therefore a separate page in old JavaScript and CSS, linked with a code typed in the panel. A linked TV gets its own reduced event stream, never the host's session.
 
 1. #111 adds opt-in accounts in a fresh directory, SMTP verification, Google and configurable Apple access. A live SMTP provider and provider credentials are needed before rollout.
 2. #113 separates the account dashboard at /panel/ from event codes and QR links. The owner chose a single code without a separate PIN in account mode. Changing it keeps existing guests connected. Guest links expire at stop.
@@ -23,4 +25,4 @@ The latest decision in #104 supersedes its original anonymous host proposal. Hos
 
 The resting colour is no longer a fixed coral: the owner asked for a random hue that turns with the mouse while no music plays (#127).
 
-Other open work includes counting the current song at the end of a party (#86) and reassessing design quality (#15).
+Other open work includes reassessing design quality (#15).

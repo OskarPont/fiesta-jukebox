@@ -5,6 +5,8 @@ export const FACTS = {
   sessionDays: 30,
   guestHours: 24,
   linkMinutes: 30,
+  tvDays: 30,
+  tvMinutes: 10,
   flowMinutes: 10,
   idleHours: 12,
   namesDays: 90,

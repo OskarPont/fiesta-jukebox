@@ -20,6 +20,7 @@ import { Profile } from './Profile';
 import { Start } from './Start';
 import { Settings } from './Settings';
 import { Palette, Shortcuts } from './Palette';
+import { openScreen, TvDialog } from './Tv';
 import { act, isNewcomer, navigation, type Access, type View } from './util';
 
 // el gráfico pesa: solo se carga al abrir «La noche»
@@ -80,7 +81,7 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
   const [selection, setView] = useState<View | 'assistant'>(() => new URLSearchParams(location.search).has('spotifyError') ? 'assistant' : 'home');
   const [pastId, setPastId] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
-  const [keys, setKeys] = useState(false);
+  const [keys, setKeys] = useState(false); const [tv, setTv] = useState(false);
   const adds = useRef({ names: new Set<string>(), n: 0, at: 0 });
   const { state: st, online } = useLive({
     enabled: true, path: 'events?view=admin', probe: checkSession, onUnauthorized: () => onOut({ key: 'admin.yourSessionHasExpired' }),
@@ -171,7 +172,9 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
           {!newcomer && <Button variant="secondary" className="hidden lg:inline-flex" onClick={() => setPalette(true)} aria-keyshortcuts="Control+K"><CommandIcon aria-hidden="true" />{tr('admin.findAnAction')}<kbd className="rounded-sm bg-raised-2 px-1.5 text-sm">{tr('admin.ctrlK')}</kbd></Button>}
           <Button variant={view === 'profile' ? 'default' : 'ghost'} aria-label={tr('admin.profile')} aria-current={view === 'profile' ? 'page' : undefined} onClick={() => go('profile')}><UserRound aria-hidden="true" /><span className="hidden lg:inline">{tr('admin.profile')}</span></Button>
           {/* la pantalla de TV solo tiene sentido con una fiesta en marcha */}
-          {on && <Tip label={tr('admin.openScreen')}><Button asChild variant="ghost" size="icon"><a href={`${BASE}pantalla/`} target="_blank" rel="noopener" aria-label={tr('admin.openScreen')}><Monitor aria-hidden="true" /></a></Button></Tip>}
+          {on && (st.admin.accounts
+            ? <Tip label={tr('admin.showOnATv')}><Button variant="ghost" size="icon" onClick={() => setTv(true)} aria-label={tr('admin.showOnATv')}><Monitor aria-hidden="true" /></Button></Tip>
+            : <Tip label={tr('admin.openScreen')}><Button asChild variant="ghost" size="icon"><a href={`${BASE}pantalla/`} target="_blank" rel="noopener" aria-label={tr('admin.openScreen')}><Monitor aria-hidden="true" /></a></Button></Tip>)}
           <Tip label={tr('admin.signOut')}><Button variant="ghost" size="icon" onClick={logout} aria-label={tr('admin.signOut')}><LogOut aria-hidden="true" /></Button></Tip>
         </div>
       </header>
@@ -208,8 +211,9 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
         {nav.map(([v, label, Icon]) => <button key={v} type="button" onClick={() => { go(v); scrollTo(0, 0); }} aria-current={(view === v || v === 'live' && inLive) ? 'page' : undefined} className={cn('flex h-16 cursor-pointer flex-col items-center justify-center gap-1 text-sm font-semibold narrow', (view === v || v === 'live' && inLive) ? 'text-song-text' : 'text-soft')}><Icon className="size-6" aria-hidden="true" />{v === 'settings' ? tr('admin.settings') : label}</button>)}
       </nav>}
 
-      <Palette st={st} access={access} open={palette} onOpenChange={setPalette} onView={go} onToggle={toggle} onSkip={skip} onKeys={() => setKeys(true)} onLogout={logout} />
+      <Palette st={st} access={access} open={palette} onOpenChange={setPalette} onView={go} onToggle={toggle} onSkip={skip} onKeys={() => setKeys(true)} onTv={st.admin.accounts ? () => setTv(true) : openScreen} onLogout={logout} />
       <Shortcuts active={on} open={keys} onOpenChange={setKeys} />
+      {st.admin.accounts && <TvDialog st={st} open={tv && on} onOpenChange={setTv} />}
     </div>
   );
 }

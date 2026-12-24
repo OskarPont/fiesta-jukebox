@@ -10,6 +10,7 @@ import { NAMES_DAYS, PARTIES_MAX } from '../../src/library.js';
 import { IDLE_HOURS } from '../../src/party.js';
 import { FLOW_MINUTES } from '../../src/providers.js';
 import { Stats } from '../../src/stats.js';
+import { CODE_MINUTES, TV_DAYS } from '../../src/tv.js';
 import { FACTS } from '../../web/src/privacy/facts.ts';
 import { GUEST, HOST, IP, KEY, PARTY, filesIn, join, setup } from './public-setup.mjs';
 
@@ -94,7 +95,7 @@ test('la página de privacidad enseña los datos de esta instalación', async (t
 test('los plazos de la página de privacidad son los del servidor', () => {
   const { updated, ...facts } = FACTS;
   assert.deepEqual(facts, { parties: PARTIES_MAX, sessionDays: SESSION_DAYS, guestHours: GUEST_TTL_S / 3600, linkMinutes: LINK_MINUTES, flowMinutes: FLOW_MINUTES,
-    idleHours: IDLE_HOURS, namesDays: NAMES_DAYS, accountDays: ACCOUNT_DAYS });
+    tvDays: TV_DAYS, tvMinutes: CODE_MINUTES, idleHours: IDLE_HOURS, namesDays: NAMES_DAYS, accountDays: ACCOUNT_DAYS });
 });
 
 // Si esta prueba falla porque se guarda algo nuevo, cuéntalo también en la página de privacidad (privacy.* en i18n-dict.ts).
@@ -127,7 +128,7 @@ test('no se guarda nada que la página de privacidad no cuente', async (t) => {
   const columns = Object.fromEntries(tables.map((name) => [name, db.prepare(`PRAGMA table_info(${name})`).all().map((c) => c.name).join()]));
   db.close();
   assert.deepEqual(columns, { users: 'id,email,password,code,seen', invitations: 'code,kind', pending_delete: 'code', sessions: 'id,digest,uid,expires,device',
-    links: 'digest,uid,email,kind,expires', identities: 'provider,sub,uid' });
+    links: 'digest,uid,email,kind,expires', identities: 'provider,sub,uid', tvs: 'id,digest,uid,linked,expires' });
 
   // las cookies que pone el servidor están en la página (fiesta_oauth es de la instalación personal y fiesta_stats, de quien lleva el servidor)
   const page = await fs.readFile(new URL('../../web/src/privacy/main.tsx', import.meta.url), 'utf8');

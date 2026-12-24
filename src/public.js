@@ -12,6 +12,7 @@ import { Mutex, WindowLimiter, hmac, randPin, safeEqual } from './util.js';
 import { Stats } from './stats.js';
 import { tr, reqLang } from './i18n.js';
 import { securityHeaders } from './sse.js';
+import { isTele } from './tv.js';
 
 const STATS_COOKIE = 'fiesta_stats';
 const alphabet = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -59,7 +60,7 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
   await fs.mkdir(dir, { recursive: true, mode: 0o700 });
   const stats = new Stats(cfg.DATA_DIR, { now, onError: () => app.log.warn('Usage totals not saved. Check data directory permissions.') });
   await app.register(cookie);
-  const auth = cfg.ACCOUNTS ? accounts(app, cfg, { mail, providers, now, remove: code => lock.run(async () => {
+  const auth = cfg.ACCOUNTS ? accounts(app, cfg, { mail, providers, now, tenant: code => tenants.get(code), remove: code => lock.run(async () => {
     if (!validCode(code)) throw new Error('Invalid workspace');
     const t = tenants.get(code);
     if (t?.store.state.party?.code) auth.retire(t.store.state.party.code);
@@ -278,7 +279,8 @@ a{display:inline-block;background:#fff4ef;color:#1b0f0a;padding:1rem 1.4rem;bord
   if (auth) app.get(base + '/cuenta/', (_, reply) => reply.sendFile('cuenta/index.html', cfg.PUBLIC_DIR));
   app.get(base + '/icon.svg', (_, reply) => reply.sendFile('icon.svg', cfg.PUBLIC_DIR));
   app.get(base + '/conectar/', (_, reply) => reply.sendFile('conectar/index.html', cfg.PUBLIC_DIR));
-  app.get(base + '/inicio/', (_, reply) => reply.sendFile('inicio/index.html', cfg.PUBLIC_DIR));
+  // la portada no funciona en el navegador de una tele, y allí solo se va a poner la pantalla
+  app.get(base + '/inicio/', (req, reply) => (auth && isTele(req) ? reply.redirect(base + '/tv/') : reply.sendFile('inicio/index.html', cfg.PUBLIC_DIR)));
   app.get(base + '/unirse/', (_, reply) => reply.sendFile('unirse/index.html', cfg.PUBLIC_DIR));
   // la tele enseña esta dirección sin la barra final, y así la teclea la gente
   app.get(base + '/unirse', (_, reply) => reply.redirect(base + '/unirse/'));
