@@ -105,7 +105,8 @@ export class Party {
     this.s.history = [];
     this.s.lastGlobalControlAt = 0;
     this.pinFails = []; this.joinBlockedUntil = 0;
-    if (this.s.nowPlaying) this.s.nowPlaying.skipVotes = [];
+    // lo que ya suena no trae a esta fiesta quién lo pidió en la anterior, ni sus likes y votos
+    if (this.s.nowPlaying) Object.assign(this.s.nowPlaying, { fromQueue: null, skipVotes: [], playLikes: [], queueLikes: 0, addedAt: null });
     this.dirty();
     return this.s.party;
   }

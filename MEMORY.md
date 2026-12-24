@@ -10,7 +10,7 @@ GitHub is the source of truth for issue and PR status. Check the latest comments
 
 - First end-to-end run with a real Spotify account on 2026-12-22 (#119). Spotify no longer returns `product` in GET /me, so Premium is only known from a PREMIUM_REQUIRED response. A wrong redirect URI shows a blank page with `redirect_uri: Not matching configuration` and a wrong Client ID shows `client_id: Invalid`. Neither returns to fiesta.
 
-- #121: a party's history holds only what belongs to the party. Songs nobody requested count when they got a like or a guest did something in the last 2 hours. An open guest tab does not count as activity. Nothing is recorded without an active party.
+- #121: a party's history holds only what belongs to the party. Songs nobody requested count when they got a like or a guest did something in the last 2 hours. An open guest tab does not count as activity. Nothing is recorded without an active party. The song playing when a party ends counts like any other, if it played for over 30 seconds (#86). A new party starts with whatever is playing stripped of its requester, likes and votes.
 
 ## Decisions and next steps
 

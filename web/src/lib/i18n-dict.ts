@@ -622,7 +622,7 @@ export const es = {
   'guest.songsWithMoreVotesPlaySooner': 'Las más votadas suenan antes',
   'guest.theHostRemovedYouFromTheParty': 'El anfitrión te ha sacado de la fiesta.',
   'guest.theQueueIsClosedForNow': 'La cola está cerrada por ahora',
-  'guest.totalPlayed': { one: 'Sonaron {n} canción en total.', other: 'Sonaron {n} canciones en total.' },
+  'guest.totalPlayed': { one: 'Sonó {n} canción en total.', other: 'Sonaron {n} canciones en total.' },
   'guest.tryAgain': 'Reintentar',
   'guest.typeAtLeastTwoLetters': 'Escribe al menos dos letras.',
   'guest.searchHint': 'Busca por canción o artista.',

@@ -216,13 +216,14 @@ export class Engine {
     s.nowPlaying = np;
   }
 
-  finishTrack(prev) {
+  /** Apunta `prev` en el historial si ha sonado lo bastante. También lo usa el cierre de la fiesta con lo que esté sonando (#86). */
+  finishTrack(prev, playedAt = this.now()) {
     if (!prev) return;
     const played = Math.max(prev.maxProgress || 0, this.projected(prev));
     if (played > MIN_PLAYED_MS || prev.skipped) {
       const entry = {
         trackId: prev.trackId, uri: prev.uri, name: prev.name, artists: prev.artists, image: prev.image,
-        durationMs: prev.durationMs || 0, addedBy: prev.fromQueue?.addedBy || null, playedAt: this.now(),
+        durationMs: prev.durationMs || 0, addedBy: prev.fromQueue?.addedBy || null, playedAt,
         addedAt: prev.addedAt || null, queueLikes: prev.queueLikes || 0, playLikes: (prev.playLikes || []).length,
         filler: prev.fromQueue ? null : (prev.filler || 'host'), skipped: !!prev.skipped,
       };
