@@ -110,7 +110,7 @@ Each event gets one six-character code. The QR and copy action link to /p/{code}
 
 /privacidad/ states what public mode stores, where, for how long and who sees it. It is written from the code. Its limits live in web/src/privacy/facts.ts, and test/unit/privacy.test.mjs compares them with the server and fails when a new field or cookie is stored. Update the page in the same change that stores something new.
 
-The page can't know three things about an installation, so they are settings. PRIVACY_NO_IP_LOGS=1 says that the reverse proxy keeps no IP addresses for fiesta. PRIVACY_CONTACT is who to write to. PRIVACY_RETENTION_DAYS is the longest time that proxy logs and backups are kept. Set it only if they really are deleted by then. Without it, the page tells people to ask.
+The page can't know three things about an installation, so they are settings. PRIVACY_NO_VISIT_LOGS=1 says that the reverse proxy doesn't log normal visits, and keeps an IP address only for http:// visits and requests it blocks. In nginx, access_log off inside the /fiesta location does that. Redirects to https and blocked requests are answered before the location applies. PRIVACY_CONTACT is who to write to. PRIVACY_RETENTION_DAYS is the longest time that proxy logs and backups are kept. Set it only if they really are deleted by then. Without it, the page tells people to ask.
 
 Public mode counts parties started, guests who join and songs added, as three numbers per day in stats.json. Days follow TZ. Nothing else about a person or party is written there. /estadisticas/ shows the totals to whoever has ADMIN_KEY. The page and its data return 401 without it. Changing ADMIN_KEY signs that page out.
 
