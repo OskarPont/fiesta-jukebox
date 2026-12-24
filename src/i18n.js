@@ -1,6 +1,8 @@
 export const MESSAGES = {
   en: {
   'public.limit': 'Too many attempts. Try again later.',
+  'tv.badCode': 'That code isn’t right. Check the one on the TV now.',
+  'tv.notLinked': 'This TV isn’t linked.',
   'public.full': 'Too many parties are running right now. Try again in a while.',
   'public.hostsFull': 'There’s no room for new hosts right now.',
   'public.another': 'Join another party',
@@ -112,6 +114,8 @@ export const MESSAGES = {
   },
   es: {
   'public.limit': 'Demasiados intentos. Inténtalo más tarde.',
+  'tv.badCode': 'Ese código no vale. Mira el que sale ahora en la tele.',
+  'tv.notLinked': 'Esta tele no está vinculada.',
   'public.full': 'Ahora mismo hay demasiadas fiestas en marcha. Prueba dentro de un rato.',
   'public.hostsFull': 'Ahora mismo no caben más anfitriones.',
   'public.another': 'Entrar en otra fiesta',

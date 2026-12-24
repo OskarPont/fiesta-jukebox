@@ -320,8 +320,55 @@ try {
   await tv.getByText('Noche de verano').first().waitFor();
   await tv.getByText(party.code, { exact: true }).waitFor();
   await tv.getByText(`127.0.0.1:${port}/fiesta/unirse`, { exact: true }).waitFor();
+  // la tele de verdad: su navegador va directo a su página, y se une con el código que enseña
+  const room = await browser.newContext({ locale: 'es-ES', viewport: { width: 1280, height: 720 }, userAgent: 'Mozilla/5.0 (Linux; NetCast; U) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Safari/537.36 SmartTV/10.0 Colt/2.0' });
+  const tele = await room.newPage();
+  tele.on('pageerror', (e) => errors.push('tele: ' + e.message));
+  async function checkTele(name) {
+    await tele.evaluate(() => document.fonts.ready);
+    await tele.waitForTimeout(1500); // el color final
+    assert.deepEqual((await new AxeBuilder({ page: tele }).analyze()).violations.map((v) => v.id), [], name);
+    assert.deepEqual(await tele.evaluate(() => [...document.querySelectorAll('#screen *')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 1 && (r.right > innerWidth + 1 || r.bottom > innerHeight + 1); }).map((el) => el.className)), [], name + ': algo se sale');
+    await tele.screenshot({ path: `test/shots/${engine.name()}-tele-${name}.png` });
+  }
+  const teleCode = async () => { await tele.locator('.code').waitFor({ timeout: 12000 }); return (await tele.locator('.code').textContent()).replace(/\D/g, ''); };
+  await tele.goto(base);
+  await tele.waitForURL(base + '/tv/');
+  const digits = await teleCode();
+  assert.match(digits, /^\d{6}$/);
+  await tele.getByRole('heading', { name: 'Pon fiesta en esta tele' }).waitFor();
+  await checkTele('codigo');
+  const showOnTv = (target) => target.getByRole('button', { name: 'Ver en la tele' }).click();
+  const field = (target) => target.getByLabel('Código que sale en la tele');
+  await showOnTv(second);
+  await second.getByText(`127.0.0.1:${port}/fiesta/tv`, { exact: true }).waitFor();
+  await field(second).fill(digits === '000000' ? '111111' : '000000');
+  await second.getByRole('button', { name: 'Vincular tele' }).click();
+  await second.getByRole('alert').filter({ hasText: 'Ese código no vale.' }).waitFor();
+  await field(second).fill(digits.slice(0, 3) + ' ' + digits.slice(3));
+  await field(second).press('Enter');
+  await second.getByRole('status').filter({ hasText: 'Tele vinculada.' }).waitFor();
+  await tele.getByText('Noche de verano').waitFor({ timeout: 12000 });
+  await tele.getByText(party.code, { exact: true }).waitFor();
+  await tele.getByText(`127.0.0.1:${port}/fiesta/unirse`, { exact: true }).waitFor();
+  assert.ok(await tele.getByAltText('Código QR para entrar a la fiesta').evaluate((img) => img.decode().then(() => img.naturalWidth > 0)));
+  // aquí nadie tiene Spotify abierto, y la tele lo dice
+  await tele.getByRole('status').filter({ hasText: 'El anfitrión ha cerrado fiesta.' }).waitFor();
+  await checkTele('ausente');
+  await post('admin/summary/show', { on: true });
+  await tele.getByRole('heading', { name: 'DJ de la noche' }).waitFor();
+  await checkTele('resumen');
+  await post('admin/summary/show', { on: false });
+  // al recargar sigue vinculada
+  await tele.reload();
+  await tele.getByText('Noche de verano').waitFor();
+  await page.reload();
+  await page.getByRole('listitem').or(page.getByText('Solo ve la pantalla.')).first().waitFor();
+  await page.getByRole('button', { name: 'Desvincular' }).waitFor();
+  await check();
   await click('Cerrar todas las sesiones');
   await tv.getByText(/Abre esta pantalla desde el panel/).waitFor({ timeout: 12000 });
+  assert.notEqual(await teleCode(), digits, 'la tele también se desvincula');
   assert.ok((await other.request.get(invite + '/api/me')).ok());
   await second.waitForURL(base + '/cuenta/', { timeout: 12000 });
   await second.getByText('Crear cuenta').waitFor();
@@ -336,6 +383,23 @@ try {
   // con la fiesta en marcha, el panel tiene que seguir abierto para que suene la música
   assert.equal(await page.getByRole('link', { name: 'Volver a fiesta' }).getAttribute('target'), '_blank');
   await page.locator('#sec-party').screenshot({ path: 'test/shots/event-code.png' });
+  // desde un móvil estrecho el diálogo cabe, y la tele vuelve
+  await showOnTv(page);
+  await field(page).waitFor();
+  await check();
+  await page.screenshot({ path: `test/shots/${engine.name()}-tv-dialog.png` });
+  await field(page).fill(await teleCode());
+  await page.getByRole('button', { name: 'Vincular tele' }).click();
+  await page.getByRole('status').filter({ hasText: 'Tele vinculada.' }).waitFor();
+  await tele.getByText('Noche de verano').waitFor({ timeout: 12000 });
+  await page.keyboard.press('Escape');
+  // con el panel abierto y Spotify conectado, lo que piden los invitados sale en la tele
+  const [song] = (await (await guest.request.get(invite + '/api/search?q=playa')).json()).results;
+  assert.ok((await guest.request.post(invite + '/api/queue', { data: { uri: song.uri }, headers: { origin } })).ok());
+  await tele.getByText(song.name).first().waitFor({ timeout: 12000 });
+  await tele.getByText(/Pat/).first().waitFor();
+  await tele.waitForFunction(() => !document.getElementById('note').textContent);
+  await checkTele('fiesta');
   const pending = await browser.newPage({ locale: 'es-ES' });
   await pending.goto(invite + '/');
   await pending.getByLabel('Tu nombre').fill('Rita');
@@ -356,6 +420,18 @@ try {
   const archived = page.waitForResponse(workspace + 'api/admin/history/' + party.id);
   assert.ok((await context.request.post(workspace + 'api/admin/party/stop', { data: {}, headers: { origin } })).ok());
   assert.ok((await archived).ok());
+  // sin fiesta la tele espera, enseña la siguiente ella sola, y se quita desde la cuenta
+  await tele.getByRole('heading', { name: 'Esperando a que empiece la fiesta…' }).waitFor();
+  assert.equal(await tele.locator('#toast').textContent(), '', 'un aviso de la fiesta anterior se queda en la tele');
+  await checkTele('espera');
+  const following = await (await context.request.post(workspace + 'api/admin/party/start', { data: { name: 'La siguiente' }, headers: { origin } })).json();
+  await tele.getByText(following.party.code, { exact: true }).waitFor();
+  assert.ok((await context.request.post(workspace + 'api/admin/party/stop', { data: {}, headers: { origin } })).ok());
+  await page.goto(base + '/cuenta/?profile=1');
+  await page.getByRole('button', { name: 'Desvincular' }).click();
+  await teleCode();
+  assert.equal(await page.getByRole('button', { name: 'Desvincular' }).count(), 0);
+  await room.close();
   // pasan 90 días: el historial pierde los nombres, no las canciones ni los números
   const space = new URL(workspace).pathname.split('/').at(-2);
   const { ctx } = tenants.get(space);
@@ -386,7 +462,7 @@ try {
   await guest.getByRole('link', { name: 'Entrar en otra fiesta' }).click();
   await guest.waitForURL(base + '/unirse/');
   await guest.close();
-  // quien lleva el servidor ve los totales de la noche (una fiesta y dos invitados), y solo con su clave
+  // quien lleva el servidor ve los totales de la noche (dos fiestas, dos invitados y una canción), y solo con su clave
   const owner = await (await browser.newContext({ locale: 'es-ES', viewport: { width: 320, height: 780 } })).newPage();
   assert.equal((await owner.goto(base + '/estadisticas/')).status(), 401);
   const key = owner.getByLabel('Clave del servidor');
@@ -396,9 +472,9 @@ try {
   await check(owner);
   await key.fill('local-server-key');
   await owner.getByRole('button', { name: 'Ver los números' }).click();
-  for (const [name, total] of [['Fiestas empezadas', 1], ['Invitados que entraron', 2], ['Canciones pedidas', 0]]) await owner.getByRole('region', { name }).getByText(String(total), { exact: true }).first().waitFor();
+  for (const [name, total] of [['Fiestas empezadas', 2], ['Invitados que entraron', 2], ['Canciones pedidas', 1]]) await owner.getByRole('region', { name }).getByText(String(total), { exact: true }).first().waitFor();
   await owner.getByText('Números por día').click();
-  assert.deepEqual(await owner.locator('tbody td').allTextContents(), ['1', '2', '0']);
+  assert.deepEqual(await owner.locator('tbody td').allTextContents(), ['2', '2', '1']);
   await check(owner);
   assert.equal(new URL(owner.url()).search, '');
   assert.equal((await owner.reload()).status(), 200);

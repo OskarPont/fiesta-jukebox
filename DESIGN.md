@@ -17,6 +17,11 @@
   - "Add a song" stays under your thumb, and search takes the whole screen.
   - Targets are 44 px or larger.
 - **TV:** everything is sized in `--u`, which works in landscape and portrait.
+- **TV browser (`web/public/tv/`):**
+  - the same look, written by hand for browsers from about 2019 and copied to `dist` without compiling;
+  - ES5 and no `oklch`, `clamp`, `gap` in flex, `aspect-ratio`, `inset` or `:is`; `test/unit/tv.test.mjs` fails if one slips in;
+  - sized in `rem` against the viewport, with colours computed to hex in `tv.js`;
+  - nothing covers the queue, the QR code or the party name.
 - **Host panel:**
   - three views: Live, The night and Party settings;
   - Ctrl K for any action;

@@ -34,7 +34,7 @@ function Privacy() {
     ...(accounts ? [['fiesta_session', t('privacy.cookieSession'), t('privacy.days', { n: FACTS.sessionDays })]] as [string, string, string][]
       : [['fiesta_admin', t('privacy.cookieAdmin'), t('privacy.days', { n: FACTS.sessionDays })]] as [string, string, string][]),
     ['fiesta_guest', t('privacy.cookieGuest'), t('privacy.hours', { n: FACTS.guestHours })],
-    ...(accounts ? [['fiesta_flow_…', t('privacy.cookieFlow'), t('privacy.minutes', { n: FACTS.flowMinutes })]] as [string, string, string][] : []),
+    ...(accounts ? [['fiesta_tv', t('privacy.cookieTv'), t('privacy.days', { n: FACTS.tvDays })], ['fiesta_flow_…', t('privacy.cookieFlow'), t('privacy.minutes', { n: FACTS.flowMinutes })]] as [string, string, string][] : []),
   ];
   const contact = server?.contact;
   const href = contact && (/^https:\/\//.test(contact) ? contact : /^[^\s@]+@[^\s@]+$/.test(contact) ? 'mailto:' + contact : null);
@@ -66,7 +66,7 @@ function Privacy() {
 
           <Section id="hosts" title={t('privacy.hostTitle')}>
             {accounts
-              ? <><List items={[t('privacy.host1'), t('privacy.host2'), t('privacy.host3', { days: FACTS.sessionDays, minutes: FACTS.linkMinutes }), t('privacy.host4'), parties]} />
+              ? <><List items={[t('privacy.host1'), t('privacy.host2'), t('privacy.host3', { days: FACTS.sessionDays, minutes: FACTS.linkMinutes }), t('privacy.hostTv', { days: FACTS.tvDays, minutes: FACTS.tvMinutes }), t('privacy.host4'), parties]} />
                 <p className="text-pretty">{t('privacy.host6')}</p>
                 <p className="text-pretty">{t('privacy.host7', { days: FACTS.accountDays })}</p></>
               : <List items={[t('privacy.hostKey'), t('privacy.host4'), parties]} />}

@@ -46,9 +46,11 @@ export async function setup(t, extra = {}) {
       spotify.relay.answer(rpc.id, { status: res.status, body: await res.text() });
     });
   }
-  return { call, ok, cookieOf, host, attach, logs, pages, restart: start, stop: () => service.close(), tenant: (code) => service.tenants.get(code),
+  return { call, ok, cookieOf, host, attach, logs, pages, restart: start, listen: async () => (await service.app.listen({ host: '127.0.0.1', port: 0 })) + '/f/', stop: () => service.close(), tenant: (code) => service.tenants.get(code),
     /** Pasan `hours` horas y se aplican los plazos, como hace el servidor cada diez minutos. */
-    later: async (hours) => { clock += hours * 3600000; await service.expire(); }, data: path.join(data, 'accounts-v1') };
+    later: async (hours) => { clock += hours * 3600000; await service.expire(); },
+    /** Pasan `hours` horas y todavía no ha tocado limpiar: lo caducado tiene que dejar de valer igual. */
+    skip: (hours) => { clock += hours * 3600000; }, data: path.join(data, 'accounts-v1') };
 }
 export async function join(s, invite, name = GUEST) {
   const cookie = s.cookieOf(await s.ok(`p/${invite}/api/join`, { name }));

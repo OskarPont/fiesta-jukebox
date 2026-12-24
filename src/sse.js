@@ -122,7 +122,24 @@ function hashOf(common) {
   return crypto.createHash('md5').update(json).digest('hex');
 }
 
+/** Lo que ve una tele vinculada (#114): lo mismo que se enseña en la sala, y nada más. */
+function forTv({ party, nowPlaying: np, queue, player, timeScale, publicHost, admin }) {
+  const quiet = player.status === 'no_device' && !queue.length && !np;
+  return {
+    serverNow: Date.now(), party, timeScale, publicHost,
+    status: quiet ? 'idle' : player.status,
+    code: admin.code,
+    nowPlaying: np && {
+      trackId: np.trackId, name: np.name, artists: np.artists, image: np.image, durationMs: np.durationMs,
+      progressMs: np.progressMs, isPlaying: np.isPlaying, at: np.at, by: np.fromQueue?.addedBy?.name ?? null, likes: np.playLikes.length,
+    },
+    queue: queue.map((q) => ({ name: q.name, artists: q.artists, by: q.addedBy.name, votes: q.votes.length, fed: !!q.fed, pinned: !!q.pinned })),
+    summary: admin.showSummary ? admin.summary : null,
+  };
+}
+
 export function forViewer(common, viewer, ctx) {
+  if (viewer.isTv) return forTv(common);
   const { party } = ctx;
   const guest = viewer.guestToken ? party.getGuest(viewer.guestToken) : null;
   const gid = guest?.id || null;
@@ -269,7 +286,7 @@ export class Hub {
 
   endEvent() {
     for (const c of [...this.clients]) {
-      if (c.isAdmin) continue;
+      if (c.isAdmin || c.isTv) continue; // la tele se queda esperando la siguiente
       this.sendState(c, buildCommon(this.ctx, c.lang));
       this.remove(c);
     }
@@ -278,7 +295,7 @@ export class Hub {
   /** Cierra conexiones de invitados (expulsion). pred(client) => bool */
   drop(pred) {
     for (const c of [...this.clients]) {
-      if (c.isAdmin || !pred(c)) continue;
+      if (c.isAdmin || c.isTv || !pred(c)) continue;
       this.write(c, 'event: kicked\ndata: {}\n\n');
       this.remove(c);
     }

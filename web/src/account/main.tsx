@@ -17,6 +17,7 @@ interface Account {
     password: boolean;
     identities: string[];
     sessions: { id: string; device: string; expires: number; current: boolean }[];
+    tvs: { id: string; linked: number }[];
   };
 }
 
@@ -216,6 +217,17 @@ function App() {
                 </div>
                 <Button variant="secondary" disabled={busy} onClick={() => submit('revoke', { id: s.id })}>
                   {t('account.revoke')}
+                </Button>
+              </div>
+            ))}
+            {u.tvs.map((tv) => (
+              <div key={tv.id} className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  {t('account.tv')}
+                  <p className="text-sm text-soft">{t('account.tvSince', { date: new Date(tv.linked).toLocaleDateString(lang) })}</p>
+                </div>
+                <Button variant="secondary" disabled={busy} onClick={() => submit('revoke', { id: tv.id })}>
+                  {t('account.tvUnlink')}
                 </Button>
               </div>
             ))}

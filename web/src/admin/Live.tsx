@@ -56,8 +56,8 @@ export function Player({ st, onToggle, onSkip }: { st: any; onToggle: () => void
       <h2 className="poster mt-1 text-5xl break-words">{np ? np.name : t('admin.nothingPlaying')}</h2>
       {np && <><p className="mt-1.5 text-lg font-semibold">{artists(np.artists)}</p><p>{np.fromQueue ? t('common.requestedBy', { name: np.fromQueue.addedBy.name }) : t('common.hostPlaylist')}</p><div className="mt-4"><Progress np={np} scale={st.timeScale} /></div></>}
       <div className="mt-4 flex gap-3">
-        <Button variant="ink" size="lg" className="flex-1" onClick={onToggle} aria-keyshortcuts="Space">{np?.isPlaying ? <Pause className="fill-current" aria-hidden="true" /> : <Play className="fill-current" aria-hidden="true" />}{np?.isPlaying ? t('common.pause') : t('common.resume')}</Button>
-        <Button variant="inkline" size="lg" className="flex-1" onClick={onSkip} aria-keyshortcuts="N"><SkipForward className="fill-current" aria-hidden="true" />{t('common.skip')}</Button>
+        <Button variant="ink" size="lg" className="flex-1 max-[22rem]:px-4" onClick={onToggle} aria-keyshortcuts="Space">{np?.isPlaying ? <Pause className="fill-current" aria-hidden="true" /> : <Play className="fill-current" aria-hidden="true" />}{np?.isPlaying ? t('common.pause') : t('common.resume')}</Button>
+        <Button variant="inkline" size="lg" className="flex-1 max-[22rem]:px-4" onClick={onSkip} aria-keyshortcuts="N"><SkipForward className="fill-current" aria-hidden="true" />{t('common.skip')}</Button>
       </div>
       <div className="mt-3 flex items-center gap-3 [&_[data-slot=slider-range]]:bg-song-ink [&_[data-slot=slider-thumb]]:border-song-ink [&_[data-slot=slider-thumb]]:bg-song-ink [&_[data-slot=slider-track]]:bg-song-ink/25">
         {noVol ? <VolumeX className="size-6 shrink-0" aria-hidden="true" /> : <Volume2 className="size-6 shrink-0" aria-hidden="true" />}
