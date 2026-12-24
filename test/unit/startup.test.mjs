@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -17,7 +18,11 @@ async function boot(mode, port) {
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   let out = ''; child.stdout.on('data', (d) => { out += d; }); child.stderr.on('data', (d) => { out += d; });
-  const stop = () => { child.kill(); fs.rmSync(data, { recursive: true, force: true }); };
+  // al cerrarse guarda por última vez: hasta que no sale, su carpeta no se puede borrar
+  const stop = async () => {
+    if (child.exitCode === null && child.signalCode === null) { child.kill(); await once(child, 'exit', { signal: AbortSignal.timeout(10000) }); }
+    fs.rmSync(data, { recursive: true, force: true });
+  };
   try {
     for (let i = 0; i < 100; i++) {
       if (child.exitCode !== null) throw new Error(`el servidor salió (${child.exitCode}): ${out}`);
@@ -26,7 +31,7 @@ async function boot(mode, port) {
       await new Promise((s) => setTimeout(s, 100));
     }
     throw new Error('el servidor no respondió: ' + out);
-  } catch (e) { stop(); throw e; }
+  } catch (e) { await stop(); throw e; }
 }
 
 test('node src/server.js arranca en modo público (/api/health y búsqueda de códigos)', async () => {
@@ -37,10 +42,10 @@ test('node src/server.js arranca en modo público (/api/health y búsqueda de c�
     assert.equal(r.status, 404);
     assert.equal((await r.json()).error, 'no_party');
     assert.doesNotMatch(s.out(), /unsettled top-level await/);
-  } finally { s.stop(); }
+  } finally { await s.stop(); }
 });
 
 test('node src/server.js arranca en modo personal', async () => {
   const s = await boot('personal', 3292);
-  try { assert.equal((await fetch('http://127.0.0.1:3292/fiesta/api/party')).status, 200); } finally { s.stop(); }
+  try { assert.equal((await fetch('http://127.0.0.1:3292/fiesta/api/party')).status, 200); } finally { await s.stop(); }
 });
