@@ -86,9 +86,9 @@ test('la página de privacidad enseña los datos de esta instalación', async (t
   const s = await setup(t);
   assert.equal((await s.ok('privacidad/')).body, '<!doctype html>privacidad');
   assert.equal((await s.call('privacidad')).headers.location, '/f/privacidad/');
-  assert.deepEqual((await s.ok('api/privacy')).json(), { accounts: true, contact: null, retentionDays: null, ipLogs: true });
-  await s.restart({ PRIVACY_CONTACT: 'hola@example.org', PRIVACY_RETENTION_DAYS: 90, PRIVACY_NO_IP_LOGS: true });
-  assert.deepEqual((await s.ok('api/privacy')).json(), { accounts: true, contact: 'hola@example.org', retentionDays: 90, ipLogs: false });
+  assert.deepEqual((await s.ok('api/privacy')).json(), { accounts: true, contact: null, retentionDays: null, visitLogs: true });
+  await s.restart({ PRIVACY_CONTACT: 'hola@example.org', PRIVACY_RETENTION_DAYS: 90, PRIVACY_NO_VISIT_LOGS: true });
+  assert.deepEqual((await s.ok('api/privacy')).json(), { accounts: true, contact: 'hola@example.org', retentionDays: 90, visitLogs: false });
 });
 
 test('los plazos de la página de privacidad son los del servidor', () => {

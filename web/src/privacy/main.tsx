@@ -9,7 +9,7 @@ import { getLocale, initPage, useT } from '@/lib/i18n';
 import { FACTS } from './facts';
 
 // Página de privacidad: cuenta lo que hace el código. Los plazos salen de facts.ts y una prueba los compara con el servidor.
-interface Server { accounts: boolean; contact: string | null; retentionDays: number | null; ipLogs: boolean }
+interface Server { accounts: boolean; contact: string | null; retentionDays: number | null; visitLogs: boolean }
 
 const link = 'font-semibold underline underline-offset-4 hover:text-song-text';
 
@@ -30,7 +30,6 @@ function Privacy() {
   useEffect(() => { api<Server>('privacy').then(setServer, () => setFailed(true)); }, []);
   const accounts = server?.accounts;
   const parties = t('privacy.host5', { n: FACTS.parties, days: FACTS.namesDays });
-  const logs = server?.ipLogs ? '' : 'NoLogs';
   const cookies: [string, string, string][] = [
     ...(accounts ? [['fiesta_session', t('privacy.cookieSession'), t('privacy.days', { n: FACTS.sessionDays })]] as [string, string, string][]
       : [['fiesta_admin', t('privacy.cookieAdmin'), t('privacy.days', { n: FACTS.sessionDays })]] as [string, string, string][]),
@@ -89,8 +88,8 @@ function Privacy() {
           </Section>
 
           <Section id="server" title={t('privacy.serverTitle')}>
-            <List items={[t('privacy.server1'), t(`privacy.server2${logs}`),
-              server.retentionDays ? t(`privacy.server3${logs}`, { n: server.retentionDays }) : t(`privacy.server3Unknown${logs}`)]} />
+            <List items={[t('privacy.server1'), t(server.visitLogs ? 'privacy.server2' : 'privacy.server2NoVisits'),
+              server.retentionDays ? t('privacy.server3', { n: server.retentionDays }) : t('privacy.server3Unknown')]} />
           </Section>
 
           <Section id="count" title={t('privacy.countTitle')}><p className="text-pretty">{t('privacy.count')}</p></Section>

@@ -255,7 +255,7 @@ a{display:inline-block;background:#fff4ef;color:#1b0f0a;padding:1rem 1.4rem;bord
   }
   await app.register(files, { root: path.join(cfg.PUBLIC_DIR, 'assets'), prefix: base + '/assets/' });
   app.get(base + '/api/access', async (req) => ({ accounts: !!auth, signedIn: !!auth?.session(req) }));
-  app.get(base + '/api/privacy', async () => ({ accounts: !!auth, contact: cfg.PRIVACY_CONTACT || null, retentionDays: cfg.PRIVACY_RETENTION_DAYS || null, ipLogs: !cfg.PRIVACY_NO_IP_LOGS }));
+  app.get(base + '/api/privacy', async () => ({ accounts: !!auth, contact: cfg.PRIVACY_CONTACT || null, retentionDays: cfg.PRIVACY_RETENTION_DAYS || null, visitLogs: !cfg.PRIVACY_NO_VISIT_LOGS }));
 
   // Estadísticas: solo para quien tiene la clave del servidor. Cambiar la clave cierra las sesiones abiertas.
   const statsSecret = hmac(cfg.COOKIE_SECRET, 'stats:' + cfg.ADMIN_KEY);

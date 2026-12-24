@@ -212,6 +212,14 @@ try {
       : ['deleted within 90 days', '90 days after the party ends', '12 hours without activity', 'for 180 days', 'does record it']) assert.equal(await narrow.getByText(limit).count(), 1, limit);
     assert.equal(await narrow.getByText('fiesta_session').count(), 1);
     await check(narrow);
+    // con un proxy que no apunta las visitas normales, la página lo dice y mantiene el plazo de esos registros
+    await narrow.route('**/api/privacy', async (route) => { const response = await route.fetch(); await route.fulfill({ response, json: { ...await response.json(), visitLogs: false } }); });
+    await narrow.reload();
+    await narrow.getByText(spanish ? 'solo la apunta, junto con la página y el navegador, si entras con http://' : 'only if you use http:// instead of https://').waitFor();
+    assert.equal(await narrow.getByText(spanish ? 'en un máximo de 90 días' : 'deleted within 90 days').count(), 1);
+    assert.equal(await narrow.getByText(spanish ? 'sí la apunta' : 'does record it').count(), 0);
+    await check(narrow);
+    await narrow.unroute('**/api/privacy');
     await narrow.goto(base + '/cuenta/?new=1');
     for (const name of [modes[1], modes[0], modes[2]]) {
       await narrow.getByRole('button', { name, exact: true }).first().click();
