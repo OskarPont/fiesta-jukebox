@@ -140,6 +140,7 @@ export async function createApp(cfg = config, { logger = false, newPin, relay = 
   function endParty({ kickAll = true, endedAt } = {}) {
     const joinedNow = s.party ? Object.values(s.guests).filter((g) => g.partyId === s.party.id).length : 0;
     if (accounts && s.party?.code) accounts.retire(s.party.code);
+    engine.finishTrack(s.nowPlaying, endedAt);      // antes de cerrar: después ya no se apunta nada
     party.stopParty({ kickAll, endedAt });
     if (s.party) s.party.joined = Math.max(s.party.joined || 0, joinedNow);
     try {
