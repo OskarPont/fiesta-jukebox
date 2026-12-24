@@ -112,7 +112,7 @@ function adminExtras({ store, party, library }) {
 
 export const adminHist = (h) => ({
   trackId: h.trackId, name: h.name, artists: h.artists, image: h.image,
-  addedBy: h.addedBy ? h.addedBy.name : null, playedAt: h.playedAt, addedAt: h.addedAt || null,
+  addedBy: h.addedBy?.name ?? null, playedAt: h.playedAt, addedAt: h.addedAt || null,
   queueLikes: h.queueLikes || 0, playLikes: h.playLikes || 0, filler: h.addedBy ? null : (h.filler || 'host'), skipped: !!h.skipped,
 });
 

@@ -24,6 +24,7 @@ export function createLimiters(now = Date.now) {
     adminLogin: new WindowLimiter({ max: 5, windowMs: 60000, now }),
     joinFail: new WindowLimiter({ max: 5, windowMs: 60000, now }),
     joinAll: new WindowLimiter({ max: 40, windowMs: 60000, now }),
+    codes: new WindowLimiter({ max: 10, windowMs: 600000, now }),
     search: new RateLimiter({ rate: 1, burst: 5, now }),
     action: new RateLimiter({ rate: 1, burst: 4, now }),
   };

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { BASE, api, ApiError } from '@/lib/api';
 import { initPage, useT } from '@/lib/i18n';
+import { FACTS } from '@/privacy/facts';
 
 interface Account {
   providers: string[];
@@ -58,7 +59,8 @@ function App() {
       await fn();
     } catch (e) {
       const status = e instanceof ApiError ? e.status : 0;
-      setError(
+      // 429 también es «no caben más anfitriones»: eso lo explica el servidor
+      setError(e instanceof ApiError && e.code === 'full' ? e.message :
         t(
           status === 429
             ? 'account.limit'
@@ -225,6 +227,7 @@ function App() {
               <p className="mb-4 text-soft">{t('account.warn')}</p>
               {form('delete', t('account.delete'), ['email'])}
             </details>
+            <p className="text-soft">{t('account.expiry', { days: FACTS.accountDays })}</p>
           </>
         ) : (
           data && (

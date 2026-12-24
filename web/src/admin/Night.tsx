@@ -60,7 +60,7 @@ export function Night({ st, partyId, onStart, onBack }: { st: any; partyId?: str
               {hist.map((h) => (
                 <li key={`${h.playedAt}-${h.trackId}`} className="flex items-center gap-3 border-b py-2.5 last:border-0">
                   <Cover src={h.image} className="w-12 rounded-sm" />
-                  <div className="min-w-0 flex-1"><p className="truncate leading-tight font-bold">{h.name}</p><ArtBy className="text-[15px]" art={artists(h.artists) + (h.addedBy ? '' : ` · ${t('admin.nobodyRequested')}`)} by={h.addedBy} /></div>
+                  <div className="min-w-0 flex-1"><p className="truncate leading-tight font-bold">{h.name}</p><ArtBy className="text-[15px]" art={artists(h.artists) + (h.filler ? ` · ${t('admin.nobodyRequested')}` : '')} by={h.addedBy} /></div>
                   <span className="flex items-center gap-1 text-[15px] font-bold tabular-nums"><Heart className="size-4 fill-current" aria-label={t('common.likesLabel')} role="img" />{h.playLikes}<ArrowUp className="ml-1 size-4" aria-label={t('common.voteCountLabel')} role="img" />{h.queueLikes}</span>
                   <span className="w-20 text-right text-[15px] text-soft max-sm:hidden">{live ? fmtAgo(h.playedAt) : new Date(h.playedAt).toLocaleTimeString(getLocale(), { hour: '2-digit', minute: '2-digit' })}</span>
                 </li>
@@ -82,7 +82,7 @@ function Summary({ sm }: { sm: any }) {
     <section aria-label={t('admin.recap')} className="slab grid gap-6 rounded-xl p-6 lg:grid-cols-[auto_1fr_1fr] lg:items-center lg:gap-12 lg:p-8">
       <dl className="grid grid-cols-4 gap-3 lg:grid-cols-2 lg:gap-x-8 lg:gap-y-3">{st.map(([n, t]) => <div key={t} className="flex flex-col-reverse"><dt className="text-sm font-semibold sm:text-base">{t}</dt><dd className="poster text-5xl tabular-nums sm:text-6xl"><NumberTicker key={t} value={n} /></dd></div>)}</dl>
       <div className="flex min-w-0 items-center gap-4">{s && <Cover src={s.image} className="w-24" />}<div className="min-w-0"><h3 className="font-semibold">{t('common.songOfTheNight')}</h3><p className="poster text-3xl break-words">{s ? s.name : t('common.noLikesOrVotesYet')}</p>{s && <p>{s.addedBy ? t('admin.addedBy', { addedBy: s.addedBy }) : ''}{likesVotes(s.playLikes, s.queueLikes)}</p>}</div></div>
-      <div className="min-w-0"><h3 className="font-semibold">{t('common.djOfTheNight')}</h3><p className="poster text-5xl break-words">{sm.bestDj ? sm.bestDj.name : t('common.nobodyYet')}</p>{sm.bestDj && <p>{likesVotes(sm.bestDj.likes, sm.bestDj.votes)}</p>}</div>
+      <div className="min-w-0"><h3 className="font-semibold">{t('common.djOfTheNight')}</h3>{sm.forgotten ? <p>{t('admin.namesForgotten')}</p> : <p className="poster text-5xl break-words">{sm.bestDj ? sm.bestDj.name : t('common.nobodyYet')}</p>}{sm.bestDj && <p>{likesVotes(sm.bestDj.likes, sm.bestDj.votes)}</p>}</div>
     </section>
   );
 }

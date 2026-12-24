@@ -18,7 +18,7 @@ test('códigos y claves', () => {
 async function setup(t, max = 200) {
   const data = await fs.mkdtemp(path.join(os.tmpdir(), 'public-test-'));
   const cfg = { ...config, MOCK: true, BASE_PATH: '/test', PUBLIC_URL: 'http://localhost/test',
-    COOKIE_SECRET: 'test-secret', DATA_DIR: data, MAX_PARTIES: max };
+    COOKIE_SECRET: 'test-secret', DATA_DIR: data, MAX_HOSTS: max };
   let service = await createPublicApp(cfg);
   const ip = '192.0.2.111';
   t.after(async () => {
@@ -60,7 +60,9 @@ test('dos fiestas aisladas y recuperables', async t => {
   };
   const A = party(a), B = party(b);
   assert.notEqual(A.code, B.code);
-  assert.equal((await create()).statusCode, 503);
+  const full = await create();
+  assert.equal(full.statusCode, 429);
+  assert.equal(full.json().error, 'full');
   assert.equal((await B.api('admin/status', 'GET', undefined, A.cookie)).statusCode, 401);
   const start = await A.api('admin/party/start', 'POST', { name: 'Alpha', settings: { addCooldownSec: 77 } });
   assert.equal(start.statusCode, 200, start.body);

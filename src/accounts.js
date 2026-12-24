@@ -6,7 +6,7 @@ import { chmodSync } from 'node:fs';
 import nodemailer from 'nodemailer';
 import { cookieOpts } from './auth.js';
 import { WindowLimiter } from './util.js';
-import { reqLang } from './i18n.js';
+import { reqLang, tr } from './i18n.js';
 import { installProviders } from './providers.js';
 
 const secret = () => randomBytes(32).toString('base64url');
@@ -15,6 +15,7 @@ const cookie = 'fiesta_session';
 const minute = 60000;
 export const SESSION_DAYS = 30;
 export const LINK_MINUTES = 30;
+export const ACCOUNT_DAYS = 180;
 const ttl = SESSION_DAYS * 86400;
 const emailOf = (v) =>
   typeof v === 'string' && v.length <= 254 && /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/.test(v.trim())
@@ -49,7 +50,10 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
     CREATE TABLE IF NOT EXISTS links(digest TEXT PRIMARY KEY, uid TEXT REFERENCES users ON DELETE CASCADE, email TEXT, kind TEXT, expires INTEGER);
     CREATE TABLE IF NOT EXISTS identities(provider TEXT, sub TEXT, uid TEXT REFERENCES users ON DELETE CASCADE, PRIMARY KEY(provider, sub), UNIQUE(uid, provider));
   `);
+  // última vez que se entró en la cuenta; a las de antes les empieza a contar ahora
+  if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'seen')) db.exec('ALTER TABLE users ADD COLUMN seen INTEGER');
   const run = (sql, ...args) => db.prepare(sql).run(...args);
+  run('UPDATE users SET seen=? WHERE seen IS NULL', now());
   const get = (sql, ...args) => db.prepare(sql).get(...args);
   const rows = (sql, ...args) => db.prepare(sql).all(...args);
   async function cleanup(code) {
@@ -88,6 +92,7 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
     const device =
       (req.headers['user-agent'] || '').match(/Android|iPhone|iPad|Windows|Macintosh|Linux/i)?.[0] || 'Web';
     run('INSERT INTO sessions VALUES(?,?,?,?,?)', randomUUID(), hash(raw), id, now() + ttl * 1000, device);
+    run('UPDATE users SET seen=? WHERE id=?', now(), id);
     reply.setCookie(cookie, raw, opts);
   }
   function logout(req, reply) {
@@ -97,7 +102,7 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
   }
   function create(email, password = null) {
     const id = randomUUID();
-    run('INSERT INTO users(id,email,password) VALUES(?,?,?)', id, email, password);
+    run('INSERT INTO users(id,email,password,seen) VALUES(?,?,?,?)', id, email, password, now());
     return id;
   }
   const smtp = mail
@@ -164,7 +169,7 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
   // Passwords are chosen only after proving control of the mailbox.
   let running = 0, deliveries = 0;
   app.post(root + '/:action', async (req, reply) => {
-    const bad = (code = 400) => reply.code(code).send({ error: 'account_' + code });
+    const bad = (code = 400) => reply.code(code).send({ error: 'account_' + code, ...(code === 429 && { message: tr(reqLang(req), 'public.limit') }) });
     if (req.headers.origin !== cfg.ORIGIN || req.headers['content-type']?.split(';')[0] !== 'application/json')
       return bad(403);
     const action = req.params.action;
@@ -263,15 +268,21 @@ export function accounts(app, cfg, { mail, remove, providers, now = Date.now }) 
       if (mailing) deliveries--;
     }
   });
+  async function resumeDeletes() {
+    for (const { code } of rows('SELECT code FROM pending_delete')) {
+      try { await cleanup(code); }
+      catch { app.log.warn('Workspace deletion still pending. Check data directory permissions.'); }
+    }
+  }
   return {
     session,
     logout,
     track,
-    async resumeDeletes() {
-      for (const { code } of rows('SELECT code FROM pending_delete')) {
-        try { await cleanup(code); }
-        catch { app.log.warn('Workspace deletion still pending. Check data directory permissions.'); }
-      }
+    /** Borra, con todo lo suyo, las cuentas en las que nadie entra desde hace ACCOUNT_DAYS. */
+    async expire() {
+      run('DELETE FROM users WHERE seen<?', now() - ACCOUNT_DAYS * 86400000);
+      prune();
+      await resumeDeletes();
     },
     pending: (code) => !!get('SELECT 1 FROM pending_delete WHERE code=?', code),
     reserve: (code, kind) => run('INSERT OR IGNORE INTO invitations VALUES(?,?)', code, kind).changes === 1,

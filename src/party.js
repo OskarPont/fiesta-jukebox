@@ -1,6 +1,6 @@
 import { tr } from './i18n.js';
 import { DEFAULT_SETTINGS } from './store.js';
-import { summarize } from './library.js';
+import { anonymous, summarize } from './library.js';
 import { cleanName, randId, randPin, randToken, safeEqual } from './util.js';
 
 export class PartyError extends Error {
@@ -17,6 +17,8 @@ const RESTORE_TTL_MS = 30 * 1000;
 const FAREWELL_TTL_MS = 24 * 60 * 60 * 1000;
 // si ningún invitado hace nada en este tiempo, lo que suena es del anfitrión y no de la fiesta
 const GUEST_IDLE_MS = 2 * 60 * 60 * 1000;
+export const QUEUE_MAX = 200;
+export const IDLE_HOURS = 12;
 
 const SETTING_RULES = {
   pauseMode: { type: 'enum', values: ['direct', 'admin'] },
@@ -116,10 +118,10 @@ export class Party {
     return nm;
   }
 
-  stopParty({ kickAll = true } = {}) {
+  stopParty({ kickAll = true, endedAt = this.now() } = {}) {
     if (!this.s.party) return null;
     this.s.party.active = false;
-    this.s.party.endedAt = this.now();
+    this.s.party.endedAt = endedAt;
     // token -> id de invitado, para que su despedida sobreviva a la expulsion (los tokens solo se guardan en el servidor)
     const tokens = {};
     for (const [token, g] of Object.entries(this.s.guests)) if (g.partyId === this.s.party.id) tokens[token] = g.id;
@@ -164,6 +166,26 @@ export class Party {
   touch(guest) { guest.lastSeen = this.now(); }
   /** Un invitado ha hecho algo. Tener la app abierta no cuenta: una pestaña olvidada pasa días conectada. */
   guestActed() { if (this.active) this.s.party.lastGuestAt = this.now(); }
+  hostActed() { if (this.active) { this.s.party.lastHostAt = this.now(); this.dirty(); } }
+
+  /** Última señal de vida: alguien hace algo o suena algo de la fiesta. Un panel abierto no cuenta, ni la música del anfitrión. */
+  lastActivity() {
+    const { party: p, history, nowPlaying: np } = this.s;
+    const playing = np?.isPlaying && this.belongs({ addedBy: np.fromQueue?.addedBy, playLikes: np.playLikes?.length }) ? np.at : 0;
+    return Math.max(p.startedAt, p.lastGuestAt || 0, p.lastHostAt || 0, history.at(-1)?.playedAt || 0, playing);
+  }
+  get idle() { return this.active && this.now() - this.lastActivity() >= IDLE_HOURS * 3600000; }
+
+  /** Olvida a los invitados de la última fiesta si acabó antes de `before`. */
+  forgetGuests(before) {
+    const s = this.s;
+    if (!s.party || s.party.active || s.party.forgotten || !(s.party.endedAt < before)) return;
+    s.history = s.history.map(anonymous);
+    s.guests = {}; s.queue = []; s.fed = null; s.nowPlaying = null;
+    delete s.party.farewell;
+    s.party.forgotten = true;
+    this.dirty();
+  }
 
   join({ pin, name, token, invitation }) {
     if (!this.active) throw new PartyError(409, 'no_party', 'err.noPartyNow');
@@ -330,6 +352,7 @@ export class Party {
     if (rec === 'now') throw new PartyError(409, 'recent', 'err.playing');
     if (rec === 'queue') throw new PartyError(409, 'duplicate', 'err.duplicate');
     if (rec === 'recent') throw new PartyError(409, 'recent', 'err.recent');
+    if (this.s.queue.length >= QUEUE_MAX) throw new PartyError(429, 'queue_full', 'err.queueFull', { limit: QUEUE_MAX });
     if (this.guestQueued(guest.id) >= st.maxQueuedPerGuest) {
       throw new PartyError(429, 'limit', 'err.queueLimit', { limit: st.maxQueuedPerGuest });
     }

@@ -30,7 +30,7 @@ export function tenantConfig(cfg, code) {
 }
 
 /** Devuelve el servidor público, el mapa de fiestas activas y close() para cerrar todo. */
-export async function createPublicApp(cfg, { logger = false, logStream, mail, providers, now } = {}) {
+export async function createPublicApp(cfg, { logger = false, logStream, mail, providers, now = Date.now } = {}) {
   if (cfg.ACCOUNTS) cfg = { ...cfg, DATA_DIR: path.join(cfg.DATA_DIR, 'accounts-v1') };
   const app = Fastify({ logger: logger ? { level: 'warn', stream: logStream } : false, logController: new LogController({ disableRequestLogging: true }), trustProxy: cfg.TRUST_PROXY, bodyLimit: 16384 });
   const tenants = new Map();
@@ -41,7 +41,7 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
   const creates = new WindowLimiter({ max: 5, windowMs: 600000 });
   const lookups = new WindowLimiter({ max: 20, windowMs: 60000 });
   const keys = new WindowLimiter({ max: 5, windowMs: 60000 });
-  const gc = setInterval(() => { creates.prune(); lookups.prune(); keys.prune(); }, 600000).unref();
+  const gc = setInterval(() => { creates.prune(); lookups.prune(); keys.prune(); expire(); }, 600000).unref();
   app.addHook('preClose', async () => { for (const t of tenants.values()) { t.engine.stop(); t.hub.close(); t.spotify.relay.close(); } });
   app.addHook('onClose', async () => {
     clearInterval(gc);
@@ -72,11 +72,21 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
     do { code = generateCode(); } while (!auth.reserve(code, 'event'));
     return code;
   }
+  const room = () => [...tenants.values()].filter(t => t.party.active).length < (cfg.MAX_PARTIES ?? 200);
+  /** Fiestas, nombres y cuentas que han cumplido su plazo. Un fallo no debe impedir los demás. */
+  async function expire() {
+    for (const t of tenants.values()) {
+      try { t.expire(); }
+      catch { app.log.warn('Expired party data not saved. Check data directory permissions.'); }
+    }
+    try { await auth?.expire(); }
+    catch { app.log.warn('Expired accounts not deleted. Check data directory permissions.'); }
+  }
   async function load(code, fresh) {
     const tc = tenantConfig(cfg, code);
     if (auth) tc.GUEST_ROOT = cfg.PUBLIC_URL + '/p/';
     // registro solo a partir de «warn»: errores sí, peticiones e IPs no
-    const tenant = await createApp(tc, { newPin, logger, relay: true, accounts: auth, code, newEventCode, count: kind => stats.add(kind) });
+    const tenant = await createApp(tc, { newPin, logger, logStream, now, relay: true, accounts: auth, code, newEventCode, room, count: kind => stats.add(kind) });
     try {
       await tenant.app.ready();
       if (fresh) writeJsonAtomic(path.join(tc.DATA_DIR, 'tenant.json'), { createdAt: Date.now() });
@@ -87,13 +97,13 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
   }
 
   try {
-    await auth?.resumeDeletes();
     for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name !== entry.name.toLowerCase() || !validCode(entry.name)) continue;
       try { await fs.access(path.join(dir, entry.name, 'tenant.json')); }
       catch (e) { if (e.code === 'ENOENT') continue; throw e; }
       if (!auth || auth.owned(entry.name)) await load(entry.name, false);
     }
+    await expire();
   } catch (e) { await app.close(); throw e; }
 
   app.addHook('onRequest', async (req, reply) => {
@@ -118,9 +128,12 @@ export async function createPublicApp(cfg, { logger = false, logStream, mail, pr
     return lock.run(async () => {
       const owner = auth?.session(req);
       if (auth && !owner) return reply.code(401).send({error:'login'});
-      if (owner?.code) return { code: owner.code, url: cfg.PUBLIC_URL + '/panel/' };
+      const mine = owner?.code && { code: owner.code, url: cfg.PUBLIC_URL + '/panel/' };
+      if (mine && tenants.has(owner.code)) return mine;
       if (limited(creates, req, reply)) return reply;
-      if (tenants.size >= (cfg.MAX_PARTIES ?? 200)) return fail(req, reply, 503, 'full', 'public.full');
+      if (tenants.size >= (cfg.MAX_HOSTS ?? 300)) return fail(req, reply, 429, 'full', 'public.hostsFull');
+      // Su carpeta falta (una copia restaurada a medias): sin esto, /panel/ y /cuenta/ se mandarían la una a la otra sin fin.
+      if (mine) { await load(owner.code, true); return mine; }
       let code;
       // Reserva el directorio sin reutilizar datos de una creación interrumpida.
       for (;;) {
@@ -242,7 +255,7 @@ a{display:inline-block;background:#fff4ef;color:#1b0f0a;padding:1rem 1.4rem;bord
   }
   await app.register(files, { root: path.join(cfg.PUBLIC_DIR, 'assets'), prefix: base + '/assets/' });
   app.get(base + '/api/access', async (req) => ({ accounts: !!auth, signedIn: !!auth?.session(req) }));
-  app.get(base + '/api/privacy', async () => ({ accounts: !!auth, contact: cfg.PRIVACY_CONTACT || null, retentionDays: cfg.PRIVACY_RETENTION_DAYS || null }));
+  app.get(base + '/api/privacy', async () => ({ accounts: !!auth, contact: cfg.PRIVACY_CONTACT || null, retentionDays: cfg.PRIVACY_RETENTION_DAYS || null, ipLogs: !cfg.PRIVACY_NO_IP_LOGS }));
 
   // Estadísticas: solo para quien tiene la clave del servidor. Cambiar la clave cierra las sesiones abiertas.
   const statsSecret = hmac(cfg.COOKIE_SECRET, 'stats:' + cfg.ADMIN_KEY);
@@ -271,6 +284,6 @@ a{display:inline-block;background:#fff4ef;color:#1b0f0a;padding:1rem 1.4rem;bord
   app.get(base + '/unirse', (_, reply) => reply.redirect(base + '/unirse/'));
   if (base) app.get(base, (_, reply) => reply.redirect(base + '/inicio/'));
   app.get(base + '/', (_, reply) => reply.redirect(base + '/inicio/'));
-  return { app, tenants, close: () => app.close() };
+  return { app, tenants, expire, close: () => app.close() };
 }
 
