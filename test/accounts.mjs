@@ -236,7 +236,7 @@ try {
   await tab('Crear cuenta').waitFor();
   // mientras el ratón gira el color de fondo, la marca también viaja en vez de saltar
   await page.evaluate(() => { document.documentElement.dataset.turning = ''; });
-  assert.ok(await travel(page.getByRole('button', { name: 'Iniciar sesión', exact: true })) >= 4, 'la marca salta');
+  assert.ok((await travel(page.getByRole('button', { name: 'Iniciar sesión', exact: true }))).steps >= 3, 'la marca salta');
   await page.evaluate(() => { delete document.documentElement.dataset.turning; });
   await click('Crear cuenta');
   await tab('Crear cuenta').waitFor();

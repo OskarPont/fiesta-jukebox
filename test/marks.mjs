@@ -15,6 +15,9 @@ export const marks = (page) => page.evaluate(async () => {
     if (!near(mark, (chosen.querySelector('[data-spot]') ?? chosen).getBoundingClientRect())) out.push(`${name}: la marca no está en lo elegido`);
     const copy = [...box.children].find((n) => n.classList.contains('mark'));
     const options = [...box.querySelectorAll('button')];
+    // una opción por encima de la marca tapa la copia y deja su texto claro sobre fondo claro
+    const layer = (n) => +getComputedStyle(n).zIndex || 0;
+    for (const o of options) if (copy && layer(o) >= layer(copy)) out.push(`${name}: «${o.textContent}» queda por encima de la marca`);
     [...copy?.children ?? []].forEach((n, i) => {
       if (!near(n.getBoundingClientRect(), options[i].getBoundingClientRect())) out.push(`${name}: la copia ${i + 1} no cae sobre su opción`);
       const text = n.dataset.label ?? n.textContent;
@@ -26,10 +29,23 @@ export const marks = (page) => page.evaluate(async () => {
   return out;
 });
 
-/** Pulsa una opción y apunta por dónde pasa el borde derecho de la marca. */
+/** Pulsa una opción y sigue a la marca: por cuántos sitios pasa y lo más ancha que llega a ser, comparada con la opción. */
 export const travel = (option) => option.evaluate(async (el) => {
   const box = el.closest('.glide'); const seen = []; const end = performance.now() + 900;
   el.click();
-  while (performance.now() < end) { await new Promise(requestAnimationFrame); seen.push(parseFloat(getComputedStyle(box).getPropertyValue('--r'))); }
-  return [...new Set(seen.map(Math.round))].length;
+  while (performance.now() < end) { await new Promise(requestAnimationFrame); const css = getComputedStyle(box); seen.push(['--l', '--r'].map((k) => parseFloat(css.getPropertyValue(k)))); }
+  return { steps: new Set(seen.map(([, r]) => Math.round(r))).size, widest: Math.max(...seen.map(([l, r]) => r - l)) / el.offsetWidth };
+});
+
+/** Lo que deja de moverse mientras el ratón gira el tono de fondo (web/src/lib/song-color.ts). Ahí solo pueden ir al momento los colores. */
+export const frozen = (page) => page.evaluate(() => {
+  const root = document.documentElement; const all = [...document.querySelectorAll('body *')];
+  const moving = (n) => ['', '::before', '::after'].map((part) => {
+    const css = getComputedStyle(n, part || null); const time = css.transitionDuration.split(', ');
+    return css.transitionProperty.split(', ').filter((k, i) => /^(all|translate|scale|rotate|transform|opacity|clip-path|left|right|--(l|r|tp|bt))$/.test(k) && parseFloat(time[i % time.length]) > 0).join();
+  });
+  delete root.dataset.turning; const calm = all.map(moving);
+  root.dataset.turning = ''; const turning = all.map(moving);
+  delete root.dataset.turning;
+  return [...new Set(all.filter((_, i) => calm[i].join('|') !== turning[i].join('|')).map((n) => n.dataset.slot || n.tagName.toLowerCase()))];
 });
