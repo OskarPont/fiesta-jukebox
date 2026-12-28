@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, ExternalLink, Link2 } from 'lucide-react';
-import { toast } from 'sonner';
+import { ExternalLink, Link2 } from 'lucide-react';
+import { CopyButton, Reveal } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api, BASE, copyText, store } from '@/lib/api';
@@ -87,9 +87,8 @@ export function SpotifyWizard({ sp, initialStep, connectedId }: { sp: RelayConfi
             {fields.map(({ label, value }) => <div key={label} className="border-t border-song-ink/40 pt-2">
               <strong>{label}</strong><div className="flex flex-wrap items-center justify-between gap-2">
                 <code className="min-w-0 break-all">{value}</code>
-                <Button size="sm" variant="inkline" aria-label={t('wizard.copyField', { field: label })} onClick={async () => {
-                  try { await copyText(value); setCopied(label); toast.success(t('admin.copied')); } catch (e) { fail(e); }
-                }}><Copy />{t('admin.copy')}</Button>
+                <CopyButton size="sm" variant="inkline" aria-label={t('wizard.copyField', { field: label })} label={t('admin.copy')} done={t('admin.copied')}
+                  onCopy={async () => { try { await copyText(value); setCopied(label); } catch (e) { fail(e); throw e; } }} />
               </div></div>)}
             <strong>{t('wizard.exact')}</strong>
           </div>
@@ -105,11 +104,11 @@ export function SpotifyWizard({ sp, initialStep, connectedId }: { sp: RelayConfi
         <p>{t('wizard.findId')}</p>
         {sp.mock && <p>{t('wizard.mockId')}</p>}
         <label className="grid min-w-0 gap-1 font-semibold">{t('admin.clientId')}
-          <Input className="bg-background text-foreground dark:bg-background" spellCheck={false} autoCapitalize="none" autoComplete="off" value={id}
+          <Input spellCheck={false} autoCapitalize="none" autoComplete="off" value={id}
             aria-invalid={!!id && !valid} aria-describedby={id && !valid ? 'client-id-error' : undefined}
             onChange={e => { const value = e.target.value.trim(); setId(value); store.set(clientKey, value); }} />
         </label>
-        {id && !valid && <p id="client-id-error" role="alert">{t('wizard.invalidId')}</p>}
+        <Reveal open={!!id && !valid}><p id="client-id-error" role="alert">{t('wizard.invalidId')}</p></Reveal>
       </>}
       {step === 4 && <><p>{t('wizard.permissions')}{' '}
         <a className="font-semibold underline underline-offset-4" href={BASE + '../../privacidad/'} target="_blank" rel="noopener">{t('privacy.title')}</a></p><p className="border-l-4 border-song-ink pl-3">{t('wizard.invalidClient')}</p></>}

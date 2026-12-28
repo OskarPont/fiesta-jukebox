@@ -3,6 +3,7 @@ import '@/lib/song-color';
 import { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
+import { Reveal } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { Input } from '@/components/ui/input';
@@ -75,9 +76,9 @@ function Stats() {
         {usage === null && <form className="grid max-w-md gap-3" onSubmit={(e) => { e.preventDefault(); void enter(); }}>
           <label htmlFor="key" className="text-lg font-semibold">{t('stats.key')}</label>
           <Input id="key" type="password" autoComplete="current-password" required value={key} onChange={(e) => setKey(e.target.value)}
-            aria-invalid={!!error || undefined} aria-describedby={error ? 'key-error' : 'key-hint'} className="h-14 rounded-lg border-2 border-line bg-card px-4 text-lg md:text-lg" />
+            aria-invalid={!!error || undefined} aria-describedby={error ? 'key-error' : 'key-hint'} className="h-14" />
           <p id="key-hint" className="text-soft">{t('stats.keyHint')}</p>
-          {error && <p id="key-error" role="alert" className="font-semibold text-danger">{error}</p>}
+          <Reveal open={!!error}><p id="key-error" role="alert" className="font-semibold text-danger">{error}</p></Reveal>
           <Button variant="song" size="lg" disabled={busy}>{t('stats.enter')}</Button>
         </form>}
         {usage && <>

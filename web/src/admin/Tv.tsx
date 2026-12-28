@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Monitor } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { api, BASE } from '@/lib/api';
+import { Reveal } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -27,10 +28,10 @@ export function TvDialog({ st, open, onOpenChange }: { st: any; open: boolean; o
           {done ? <><p role="status" className="font-bold text-ok">{t('admin.tvLinked')}</p><Button variant="secondary" onClick={() => setDone(false)}>{t('admin.tvAnother')}</Button></> : (
             <form onSubmit={link} className="grid gap-3">
               <p>{t('admin.tvOpen')} <b className="break-all">{st.publicHost.replace(/\/p\/[^/]+$/, '/tv')}</b></p>
-              <label className="grid gap-1.5"><span className="font-semibold">{t('admin.tvCode')}</span>
+              <div><label className="grid gap-1.5"><span className="font-semibold">{t('admin.tvCode')}</span>
                 <Input value={code} onChange={(e) => { setCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setError(''); }} inputMode="numeric" autoComplete="off" required minLength={6} aria-invalid={!!error} aria-describedby={error ? 'tv-error' : undefined}
-                  className="poster h-16 rounded-lg px-4 text-4xl tracking-widest tabular-nums md:text-4xl" /></label>
-              {error && <p id="tv-error" role="alert" className="font-semibold text-danger">{error}</p>}
+                  className="poster h-16 text-4xl tracking-widest tabular-nums" /></label>
+                <Reveal open={!!error}><p id="tv-error" role="alert" className="pt-1.5 font-semibold text-danger">{error}</p></Reveal></div>
               <Button type="submit" variant="song" disabled={busy}>{t('admin.tvLink')}</Button>
             </form>
           )}

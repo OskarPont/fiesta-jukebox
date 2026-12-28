@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { api, artists, fmtAgo, plural, serverTime, store, useTick } from '@/lib/api';
 import { useSongColor } from '@/lib/song-color';
 import { Cover, Eq, Progress } from '@/components/bits';
+import { OUT, play, Reveal, Roll, Swap, useChange } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { BorderBeam } from '@/components/ui/border-beam';
@@ -65,6 +66,20 @@ export function Party({ st, setState, online }: { st: any; setState: (f: any) =>
       <Help open={help} onOpenChange={closeHelp} st={st} />
     </div>
   );
+}
+
+/** Corazón del «me gusta»: se encoge, se llena y vuelve con un latido. */
+function Beat({ on }: { on: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useChange(on, () => { if (on) play(ref.current, [{ scale: 1 }, { scale: 0.7, offset: 0.25 }, { scale: 1.12, offset: 0.6 }, { scale: 1 }], { duration: 480, easing: 'ease-out' }); });
+  return <span ref={ref} className="heart" aria-hidden="true"><Heart className="size-5 lg:size-9" /><Heart className="full size-5 lg:size-9" /></span>;
+}
+
+/** Flecha del voto: sale por arriba y vuelve a entrar por abajo; al quitarlo, solo baja un poco. */
+function Shot({ on }: { on: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useChange(on, () => play(ref.current, on ? [{ translate: '0' }, { translate: '0 -34px', offset: 0.4 }, { translate: '0 34px', offset: 0.401 }, { translate: '0' }] : [{ translate: '0' }, { translate: '0 5px' }, { translate: '0' }], { duration: on ? 460 : 260, easing: OUT }));
+  return <span ref={ref} aria-hidden="true"><ArrowUp className="size-5" strokeWidth={2.75} /></span>;
 }
 
 function Now({ st, setState }: any) {
@@ -124,15 +139,15 @@ function Now({ st, setState }: any) {
       {np && <div className="mt-4 lg:col-span-2"><Progress np={np} scale={st.timeScale} /></div>}
       <div className="mt-3 flex items-center gap-2 empty:hidden lg:contents">
         {np && (
-          <motion.button type="button" whileTap={{ scale: 0.9 }} onClick={like} disabled={own} aria-pressed={own ? undefined : !!np.liked}
-            className={cn('flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-full border-2 border-song-ink px-3 disabled:cursor-default lg:col-start-2 lg:row-start-1 lg:gap-2 lg:rounded-lg lg:px-0', np.liked || own ? 'bg-song-ink text-song-text' : 'hover:bg-song-ink/10')}>
+          <button type="button" onClick={like} disabled={own} aria-pressed={own ? undefined : !!np.liked} data-on={np.liked || own}
+            className="vote moves flex min-h-11 cursor-pointer items-center justify-center gap-1 rounded-full px-3 not-data-[on=true]:hover:bg-song-ink/10 disabled:cursor-default lg:col-start-2 lg:row-start-1 lg:gap-2 lg:rounded-lg lg:px-0">
             <span className="sr-only">{own ? t('guest.likesOnYourSong') : np.liked ? t('guest.unlikeThisSongLikes') : t('guest.likeThisSongLikes')}</span>
-            <Heart className={cn('size-5 lg:size-9', (np.liked || own) && 'fill-current')} aria-hidden="true" />
-            <motion.span key={np.likes} initial={{ scale: 1.5 }} animate={{ scale: 1 }} className="poster text-xl tabular-nums lg:text-5xl">{np.likes || 0}</motion.span>
-          </motion.button>
+            <Beat on={!!np.liked} />
+            <Roll n={np.likes || 0} className="poster text-xl tabular-nums lg:text-5xl" />
+          </button>
         )}
         {(showPause || showSkip) && <div className="contents lg:col-span-2 lg:mt-4 lg:flex lg:gap-3">
-          {showPause && <Button variant="ink" size="lg" className="min-w-0 flex-1 max-lg:gap-1 max-lg:px-1 max-lg:text-base lg:px-3" onClick={pause} disabled={off || (s.pauseMode === 'direct' && cd > 0)}>{np?.isPlaying ? <Pause className="fill-current" aria-hidden="true" /> : <Play className="fill-current" aria-hidden="true" />}{np?.isPlaying ? t('common.pause') : t('common.resume')}</Button>}
+          {showPause && <Button variant="ink" size="lg" className="min-w-0 flex-1 max-lg:gap-1 max-lg:px-1 max-lg:text-base lg:px-3" onClick={pause} disabled={off || (s.pauseMode === 'direct' && cd > 0)}><Swap on={!!np?.isPlaying} off={<><Play className="fill-current" aria-hidden="true" />{t('common.resume')}</>}><Pause className="fill-current" aria-hidden="true" />{t('common.pause')}</Swap></Button>}
           {showSkip && (
             <Button variant={!showPause || (s.skipMode === 'vote' && st.me.skipVoted) ? 'ink' : 'inkline'} size="lg" className="min-w-0 flex-1 max-lg:gap-1 max-lg:px-1 max-lg:text-base lg:px-3 tabular-nums" onClick={skip} disabled={off || (s.skipMode === 'direct' && cd > 0)} aria-pressed={s.skipMode === 'vote' ? !!st.me.skipVoted : undefined}>
               <SkipForward className="fill-current" aria-hidden="true" />
@@ -183,10 +198,10 @@ function Queue({ st, setState }: any) {
               {q.fed ? <Lock className="mx-3 size-5 text-soft" role="img" aria-label={t('guest.upNextVotingAndRemovalAreLocked')} />
                 : q.mine ? <span className="flex w-12 items-center justify-center gap-1 font-bold tabular-nums text-soft"><ArrowUp className="size-5" aria-hidden="true" />{q.votes}<span className="sr-only">{t('guest.votesForYourSong')}</span></span>
                 : (
-                  <motion.button type="button" whileTap={{ scale: 0.88 }} onClick={() => vote(q)} aria-pressed={q.voted}
-                    className={cn('flex h-12 min-w-16 cursor-pointer items-center justify-center gap-1 rounded-full border-2 px-3 text-lg font-bold tabular-nums', q.voted ? 'border-song bg-song text-song-ink' : 'border-line hover:bg-raised')}>
-                    <span className="sr-only">{q.voted ? t('guest.removeMyVote') : t('guest.voteToMoveUp')}: {q.name}{t('guest.votes')}</span><ArrowUp className="size-5" strokeWidth={2.75} aria-hidden="true" />{q.votes}
-                  </motion.button>
+                  <button type="button" onClick={() => vote(q)} aria-pressed={q.voted} data-on={!!q.voted}
+                    className="vote moves flex h-12 min-w-16 cursor-pointer items-center justify-center gap-1 rounded-full px-3 text-lg font-bold tabular-nums not-data-[on=true]:hover:bg-raised">
+                    <span className="sr-only">{q.voted ? t('guest.removeMyVote') : t('guest.voteToMoveUp')}: {q.name}{t('guest.votes')}</span><Shot on={!!q.voted} /><Roll n={q.votes} />
+                  </button>
                 )}
             </motion.li>
           ))}
@@ -261,8 +276,8 @@ function Rename({ open, onOpenChange, name }: any) {
       <DialogContent>
         <DialogHeader className="text-left"><DialogTitle className="poster text-3xl">{t('guest.changeMyName')}</DialogTitle><DialogDescription className="sr-only">{t('guest.renameHint')}</DialogDescription></DialogHeader>
         <form onSubmit={save} className="flex flex-col gap-4">
-          <Input value={v} onChange={(e) => setV(e.target.value)} maxLength={24} aria-label={t('guest.newName')} autoComplete="off" className="h-14 rounded-lg px-4 text-lg md:text-lg" />
-          <p role="alert" className="font-semibold text-danger empty:hidden">{error}</p>
+          <Input value={v} onChange={(e) => setV(e.target.value)} maxLength={24} aria-label={t('guest.newName')} autoComplete="off" aria-invalid={!!error} />
+          <Reveal open={!!error}><p role="alert" className="font-semibold text-danger">{error}</p></Reveal>
           <Button type="submit" variant="song" size="lg">{t('common.save')}</Button>
         </form>
       </DialogContent>

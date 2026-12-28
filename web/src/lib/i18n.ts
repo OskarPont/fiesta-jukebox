@@ -41,6 +41,9 @@ export function initPage(page: 'guest' | 'admin' | 'tv' | 'home' | 'join' | 'acc
   };
   update();
   listeners.add(update);
+  // con el teclado los botones y los plegables cambian al momento (controls.css)
+  window.addEventListener('keydown', (e) => { if (!e.metaKey && !e.ctrlKey) document.documentElement.dataset.keys = ''; }, true);
+  window.addEventListener('pointerdown', () => { delete document.documentElement.dataset.keys; }, true);
   window.addEventListener('storage', (event) => {
     if (event.key === 'fiesta.lang' || event.key === null) {
       const current = store.get('fiesta.lang');

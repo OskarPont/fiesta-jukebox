@@ -43,8 +43,8 @@ export function PresetDialog({ st, preset, onClose }: { st: any; preset: PresetD
         {/* el pie queda fijo: solo se desplaza el contenido */}
         <form onSubmit={save} className="flex min-h-0 min-w-0 flex-col">
           <div className="grid min-h-0 min-w-0 gap-4 overflow-y-auto p-4 sm:px-6">
-            <label><span className="mb-1 block font-semibold">{t('admin.name')}</span><Input required value={name} onChange={(e) => setName(e.target.value)} maxLength={30} className="h-12" /></label>
-            <label><span className="mb-1 block font-semibold">{t('admin.description')}</span><Input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={80} className="h-12" /></label>
+            <label><span className="mb-1 block font-semibold">{t('admin.name')}</span><Input required value={name} onChange={(e) => setName(e.target.value)} maxLength={30} /></label>
+            <label><span className="mb-1 block font-semibold">{t('admin.description')}</span><Input value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={80} /></label>
             <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-4 lg:grid-cols-2">{rulePanels({ flat: true, v: settings, set: (k, val) => setSettings((s) => ({ ...s, [k]: val })), ios: !!st.player.isIphone, active: st.activeGuests })}</div>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-3 border-t p-4 sm:px-6">

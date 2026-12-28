@@ -3,6 +3,7 @@ import '@/lib/song-color';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Check, Copy, Play } from 'lucide-react';
+import { Swap } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import { Logo } from '@/components/bits';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
@@ -60,7 +61,7 @@ function Home() {
           <p className="mt-2">{t('home.warning')}</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <Button asChild variant="song" size="lg"><a href={party.url}><Play className="fill-current" aria-hidden="true" />{t('home.go')}</a></Button>
-            <Button variant="secondary" size="lg" onClick={() => copyText(party.hostKey).then(() => setCopied(true), () => setError(t('common.somethingWentWrongTryAgain')))}>{copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}{t(copied ? 'home.copied' : 'home.copyKey')}</Button>
+            <Button variant="secondary" size="lg" onClick={() => copyText(party.hostKey).then(() => setCopied(true), () => setError(t('common.somethingWentWrongTryAgain')))}><Swap on={copied} off={<><Copy aria-hidden="true" />{t('home.copyKey')}</>}><Check aria-hidden="true" />{t('home.copied')}</Swap></Button>
           </div>
           {error && <p role="alert" className="mt-3 font-semibold text-danger">{error}</p>}
         </section>

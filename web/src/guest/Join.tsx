@@ -95,7 +95,7 @@ export function Join({ info, onJoin, onBanned }: { info: JoinInfo; onJoin: (g: a
             </label>}
             <label className="block">
               <span className="mb-2 block font-semibold">{t('guest.yourName')}</span>
-              <Input ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} maxLength={24} placeholder={t('guest.namePlaceholder')} autoComplete="given-name" enterKeyHint="go" className="h-14 rounded-lg border-2 border-line bg-card px-4 text-lg md:text-lg dark:bg-card" />
+              <Input ref={nameRef} value={name} onChange={(e) => setName(e.target.value)} maxLength={24} placeholder={t('guest.namePlaceholder')} autoComplete="given-name" enterKeyHint="go" className="h-14" />
             </label>
             <p id="joinError" role="alert" className="font-semibold text-danger empty:hidden">{messageText(error)}</p>
             <Button type="submit" variant="song" size="lg" disabled={busy}>{busy ? t('guest.joining') : t('guest.join')}</Button>

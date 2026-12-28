@@ -1,0 +1,142 @@
+/* Controles: su estilo y cómo se mueven, en un solo sitio.
+   Lo que se elige se estira hasta su nuevo sitio y se asienta. Botones, campos y plegables son más sobrios:
+   menos de 200 ms y sin animar al usar el teclado (curvas de github.com/emilkowalski/skills, MIT). */
+
+/* los cuatro bordes de la marca que viaja: registrados para poder animarlos */
+@property --l { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --r { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --tp { syntax: "<length>"; inherits: true; initial-value: 0px; }
+@property --bt { syntax: "<length>"; inherits: true; initial-value: 0px; }
+
+:root {
+  --out: cubic-bezier(.16, 1, .3, 1);
+  --brisk: cubic-bezier(.23, 1, .32, 1);
+  --spring: linear(0, .0202, .0722, .1451, .2301, .3207, .4117, .4995, .5817, .6568, .7238, .7825, .8329, .8755, .9109, .9397, .9627, .9806, .9942, 1.0042, 1.0112, 1.0158, 1.0185, 1.0197, 1.0199, 1.0192, 1.018, 1.0164, 1.0147, 1.0129, 1.0111, 1.0093, 1.0078, 1.0063, 1.005, 1.0039, 1.003, 1.0022, 1.0015, 1.001, 1);
+  --pop: linear(0, .034, .1215, .2426, .3806, .522, .6569, .7782, .8818, .9655, 1.0292, 1.0742, 1.1024, 1.1166, 1.1194, 1.1138, 1.1023, 1.0872, 1.0705, 1.0537, 1.0378, 1.0237, 1.0118, 1.0023, .9952, .9903, .9873, .9859, .9858, .9866, .9881, .99, .992, .994, .9959, .9975, .9988, .9999, 1.0007, 1.0013, 1);
+  --tint: 150ms; /* lo que tarda un control en cambiar de color */
+  interpolate-size: allow-keywords;
+}
+/* mientras el ratón gira el tono, el color de los controles va al momento y su movimiento sigue igual */
+:root[data-turning] { --tint: 0s; }
+
+@layer components {
+  /* ---------- La marca que viaja (components/glide.tsx) ----------
+     El borde de delante sale antes que el de atrás. */
+  .glide { --lead: 260ms cubic-bezier(.22, 1, .36, 1); --trail: 460ms var(--spring); position: relative; isolation: isolate; transition: --l var(--xl, 0s), --r var(--xr, 0s), --tp var(--yt, 0s), --bt var(--yb, 0s); }
+  .glide[data-x="right"] { --xr: var(--lead); --xl: var(--trail); }
+  .glide[data-x="left"] { --xl: var(--lead); --xr: var(--trail); }
+  .glide[data-y="down"] { --yb: var(--lead); --yt: var(--trail); }
+  .glide[data-y="up"] { --yt: var(--lead); --yb: var(--trail); }
+  .glide[data-empty] > :is(.mark, .spot, .paint) { opacity: 0; }
+  /* copia de las opciones ya pintada, recortada a la elegida: el texto cambia de color justo por donde pasa el borde */
+  .mark { position: absolute; inset: 0; z-index: 2; pointer-events: none; user-select: none; clip-path: inset(var(--tp) calc(100% - var(--r)) calc(100% - var(--bt)) var(--l) round var(--rad, 99px)); }
+  .mark [data-label]::before { content: attr(data-label); }
+  @media (forced-colors: active) { .mark, .spot { forced-color-adjust: none; } }
+  /* solo el fondo, cuando el texto no cambia de color */
+  .spot { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; width: calc(var(--r) - var(--l)); height: calc(var(--bt) - var(--tp)); translate: var(--l) var(--tp); border-radius: var(--rad, 99px); }
+  .option { transition: color var(--tint), scale 420ms var(--spring); }
+  .option:active { scale: .95; transition-duration: var(--tint), 90ms; }
+
+  /* Tarjetas: debajo el color, que se difumina mientras cruza; encima el texto en tinta */
+  .cards { --rad: 1rem; --lead: 360ms cubic-bezier(.4, .1, .15, 1); --trail: 520ms cubic-bezier(.55, 0, .15, 1); }
+  .cards [role="radio"] { transition: background-color var(--tint), border-color var(--tint); }
+  @media (hover: hover) { .cards [role="radio"]:hover { background: color-mix(in oklch, var(--raised) 70%, transparent); border-color: var(--line); } }
+  .paint { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+
+  /* El tick se dibuja; nunca se desplaza */
+  .draw { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset 120ms, opacity 0s 120ms; }
+  [data-state="checked"] > .tick > .draw { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset 260ms var(--out) 70ms, opacity 0s 70ms; }
+  .cards [data-state="unchecked"] .draw { stroke-dashoffset: 0; transition: opacity 90ms; }
+  .cards [data-state="checked"] .draw { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset 280ms var(--out) 300ms, opacity 0s 300ms; }
+
+  /* ---------- Casilla ---------- */
+  [data-slot="checkbox"] { position: relative; box-shadow: inset 0 0 0 2px var(--line); color: var(--song-ink); transition: scale 460ms var(--pop), box-shadow var(--tint); }
+  [data-slot="checkbox"]::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--song); scale: .3; opacity: 0; transition: scale 160ms, opacity 140ms; }
+  [data-slot="checkbox"][data-state="checked"]::before { scale: 1; opacity: 1; transition: scale 380ms var(--pop), opacity 90ms; }
+  @media (hover: hover) { :is(label:hover [data-slot="checkbox"], [data-slot="checkbox"]:hover) { box-shadow: inset 0 0 0 2px var(--soft); } }
+  :is(label:active [data-slot="checkbox"], [data-slot="checkbox"]:active) { scale: .82; transition-duration: 90ms, var(--tint); }
+
+  /* ---------- Deslizador ---------- */
+  [data-slot="slider"] { --paint: var(--song); --bed: var(--raised-2); --knob: #fff; cursor: grab; }
+  .slab [data-slot="slider"] { --paint: var(--song-ink); --bed: color-mix(in oklch, var(--song-ink) 25%, transparent); --knob: var(--song-ink); }
+  [data-slot="slider"]:active { cursor: grabbing; }
+  [data-slot="slider-track"] { height: 1rem; background: var(--bed); clip-path: inset(3px 0 round 99px); transition: clip-path 300ms var(--spring); }
+  [data-slot="slider-range"] { background: var(--paint); transition: right 150ms var(--out); }
+  [data-slot="slider"] > :has(> [data-slot="slider-thumb"]) { transition: left 150ms var(--out); }
+  [data-slot="slider-thumb"] { background: var(--knob); transition: scale 380ms var(--pop), box-shadow 220ms var(--out); }
+  @media (hover: hover) {
+    [data-slot="slider"]:hover [data-slot="slider-track"] { clip-path: inset(1.5px 0 round 99px); }
+    [data-slot="slider"]:hover [data-slot="slider-thumb"] { box-shadow: 0 0 0 7px color-mix(in oklch, var(--paint) 28%, transparent); }
+  }
+  [data-slot="slider"]:active [data-slot="slider-track"] { clip-path: inset(0 round 99px); }
+  [data-slot="slider"]:active [data-slot="slider-thumb"] { scale: 1.16; box-shadow: 0 0 0 10px color-mix(in oklch, var(--paint) 28%, transparent); transition-duration: 160ms; }
+
+  /* ---------- Desplegable y menú ---------- */
+  [data-slot="select-trigger"] { box-shadow: inset 0 0 0 2px transparent; transition: background-color var(--tint), box-shadow 180ms, scale 460ms var(--spring); }
+  [data-slot="select-trigger"]:active { scale: .985; transition-duration: var(--tint), 180ms, 90ms; }
+  [data-slot="select-trigger"][data-state="open"] { background: var(--raised-2); box-shadow: inset 0 0 0 2px var(--song); }
+  [data-slot="select-trigger"] > .lucide-chevron-down { transition: rotate 420ms var(--spring); }
+  [data-slot="select-trigger"][data-state="open"] > .lucide-chevron-down { rotate: -180deg; }
+  .pop { --rad: 1rem; border: 1px solid var(--border); border-radius: 1.375rem; background: var(--raised); box-shadow: 0 18px 40px -12px rgb(0 0 0 / .55); }
+  .pop[data-state="open"] { animation: pop-in 300ms var(--out); }
+  .pop[data-side="top"][data-state="open"] { animation-name: pop-up; }
+  .pop[data-state="closed"] { animation: pop-out 130ms ease-in forwards; }
+  /* el resalte viaja con el ratón o las flechas y no estorba a la lista */
+  .pop .spot { left: .375rem; width: calc(100% - .75rem); translate: 0 var(--tp); background: var(--raised-2); opacity: 0; transition: --tp var(--yt, 0s), --bt var(--yb, 0s), opacity 120ms; }
+  .pop .spot[data-y="down"] { --yb: 160ms var(--out); --yt: 280ms var(--spring); }
+  .pop .spot[data-y="up"] { --yt: 160ms var(--out); --yb: 280ms var(--spring); }
+  .pop .spot[data-on] { opacity: 1; }
+
+  /* ---------- Voto y me gusta: se llenan desde abajo ---------- */
+  .vote { --edge: var(--line); --fill: var(--song); --on: var(--song-ink); position: relative; overflow: hidden; box-shadow: inset 0 0 0 2px var(--edge); transition: scale 460ms var(--pop), color var(--tint); }
+  .slab .vote { --edge: var(--song-ink); --fill: var(--song-ink); --on: var(--song-text); }
+  .vote:active:enabled { scale: .9; transition-duration: 90ms, var(--tint); }
+  .vote::before { content: ""; position: absolute; inset: 0; background: var(--fill); clip-path: inset(100% 0 0 0); transition: clip-path 320ms var(--out); }
+  .vote[data-on="true"] { color: var(--on); }
+  .vote[data-on="true"]::before { clip-path: inset(0); }
+  .vote > * { position: relative; }
+  .heart { display: grid; }
+  .heart > * { grid-area: 1 / 1; }
+  .heart > .full { fill: currentColor; scale: 0; transition: scale 160ms; }
+  [data-on="true"] > .heart > .full { scale: 1; transition: scale 460ms var(--pop); }
+  .roll { display: inline-grid; overflow: hidden; margin-block: -.15em; padding-block: .15em; text-align: center; }
+  .roll > * { grid-area: 1 / 1; }
+
+  /* ---------- Botones ---------- */
+  .btn { transition: scale 160ms var(--brisk), background-color var(--tint) ease, color var(--tint) ease, border-color var(--tint) ease, filter var(--tint) ease, opacity 150ms ease; }
+  .btn:active { scale: .97; }
+  /* los dos textos ocupan el mismo sitio, así el botón no cambia de ancho */
+  .swap { display: inline-grid; min-width: 0; gap: inherit; }
+  .swap > * { grid-area: 1 / 1; display: inline-flex; min-width: 0; align-items: center; justify-content: center; gap: inherit; transition: opacity 200ms ease, filter 200ms ease, visibility 0s; }
+  .swap > [aria-hidden="true"] { visibility: hidden; opacity: 0; filter: blur(2px); transition-duration: 200ms; }
+  .swap > [aria-hidden="true"] .spin { animation: none; }
+  .spin { animation: spin 600ms linear infinite; }
+
+  /* ---------- Campo de texto ---------- */
+  .field { --edge: var(--song); border: 2px solid var(--line); outline: 3px solid transparent; background: var(--raised); transition: border-color var(--tint) ease, box-shadow 150ms ease; }
+  @media (hover: hover) { .field:hover { border-color: var(--soft); } }
+  .field:focus { border-color: var(--edge); box-shadow: 0 0 0 5px color-mix(in oklch, var(--edge) 26%, transparent); }
+  .field[aria-invalid="true"] { --edge: var(--danger); border-color: var(--danger); box-shadow: 0 0 0 5px color-mix(in oklch, var(--danger) 20%, transparent); }
+  /* sobre el color de la canción, el foco va en tinta y por fuera */
+  .slab .field { background: var(--background); color: var(--foreground); box-shadow: none; }
+  .slab .field:focus { border-color: var(--background); outline: 3px solid var(--song-ink); outline-offset: 3px; }
+
+  /* ---------- Plegable ---------- */
+  .fold { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 200ms var(--brisk), opacity 200ms var(--brisk); }
+  @starting-style { .fold { grid-template-rows: 0fr; opacity: 0; } }
+  .fold[data-open="false"] { grid-template-rows: 0fr; opacity: 0; transition-duration: 150ms; }
+  .fold > * { min-width: 0; min-height: 0; overflow: hidden; }
+  .fold[data-rest="true"] > * { overflow: visible; } /* ya abierto, sin recortar los anillos de foco */
+  [aria-expanded] > .lucide-chevron-down { transition: rotate 200ms var(--brisk); }
+  [aria-expanded="true"] > .lucide-chevron-down { rotate: -180deg; }
+  details::details-content { block-size: 0; opacity: 0; overflow-y: clip; transition: block-size 150ms var(--brisk), opacity 150ms var(--brisk), content-visibility 150ms allow-discrete; }
+  details[open]::details-content { block-size: auto; opacity: 1; transition-duration: 200ms; }
+
+  /* con el teclado, botones, campos y plegables cambian al momento */
+  :root[data-keys] :is(.btn, .swap > *, .field, .fold, [aria-expanded] > .lucide-chevron-down) { transition: none; }
+  :root[data-keys] details::details-content { transition: none; }
+}
+
+@keyframes pop-in { from { opacity: 0; translate: 0 -10px; clip-path: inset(0 0 70% 0 round 1.375rem); } 25% { opacity: 1; } to { opacity: 1; translate: 0; clip-path: inset(0 round 1.375rem); } }
+@keyframes pop-up { from { opacity: 0; translate: 0 10px; clip-path: inset(70% 0 0 0 round 1.375rem); } 25% { opacity: 1; } to { opacity: 1; translate: 0; clip-path: inset(0 round 1.375rem); } }
+@keyframes pop-out { to { opacity: 0; translate: 0 -6px; scale: .98; } }

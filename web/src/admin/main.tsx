@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 import { api, ApiError, BASE, useLive } from '@/lib/api';
 import { useSongColor } from '@/lib/song-color';
 import { Logo, Tip } from '@/components/bits';
+import { Tabs, useGlide } from '@/components/glide';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Toaster } from '@/components/ui/sonner';
@@ -66,12 +67,24 @@ function Login({ msg, onIn }: { msg: Message; onIn: () => void }) {
       <form onSubmit={submit} className="flex w-full max-w-md flex-col justify-center gap-5 p-8 lg:p-14" autoComplete="off">
         <h2 className="poster text-4xl">{tr('admin.hostPanel')}</h2>
         <label><span className="mb-2 block font-semibold">{tr('admin.adminKey')}</span>
-          <Input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="current-password" placeholder={tr('admin.pasteYourKey')} required aria-describedby="loginError" className="h-14 rounded-lg px-4 text-lg md:text-lg" /></label>
+          <Input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="current-password" placeholder={tr('admin.pasteYourKey')} required aria-describedby="loginError" /></label>
         <p id="loginError" role="alert" className="font-semibold text-danger empty:hidden">{messageText(error)}</p>
         <Button type="submit" variant="song" size="lg" disabled={busy}>{tr('admin.signIn')}</Button>
         <LanguageSwitch />
       </form>
     </main>
+  );
+}
+
+/** Menú del móvil: la marca va detrás del icono. */
+function BottomBar({ label, value, items, onPick }: { label: string; value: View; items: ReturnType<typeof navigation>; onPick: (v: View) => void }) {
+  const glide = useGlide<HTMLElement>(value);
+  return (
+    <nav ref={glide} aria-label={label} className="glide moves fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
+      <span className="spot bg-raised-2" aria-hidden="true" />
+      {items.map(([v, l, Icon]) => <button key={v} type="button" onClick={() => onPick(v)} aria-current={v === value ? 'page' : undefined} className={cn('option flex h-17 cursor-pointer flex-col items-center justify-center gap-0.5 text-sm font-semibold narrow', v === value ? 'text-song-text' : 'text-soft')}>
+        <span data-spot className="grid h-8 w-14 place-items-center"><Icon className="size-6" aria-hidden="true" /></span>{v === 'settings' ? tr('admin.settings') : l}</button>)}
+    </nav>
   );
 }
 
@@ -160,14 +173,13 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
   const nav = navigation(access);
   // en escritorio, «Cola» y «Gente» viven dentro de «En directo»
   const inLive = view === 'live' || view === 'queue' || view === 'guests';
+  const section = inLive ? 'live' : view;
 
   return (
     <div className={nav.length ? 'pb-24 lg:pb-8' : 'pb-8'}>
       <header className="mx-auto flex max-w-[96rem] items-center gap-3 px-4 py-3 lg:px-8 lg:py-5">
         <h1 className="flex min-w-0 items-baseline gap-3">{relay ? <a href={BASE + '../../inicio/'} aria-label={tr('account.back')} {...(on && { target: '_blank', rel: 'noopener' })}><Logo className="text-4xl" /></a> : <Logo className="text-4xl" />}{!newcomer && <span className="truncate font-semibold text-soft">{on ? st.party.name : tr('admin.noActiveParty')}</span>}</h1>
-        {nav.length > 0 && <nav aria-label={tr('admin.sections')} className="ml-6 hidden gap-1 lg:flex">
-          {nav.map(([v, label]) => { const cur = v === view || (v === 'live' && inLive); return <Button key={v} variant={cur ? 'default' : 'ghost'} aria-current={cur ? 'page' : undefined} onClick={() => go(v)}>{label}</Button>; })}
-        </nav>}
+        {nav.length > 0 && <div className="ml-6 hidden lg:block"><Tabs label={tr('admin.sections')} value={section} items={nav.map(([v, label]) => [v, label] as const)} onPick={go} /></div>}
         <div className="ml-auto flex shrink-0 gap-1">
           {!newcomer && <Button variant="secondary" className="hidden lg:inline-flex" onClick={() => setPalette(true)} aria-keyshortcuts="Control+K"><CommandIcon aria-hidden="true" />{tr('admin.findAnAction')}<kbd className="rounded-sm bg-raised-2 px-1.5 text-sm">{tr('admin.ctrlK')}</kbd></Button>}
           <Button variant={view === 'profile' ? 'default' : 'ghost'} aria-label={tr('admin.profile')} aria-current={view === 'profile' ? 'page' : undefined} onClick={() => go('profile')}><UserRound aria-hidden="true" /><span className="hidden lg:inline">{tr('admin.profile')}</span></Button>
@@ -188,9 +200,8 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
         {view === 'new' && !on && ready && <Start st={st} onPast={() => go('past')} onProfile={() => go('profile')} />}
         {!ready && ((on && inLive) || view === 'new') && (attaching ? connecting : <Setup st={st} onSettings={() => go('profile')} />)}
         {view === 'profile' && <Profile st={st} onLogout={logout} />}
-        {on && ready && inLive && <nav aria-label={tr('admin.live')} className="mb-3 flex flex-wrap gap-2 lg:hidden">
-          {([['live', tr('admin.player')], ['queue', tr('admin.queue')], ['guests', tr('admin.guests')]] as const).map(([v, label]) => <Button key={v} variant={view === v ? 'default' : 'secondary'} aria-current={view === v ? 'page' : undefined} onClick={() => go(v)}>{label}</Button>)}
-        </nav>}
+        {on && ready && inLive && <div className="mb-3 lg:hidden"><Tabs label={tr('admin.live')} value={view} variant="secondary" className="flex-wrap gap-2" onPick={go}
+          items={[['live', tr('admin.player')], ['queue', tr('admin.queue')], ['guests', tr('admin.guests')]]} /></div>}
         {inLive && ready && on && (
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] xl:grid-cols-[25rem_minmax(0,1fr)_22rem]">
             <div className={cn('flex-col gap-5', view === 'live' ? 'flex' : 'hidden lg:flex')}>
@@ -207,9 +218,7 @@ function Dash({ onOut }: { onOut: (m: Message) => void }) {
         {on && view === 'settings' && <Settings st={st} />}
       </main>
 
-      {nav.length > 0 && <nav aria-label={tr('admin.sections')} className="fixed inset-x-0 bottom-0 z-40 grid auto-cols-fr grid-flow-col border-t bg-background pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {nav.map(([v, label, Icon]) => <button key={v} type="button" onClick={() => { go(v); scrollTo(0, 0); }} aria-current={(view === v || v === 'live' && inLive) ? 'page' : undefined} className={cn('flex h-16 cursor-pointer flex-col items-center justify-center gap-1 text-sm font-semibold narrow', (view === v || v === 'live' && inLive) ? 'text-song-text' : 'text-soft')}><Icon className="size-6" aria-hidden="true" />{v === 'settings' ? tr('admin.settings') : label}</button>)}
-      </nav>}
+      {nav.length > 0 && <BottomBar label={tr('admin.sections')} value={section} items={nav} onPick={(v) => { go(v); scrollTo(0, 0); }} />}
 
       <Palette st={st} access={access} open={palette} onOpenChange={setPalette} onView={go} onToggle={toggle} onSkip={skip} onKeys={() => setKeys(true)} onTv={st.admin.accounts ? () => setTv(true) : openScreen} onLogout={logout} />
       <Shortcuts active={on} open={keys} onOpenChange={setKeys} />

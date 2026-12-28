@@ -1,6 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Heart, Plus, SkipForward } from 'lucide-react';
+import { useState } from 'react';
+import { Choice } from '@/components/choice';
+import { Tabs } from '@/components/glide';
+import { Seg } from '@/admin/Settings';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { Cover, Eq, Logo, Progress, Tip } from '@/components/bits';
@@ -43,9 +49,20 @@ export const Colores: S = {
     </div>
   ),
 };
+function Elegir() {
+  const [view, setView] = useState('live'); const [skip, setSkip] = useState('vote'); const [order, setOrder] = useState('new');
+  return <>
+    <Tabs label="Secciones" value={view} items={[['live', 'En directo'], ['night', 'La noche'], ['settings', 'Ajustes']]} onPick={setView} />
+    <Seg label="Saltar canción" value={skip} onChange={setSkip} options={[['direct', 'Directo'], ['vote', 'Por votos'], ['admin', 'Solo yo']]} />
+    <Choice label="Orden" value={order} onChange={setOrder} options={[['new', 'Recientes primero'], ['old', 'Antiguas primero'], ['likes', 'Más likes primero']]} />
+  </>;
+}
 export const Controles: S = {
   render: () => (
     <div className="flex max-w-sm flex-col gap-6">
+      <Elegir />
+      <Input aria-label="Nombre" placeholder="Nombre" />
+      <label className="flex items-center gap-3"><Checkbox defaultChecked />Incluir esta canción</label>
       <Slider defaultValue={[60]} aria-label="Volumen" aria-valuetext="60 %" />
       <label className="flex items-center justify-between">Cola abierta<Switch defaultChecked aria-label="Cola abierta" /></label>
       <Tip label="Saltar canción"><Button variant="secondary" size="icon" aria-label="Saltar canción"><SkipForward /></Button></Tip>

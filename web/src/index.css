@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "@fontsource-variable/bricolage-grotesque/standard.css";
+@import "./controls.css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -80,9 +81,10 @@
 .eq[data-paused="true"] i { animation: none; transform: scaleY(0.3); }
 @keyframes eq { from { transform: scaleY(0.25); } to { transform: scaleY(1); } }
 
-/* Mientras el ratón gira el tono, cada fotograma reiniciaría las transiciones de color de los controles y se quedarían atrás. */
-:root[data-turning] *, :root[data-turning] ::before, :root[data-turning] ::after { transition-duration: 0s; }
+/* Mientras el ratón gira el tono, cada fotograma reiniciaría las transiciones de color y se quedarían atrás.
+   Los controles de controls.css (`moves`) ya quitan la suya con --tint y conservan el movimiento. */
+:root[data-turning] :not(.moves, .moves *, .fold), :root[data-turning] :not(.moves, .moves *, .fold)::before, :root[data-turning] :not(.moves, .moves *, .fold)::after { transition-duration: 0s; }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; animation-delay: 0s !important; transition-delay: 0s !important; }
 }
