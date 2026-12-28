@@ -1,12 +1,14 @@
 /* Controles: su estilo y cómo se mueven, en un solo sitio.
-   Lo que se elige se estira hasta su nuevo sitio y se asienta. Botones, campos y plegables son más sobrios:
-   menos de 200 ms y sin animar al usar el teclado (curvas de github.com/emilkowalski/skills, MIT). */
+   La marca de lo elegido va entera de un sitio a otro. Menús, opciones, botones, campos y plegables son sobrios:
+   200 ms como mucho y sin animar al usar el teclado (curvas de github.com/emilkowalski/skills, MIT). */
 
 /* los cuatro bordes de la marca que viaja: registrados para poder animarlos */
 @property --l { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --r { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --tp { syntax: "<length>"; inherits: true; initial-value: 0px; }
 @property --bt { syntax: "<length>"; inherits: true; initial-value: 0px; }
+/* lo que la marca se encoge por cada lado mientras es sombra */
+@property --in { syntax: "<length>"; inherits: true; initial-value: 0px; }
 
 :root {
   --out: cubic-bezier(.16, 1, .3, 1);
@@ -21,24 +23,21 @@
 
 @layer components {
   /* ---------- La marca que viaja (components/glide.tsx) ----------
-     El borde de delante sale antes que el de atrás. */
-  .glide { --lead: 260ms cubic-bezier(.22, 1, .36, 1); --trail: 460ms var(--spring); position: relative; isolation: isolate; transition: --l var(--xl, 0s), --r var(--xr, 0s), --tp var(--yt, 0s), --bt var(--yb, 0s); }
-  .glide[data-x="right"] { --xr: var(--lead); --xl: var(--trail); }
-  .glide[data-x="left"] { --xl: var(--lead); --xr: var(--trail); }
-  .glide[data-y="down"] { --yb: var(--lead); --yt: var(--trail); }
-  .glide[data-y="up"] { --yt: var(--lead); --yb: var(--trail); }
+     Se mueve entera, sin estirarse: los cuatro bordes van a la vez. */
+  .glide { --go: 200ms cubic-bezier(.77, 0, .175, 1); position: relative; isolation: isolate; }
+  .glide[data-move] { transition: --l var(--go), --r var(--go), --tp var(--go), --bt var(--go); }
   .glide[data-empty] > :is(.mark, .spot, .paint) { opacity: 0; }
   /* copia de las opciones ya pintada, recortada a la elegida: el texto cambia de color justo por donde pasa el borde */
-  .mark { position: absolute; inset: 0; z-index: 2; pointer-events: none; user-select: none; clip-path: inset(var(--tp) calc(100% - var(--r)) calc(100% - var(--bt)) var(--l) round var(--rad, 99px)); }
+  .mark { position: absolute; inset: 0; z-index: 2; pointer-events: none; user-select: none; clip-path: inset(calc(var(--tp) + var(--in)) calc(100% - var(--r) + var(--in)) calc(100% - var(--bt) + var(--in)) calc(var(--l) + var(--in)) round var(--rad, 99px)); }
   .mark [data-label]::before { content: attr(data-label); }
   @media (forced-colors: active) { .mark, .spot { forced-color-adjust: none; } }
   /* solo el fondo, cuando el texto no cambia de color */
   .spot { position: absolute; left: 0; top: 0; z-index: -1; pointer-events: none; width: calc(var(--r) - var(--l)); height: calc(var(--bt) - var(--tp)); translate: var(--l) var(--tp); border-radius: var(--rad, 99px); }
-  .option { transition: color var(--tint), scale 420ms var(--spring); }
-  .option:active { scale: .95; transition-duration: var(--tint), 90ms; }
+  .option { transition: color var(--tint), scale 160ms var(--brisk); }
+  .option:active { scale: .97; }
 
-  /* Tarjetas: debajo el color, que se difumina mientras cruza; encima el texto en tinta */
-  .cards { --rad: 1rem; --lead: 360ms cubic-bezier(.4, .1, .15, 1); --trail: 520ms cubic-bezier(.55, 0, .15, 1); }
+  /* Tarjetas: debajo el color, que se difumina mientras cruza; encima el texto en tinta. */
+  .cards { --rad: 1rem; --go: 480ms cubic-bezier(.45, .05, .15, 1); }
   .cards [role="radio"] { transition: background-color var(--tint), border-color var(--tint); }
   @media (hover: hover) { .cards [role="radio"]:hover { background: color-mix(in oklch, var(--raised) 70%, transparent); border-color: var(--line); } }
   .paint { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
@@ -47,7 +46,12 @@
   .draw { stroke-dasharray: 1; stroke-dashoffset: 1; opacity: 0; transition: stroke-dashoffset 120ms, opacity 0s 120ms; }
   [data-state="checked"] > .tick > .draw { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset 260ms var(--out) 70ms, opacity 0s 70ms; }
   .cards [data-state="unchecked"] .draw { stroke-dashoffset: 0; transition: opacity 90ms; }
-  .cards [data-state="checked"] .draw { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset 280ms var(--out) 300ms, opacity 0s 300ms; }
+  .cards [data-state="checked"] .draw { stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset 280ms var(--out) 380ms, opacity 0s 380ms; }
+
+  /* ---------- Interruptor ---------- El color entra por opacidad: así se funde igual aunque el tono esté girando */
+  [data-slot="switch"] { position: relative; isolation: isolate; transition: border-color var(--tint), box-shadow var(--tint); }
+  [data-slot="switch"]::before { content: ""; position: absolute; inset: -1px; z-index: -1; border-radius: inherit; background: var(--song); opacity: 0; transition: opacity 150ms cubic-bezier(.4, 0, .2, 1); }
+  [data-slot="switch"][data-state="checked"]::before { opacity: 1; }
 
   /* ---------- Casilla ---------- */
   [data-slot="checkbox"] { position: relative; box-shadow: inset 0 0 0 2px var(--line); color: var(--song-ink); transition: scale 460ms var(--pop), box-shadow var(--tint); }
@@ -132,8 +136,8 @@
   details::details-content { block-size: 0; opacity: 0; overflow-y: clip; transition: block-size 150ms var(--brisk), opacity 150ms var(--brisk), content-visibility 150ms allow-discrete; }
   details[open]::details-content { block-size: auto; opacity: 1; transition-duration: 200ms; }
 
-  /* con el teclado, botones, campos y plegables cambian al momento */
-  :root[data-keys] :is(.btn, .swap > *, .field, .fold, [aria-expanded] > .lucide-chevron-down) { transition: none; }
+  /* con el teclado, menús, opciones, botones, campos y plegables cambian al momento */
+  :root[data-keys] :is(.glide:not(.cards), .option, .btn, .swap > *, .field, .fold, [aria-expanded] > .lucide-chevron-down) { transition: none; }
   :root[data-keys] details::details-content { transition: none; }
 }
 

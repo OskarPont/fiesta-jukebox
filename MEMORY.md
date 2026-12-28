@@ -25,6 +25,6 @@ On 2026-12-24 the owner reversed that and asked for a TV mode of its own (#114).
 
 The resting colour is no longer a fixed coral: the owner asked for a random hue that turns with the mouse while no music plays (#127).
 
-The owner chose how each control looks and moves from two working drafts (#148). What is chosen travels from one option to the next, and the tick of a party type is drawn on arrival instead of sliding. The switch did not change. Ending a party keeps its confirmation dialog: holding the button down was offered and not chosen.
+The owner chose how each control looks and moves from two working drafts (#148). What is chosen travels from one option to the next, and the tick of a party type is drawn on arrival instead of sliding. After seeing it live, the owner changed the menu and the options to the version that does not stretch (#151). The switch looks the same as before. Ending a party keeps its confirmation dialog: holding the button down was offered and not chosen.
 
 Other open work includes reassessing design quality (#15).

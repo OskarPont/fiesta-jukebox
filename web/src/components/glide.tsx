@@ -27,8 +27,7 @@ export function useGlide<T extends HTMLElement>(value: unknown, onMove?: () => v
       // si algo cambia de tamaño a media animación, sigue hacia el sitio nuevo en vez de saltar
       const go = !!from && (move || performance.now() - moved.current < 600);
       if (go && move) { moved.current = performance.now(); onMove?.(); }
-      box.dataset.x = go && to[0] !== from[0] ? (to[0] > from[0] ? 'right' : 'left') : '';
-      box.dataset.y = go && to[2] !== from[2] ? (to[2] > from[2] ? 'down' : 'up') : '';
+      box.toggleAttribute('data-move', go);
       ['--l', '--r', '--tp', '--bt'].forEach((k, i) => box.style.setProperty(k, `${to[i]}px`));
       at.current = to;
     };

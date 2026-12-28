@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { chromium, firefox, webkit } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
 import { startDemo } from '../scripts/demo.mjs';
-import { marks, travel } from './marks.mjs';
+import { frozen, marks, travel } from './marks.mjs';
 
 const OUT = new URL('./shots/', import.meta.url); fs.mkdirSync(OUT, { recursive: true });
 const engine = { chromium, firefox, webkit }[process.env.PW || 'chromium'];
@@ -493,13 +493,15 @@ try {
   await step('el tipo de fiesta viaja de una tarjeta a otra, también a medias y sin animar si se pide', async () => {
     const card = (name) => a.locator('#sec-party').getByRole('radio', { name });
     const off = async (when) => { const wrong = await marks(a); if (wrong.length) throw new Error(`${when}: ${wrong.join(' | ')}`); };
-    if (await travel(card(/^Cena/)) < 4) throw new Error('La marca salta en vez de viajar');
+    const trip = await travel(card(/^Cena/));
+    if (trip.steps < 4) throw new Error('La marca salta en vez de viajar');
+    if (trip.widest > 1.02) throw new Error(`La sombra crece hasta ${trip.widest.toFixed(2)} tarjetas`);
     await off('al llegar');
     // cambiar de idea a mitad de camino
     await card(/^Libre/).click(); await a.waitForTimeout(120); await card(/^Fiesta grande/).click(); await off('a medias');
     await a.keyboard.press('ArrowLeft'); await a.getByRole('radio', { name: /^Fiesta en casa/, checked: true }).waitFor({ timeout: 2000 }); await off('con las flechas');
     await a.emulateMedia({ reducedMotion: 'reduce' });
-    try { if (await travel(card(/^Cena/)) > 2) throw new Error('Se mueve aunque se pida menos movimiento'); await off('sin animar'); } finally { await a.emulateMedia({ reducedMotion: null }); }
+    try { if ((await travel(card(/^Cena/))).steps > 2) throw new Error('Se mueve aunque se pida menos movimiento'); await off('sin animar'); } finally { await a.emulateMedia({ reducedMotion: null }); }
     await card(/^Fiesta en casa/).click();
   });
   await step('nueva fiesta: «Nuevo preset» en la rejilla y reglas sin panel dentro del panel (#82)', async () => {
@@ -516,6 +518,29 @@ try {
     await a.getByRole('button', { name: 'Ajustar antes de empezar' }).click();
     await party.getByRole('heading', { name: 'Reglas de la cola' }).waitFor({ timeout: 5000 });
     if (await party.locator('section h2').count()) throw new Error('Las reglas siguen siendo paneles dentro del panel');
+    await a.getByRole('button', { name: 'Ajustar antes de empezar' }).click();
+  });
+  await step('las opciones se leen al pulsarlas con el ratón y el interruptor se anima aunque gire el color (#151)', async () => {
+    const party = a.locator('#sec-party');
+    await a.getByRole('button', { name: 'Ajustar antes de empezar' }).click();
+    const groups = party.getByRole('radiogroup').filter({ has: a.locator('.mark') }); const n = await groups.count();
+    if (n < 3) throw new Error(`Solo hay ${n} grupos de opciones`);
+    for (let i = 0; i < n; i++) for (const option of (await groups.nth(i).getByRole('radio').all()).reverse()) {
+      await option.click();
+      const wrong = await marks(a); if (wrong.length) throw new Error(wrong.join(' | '));
+    }
+    const trip = await travel(groups.first().getByRole('radio').last());
+    if (trip.steps < 3) throw new Error('La marca de las opciones salta');
+    if (trip.widest > 1.02) throw new Error(`La marca de las opciones se estira hasta ${trip.widest.toFixed(2)}`);
+    const stuck = await frozen(a); if (stuck.length) throw new Error(`Sin movimiento mientras gira el color: ${stuck.join(', ')}`);
+    const places = await party.getByRole('switch').first().evaluate(async (el) => {
+      const seen = new Set(); const end = performance.now() + 400;
+      document.documentElement.dataset.turning = ''; el.click();
+      while (performance.now() < end) { await new Promise(requestAnimationFrame); seen.add(Math.round(el.firstElementChild.getBoundingClientRect().left)); }
+      delete document.documentElement.dataset.turning; return seen.size;
+    });
+    if (places < 3) throw new Error('El interruptor salta mientras gira el color');
+    await party.getByRole('radio', { name: /^Libre/ }).click(); await party.getByRole('radio', { name: /^Fiesta en casa/ }).click();
     await a.getByRole('button', { name: 'Ajustar antes de empezar' }).click();
   });
   await step('el diálogo de preset deja Cancelar y Guardar a la vista en el móvil (#82)', async () => {

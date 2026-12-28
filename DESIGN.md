@@ -27,11 +27,11 @@
   - Ctrl K for any action;
   - anything that can be undone is undone from a toast; anything that can't is confirmed first.
 - **Controls (`web/src/controls.css`):**
-  - What you choose is marked by one shape that travels. Its leading edge leaves first and the trailing edge catches up, so the choice stretches to its new place and settles. Text changes colour exactly where the edge passes. Use `useGlide` or `Tabs` (`components/glide.tsx`), never two separate backgrounds.
-  - On the party type cards the colour dissolves into a shadow while it crosses. The tick is drawn on arrival and never slides.
+  - What you choose is marked by one shape that travels whole to its new place in 200 ms, without stretching. No option may sit above that shape, not even with focus: its text would be light on light. Text changes colour exactly where the edge passes. Use `useGlide` or `Tabs` (`components/glide.tsx`), never two separate backgrounds.
+  - On the party type cards the colour dissolves into a shadow while it crosses, and that shadow never takes more room than one card. The tick is drawn on arrival and never slides.
   - A vote or a like fills the button from below and its number rolls (`Roll`).
-  - Checkboxes, sliders, dropdowns and menus use a soft spring. Buttons, text fields and folds are quieter: under 200 ms and no bounce.
+  - Checkboxes, sliders and dropdowns use a soft spring. Buttons, text fields and folds are quieter: 200 ms at most and no bounce.
   - A button that changes its text keeps its width (`Swap`), and copying confirms on the button itself (`CopyButton`).
-- **Motion:** only for entrances, changes of position, your song and the control you are touching. With the keyboard, buttons, fields and folds change at once. It respects "reduce motion": everything ends in the same place without moving.
+- **Motion:** only for entrances, changes of position, your song and the control you are touching. With the keyboard, menus, options, buttons, fields and folds change at once. Turning the resting colour may only stop colour transitions, never movement: give the control the `moves` class and time its colours with `--tint`. It respects "reduce motion": everything ends in the same place without moving.
 
 UI rules applied: 4.5:1 contrast, visible focus, 44 px targets, an alternative to dragging, no emoji as icons.

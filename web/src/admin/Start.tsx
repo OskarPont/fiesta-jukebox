@@ -14,12 +14,16 @@ import { PresetDialog, presetText, rules, type PresetDraft } from './PresetDialo
 // columnas para que «Nuevo preset» (la última tarjeta) nunca quede sola en su fila
 const fit = (total: number, options: number[]) => Math.min(total, options.find((c) => total % c !== 1) ?? options[0]);
 
-/** El color se deshace en sombra mientras cruza y vuelve a ser nítido al llegar. Si se cambia de idea a medias, sigue desde como esté. */
+/** El color se deshace en sombra mientras cruza y vuelve a ser nítido al llegar. Si se cambia de idea a medias, sigue desde como esté.
+ *  El desenfoque se abre hacia fuera, así que la forma se encoge lo mismo (`--in`) y la sombra nunca ocupa más que una tarjeta. */
 function shade(paint: HTMLElement | null) {
-  if (!paint) return;
-  const { filter, opacity } = getComputedStyle(paint);
-  paint.getAnimations().forEach((a) => a.cancel());
-  play(paint, [{ filter: filter === 'none' ? 'blur(0px)' : filter, opacity }, { filter: 'blur(18px)', opacity: 0.85, offset: 0.32 }, { filter: 'blur(14px)', opacity: 0.9, offset: 0.6 }, { filter: 'blur(0px)', opacity: 1 }], { duration: 560 });
+  const box = paint?.parentElement;
+  if (!paint || !box) return;
+  const { filter, opacity } = getComputedStyle(paint); const inset = getComputedStyle(box).getPropertyValue('--in');
+  for (const a of [...paint.getAnimations(), ...box.getAnimations()]) if (a.id === 'shade') a.cancel();
+  const o = { id: 'shade', duration: 560 };
+  play(paint, [{ filter: filter === 'none' ? 'blur(0px)' : filter, opacity }, { filter: 'blur(14px)', opacity: 0.85, offset: 0.32 }, { filter: 'blur(11px)', opacity: 0.9, offset: 0.6 }, { filter: 'blur(0px)', opacity: 1 }], o);
+  play(box, [{ '--in': inset }, { '--in': '17px', offset: 0.32 }, { '--in': '13px', offset: 0.6 }, { '--in': '0px' }], o);
 }
 
 const card = 'flex min-h-11 flex-col justify-start rounded-lg border-2 p-4 text-left break-words';
