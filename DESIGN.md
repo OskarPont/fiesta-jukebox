@@ -9,7 +9,7 @@
   - Red, green and amber are only for states.
 - **Type:** Bricolage Grotesque, bundled with the app. Narrow and heavy (`poster`) for titles and numbers; regular for reading.
 - **Shapes:**
-  - a pill for anything you tap;
+  - a pill for anything you tap; text fields and the cards you choose from use 16 px corners;
   - 24 px corners on panels;
   - 8 to 16 px corners on covers;
   - no decorative shadows or gradients.
@@ -26,6 +26,12 @@
   - three views: Live, The night and Party settings;
   - Ctrl K for any action;
   - anything that can be undone is undone from a toast; anything that can't is confirmed first.
-- **Motion:** only for entrances, changes of position and your song. It respects "reduce motion".
+- **Controls (`web/src/controls.css`):**
+  - What you choose is marked by one shape that travels. Its leading edge leaves first and the trailing edge catches up, so the choice stretches to its new place and settles. Text changes colour exactly where the edge passes. Use `useGlide` or `Tabs` (`components/glide.tsx`), never two separate backgrounds.
+  - On the party type cards the colour dissolves into a shadow while it crosses. The tick is drawn on arrival and never slides.
+  - A vote or a like fills the button from below and its number rolls (`Roll`).
+  - Checkboxes, sliders, dropdowns and menus use a soft spring. Buttons, text fields and folds are quieter: under 200 ms and no bounce.
+  - A button that changes its text keeps its width (`Swap`), and copying confirms on the button itself (`CopyButton`).
+- **Motion:** only for entrances, changes of position, your song and the control you are touching. With the keyboard, buttons, fields and folds change at once. It respects "reduce motion": everything ends in the same place without moving.
 
 UI rules applied: 4.5:1 contrast, visible focus, 44 px targets, an alternative to dragging, no emoji as icons.

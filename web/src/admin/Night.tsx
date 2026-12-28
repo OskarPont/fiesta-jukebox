@@ -10,12 +10,10 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { NumberTicker } from '@/components/ui/number-ticker';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Choice } from '@/components/choice';
 import { Panel } from './Live';
 import { Seg } from './Settings';
 import { act, day, fail } from './util';
-
-const trig = 'h-12! w-full rounded-lg border-border bg-card px-4 text-base dark:bg-card';
 
 const focusTitle = (node: HTMLHeadingElement | null) => { node?.focus(); };
 
@@ -48,7 +46,7 @@ export function Night({ st, partyId, onStart, onBack }: { st: any; partyId?: str
       <div className="flex flex-wrap items-center gap-3">
         <h2 ref={focusTitle} tabIndex={-1} className="poster text-5xl">{t('admin.theNight')}</h2>
         {partyId && <span className="font-semibold break-words">{opts.find(([id]) => id === sel)?.[1]}</span>}{start}
-        {st.party.active && opts.length > 1 && <div className="min-w-64 flex-1 sm:max-w-md"><Select value={sel} onValueChange={setPick}><SelectTrigger aria-label={t('admin.party')} className={trig}><SelectValue /></SelectTrigger><SelectContent>{opts.map(([v, t]) => <SelectItem key={v} value={v} className="min-h-11 text-base">{t}</SelectItem>)}</SelectContent></Select></div>}
+        {st.party.active && opts.length > 1 && <div className="min-w-64 flex-1 sm:max-w-md"><Choice label={t('admin.party')} value={sel} options={opts} onChange={setPick} /></div>}
         {(live || sel === a.summary?.partyId) && <Button className="sm:ml-auto" variant={a.showSummary ? 'song' : 'secondary'} disabled={!a.summary} aria-pressed={!!a.showSummary} onClick={() => act('summary/show', 'POST', { on: !a.showSummary })}><Monitor aria-hidden="true" />{a.showSummary ? t('admin.hideFromTv') : t('admin.showOnTv')}</Button>}
       </div>
       {!sm?.songs ? <Panel title={t('admin.recap')}><p className="text-lg text-soft">{t('admin.recapEmpty')}</p></Panel> : <Summary sm={sm} />}
@@ -136,13 +134,13 @@ function Playlist({ partyId, name, hist }: { partyId: string; name?: string; his
         {Field({ label: t('admin.whichSongs'), children: <><Seg label={t('admin.whichSongs')} value={o.filter} onChange={(v) => setO({ ...o, filter: v })} options={[['all', t('admin.allSongs')], ['min', t('admin.crowdFavourites')], ['manual', t('admin.chooseSongs')]]} />
           {trackIds && <div className="mt-3">
             <div className="flex gap-2"><Button variant="secondary" onClick={() => setSelected(null)}>{t('admin.selectAll')}</Button><Button variant="secondary" onClick={() => setSelected([])}>{t('admin.clearSelection')}</Button></div>
-            <div className="mt-2 max-h-80 overflow-y-auto">{tracks.map((h) => <label key={h.trackId} className="flex min-h-11 cursor-pointer items-center gap-3"><Checkbox className="size-6 border-line" checked={trackIds.includes(h.trackId)} onCheckedChange={(v) => setSelected(v === true ? [...trackIds, h.trackId] : trackIds.filter((id) => id !== h.trackId))} /><span>{h.name} <span className="text-soft">{artists(h.artists)}</span></span></label>)}</div>
+            <div className="mt-2 max-h-80 overflow-y-auto">{tracks.map((h) => <label key={h.trackId} className="flex min-h-11 cursor-pointer items-center gap-3"><Checkbox checked={trackIds.includes(h.trackId)} onCheckedChange={(v) => setSelected(v === true ? [...trackIds, h.trackId] : trackIds.filter((id) => id !== h.trackId))} /><span>{h.name} <span className="text-soft">{artists(h.artists)}</span></span></label>)}</div>
           </div>}
-          {o.filter === 'min' && <label className="mt-3 flex items-center gap-3">{t('admin.atLeast')}<Input type="number" min={1} max={999} value={o.minLikes} onChange={(e) => setO({ ...o, minLikes: Math.max(0, Math.min(999, parseInt(e.target.value, 10) || 0)) })} aria-label={t('admin.minimumLikesAndVotes')} className="h-11 w-20 rounded-lg text-base md:text-base" />{t('admin.scoreSuffix')}</label>}</> })}
+          {o.filter === 'min' && <label className="mt-3 flex items-center gap-3">{t('admin.atLeast')}<Input type="number" min={1} max={999} value={o.minLikes} onChange={(e) => setO({ ...o, minLikes: Math.max(0, Math.min(999, parseInt(e.target.value, 10) || 0)) })} aria-label={t('admin.minimumLikesAndVotes')} className="w-24" />{t('admin.scoreSuffix')}</label>}</> })}
         {Field({ label: t('admin.whatCounts'), children: <Seg label={t('admin.whatCounts')} value={o.likeType} onChange={(v) => setO({ ...o, likeType: v })} options={[['total', t('admin.likesAndVotes')], ['play', t('admin.likesOnly')], ['queue', t('admin.votesOnly')]]} /> })}
-        {Field({ label: t('admin.sortOrder'), children: <Select value={o.order} onValueChange={(v) => setO({ ...o, order: v })}><SelectTrigger aria-label={t('admin.sortOrder')} className={trig}><SelectValue /></SelectTrigger><SelectContent>{orders().map(([v, t]) => <SelectItem key={v} value={v} className="min-h-11 text-base">{t}</SelectItem>)}</SelectContent></Select> })}
+        {Field({ label: t('admin.sortOrder'), children: <Choice label={t('admin.sortOrder')} value={o.order} options={orders()} onChange={(v) => setO({ ...o, order: v })} /> })}
         <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4"><span><b className="font-semibold">{t('admin.includeSongsFromTheHostSPlaylist')}</b><span className="block text-soft">{t('admin.songsNobodyRequested')}</span></span><Switch checked={o.includeFiller} onCheckedChange={(v) => setO({ ...o, includeFiller: v })} aria-label={t('admin.includeHostPlaylistTracks')} /></label>
-        {Field({ label: t('admin.name'), children: <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} aria-label={t('admin.playlistName')} placeholder={`${name || t('admin.party')} (${new Date().toLocaleDateString(getLocale())})`} className="h-12 rounded-lg px-4 text-base md:text-base" /> })}
+        {Field({ label: t('admin.name'), children: <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={100} aria-label={t('admin.playlistName')} placeholder={`${name || t('admin.party')} (${new Date().toLocaleDateString(getLocale())})`} /> })}
         <div className="rounded-lg bg-raised p-4">
           {error && <p>{error}</p>}
           {pv && <><p className="font-bold">{t('admin.playlistCount', { n: pv.count })}</p><ol className="mt-1 list-decimal pl-6">{pv.items.map((i: any, k: number) => <li key={k}>{i.name} <span className="text-soft">{artists(i.artists)}</span></li>)}</ol>{pv.count > pv.items.length && <p className="text-soft">{t('admin.previewMore', { n: pv.count - pv.items.length })}</p>}</>}

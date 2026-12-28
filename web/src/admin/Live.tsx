@@ -1,21 +1,21 @@
 import { SpotifyWizard } from './SpotifyWizard';
 import { getLang, t } from '@/lib/i18n';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { toast } from 'sonner';
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowDown, ArrowUp, Ban, Check, Copy, Ellipsis, GripVertical, Heart, ListOrdered, LogOut, Pause, Pin, PinOff, Play, RefreshCw, SkipForward, Trash2, Volume2, VolumeX } from 'lucide-react';
+import { ArrowDown, ArrowUp, Ban, Check, Ellipsis, GripVertical, Heart, ListOrdered, LogOut, Pause, Pin, PinOff, Play, RefreshCw, SkipForward, Trash2, Volume2, VolumeX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { API, artists, copyText, plural } from '@/lib/api';
 import { ArtBy, Cover, Eq, Progress, Tip } from '@/components/bits';
+import { Bump, CopyButton, Swap } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Slider } from '@/components/ui/slider';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { act, joinLink, undo } from './util';
+import { act, fail, joinLink, undo } from './util';
 
 export const Panel = ({ id, title, sub, actions, children, className }: { id?: string; title: string; sub?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) => (
   <section id={id} tabIndex={id ? -1 : undefined} aria-label={title} className={cn('rounded-xl bg-card p-5 outline-none lg:p-6', className)}>
@@ -56,13 +56,13 @@ export function Player({ st, onToggle, onSkip }: { st: any; onToggle: () => void
       <h2 className="poster mt-1 text-5xl break-words">{np ? np.name : t('admin.nothingPlaying')}</h2>
       {np && <><p className="mt-1.5 text-lg font-semibold">{artists(np.artists)}</p><p>{np.fromQueue ? t('common.requestedBy', { name: np.fromQueue.addedBy.name }) : t('common.hostPlaylist')}</p><div className="mt-4"><Progress np={np} scale={st.timeScale} /></div></>}
       <div className="mt-4 flex gap-3">
-        <Button variant="ink" size="lg" className="flex-1 max-[22rem]:px-4" onClick={onToggle} aria-keyshortcuts="Space">{np?.isPlaying ? <Pause className="fill-current" aria-hidden="true" /> : <Play className="fill-current" aria-hidden="true" />}{np?.isPlaying ? t('common.pause') : t('common.resume')}</Button>
+        <Button variant="ink" size="lg" className="flex-1 max-[22rem]:px-4" onClick={onToggle} aria-keyshortcuts="Space"><Swap on={!!np?.isPlaying} off={<><Play className="fill-current" aria-hidden="true" />{t('common.resume')}</>}><Pause className="fill-current" aria-hidden="true" />{t('common.pause')}</Swap></Button>
         <Button variant="inkline" size="lg" className="flex-1 max-[22rem]:px-4" onClick={onSkip} aria-keyshortcuts="N"><SkipForward className="fill-current" aria-hidden="true" />{t('common.skip')}</Button>
       </div>
-      <div className="mt-3 flex items-center gap-3 [&_[data-slot=slider-range]]:bg-song-ink [&_[data-slot=slider-thumb]]:border-song-ink [&_[data-slot=slider-thumb]]:bg-song-ink [&_[data-slot=slider-track]]:bg-song-ink/25">
+      <div className="mt-3 flex items-center gap-3">
         {noVol ? <VolumeX className="size-6 shrink-0" aria-hidden="true" /> : <Volume2 className="size-6 shrink-0" aria-hidden="true" />}
         {noVol ? <p className="py-2 text-[15px] font-semibold">{ios ? t('admin.iphoneVolumeHint') : t('admin.localVolumeOnly')}</p>
-          : <><Slider value={[vol]} onValueChange={(v) => change(v[0])} aria-label={t('admin.volume')} aria-valuetext={t('admin.volumePercent', { vol })} /><output className="w-12 text-right font-semibold tabular-nums">{vol}%</output></>}
+          : <><Slider value={[vol]} onValueChange={(v) => change(v[0])} aria-label={t('admin.volume')} aria-valuetext={t('admin.volumePercent', { vol })} /><output className="w-12 text-right font-semibold tabular-nums"><Bump n={vol}>{vol}%</Bump></output></>}
       </div>
       {st.player.deviceName && <p className="mt-1 truncate font-semibold">{t('admin.playingOnDevice', { name: st.player.deviceName })}</p>}
     </section>
@@ -83,7 +83,7 @@ export function PartyCard({ st }: { st: any }) {
           : <p><span className="block font-semibold text-soft">{t('admin.pin')}</span><b data-testid="pin" className="poster text-[clamp(3rem,16vw,4.5rem)] text-song tabular-nums">{st.admin.pin}</b></p>}
       </div>
       <div className="mt-5 flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={async () => { await copyText(joinLink(st)); toast.success(t('admin.linkCopied')); }}><Copy aria-hidden="true" />{t('admin.copyLink')}</Button>
+        <CopyButton onCopy={() => copyText(joinLink(st)).catch((e) => { fail(e); throw e; })} label={t('admin.copyLink')} done={t('admin.linkCopied')} />
         {/* con «expulsar a todos» marcado tiene el mismo efecto que terminar para los invitados: se confirma igual (#78) */}
         {st.admin.accounts && <Confirm trigger={<Button variant="secondary"><RefreshCw aria-hidden="true" />{t('admin.changeCode')}</Button>}
           title={t('admin.confirmCode')} text={t('admin.codeWarning')} ok={t('admin.changeCode')}
@@ -92,7 +92,7 @@ export function PartyCard({ st }: { st: any }) {
           ? <Confirm trigger={<Button variant="secondary"><RefreshCw aria-hidden="true" />{t('admin.newPin')}</Button>} title={t('admin.confirmNewPin')} text={t('admin.newPinWarning', { leaving })} ok={t('admin.changePinAndSignEveryoneOut')} onOk={() => act('party/pin', 'POST', { kickAll: true }, t('admin.pinChanged'))} />
           : <Button variant="secondary" onClick={() => act('party/pin', 'POST', { kickAll: false }, t('admin.pinChanged'))}><RefreshCw aria-hidden="true" />{t('admin.newPin')}</Button>)}
       </div>
-      {!st.admin.accounts && <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3"><Checkbox checked={kick} onCheckedChange={(v) => setKick(v === true)} className="size-6 border-line" />{t('admin.kickOnPinChange')}</label>}
+      {!st.admin.accounts && <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3"><Checkbox checked={kick} onCheckedChange={(v) => setKick(v === true)} />{t('admin.kickOnPinChange')}</label>}
       <Confirm trigger={<Button variant="destructive" className="mt-3 w-full">{t('admin.endParty')}</Button>} title={t('admin.endTheParty')} text={t('admin.endPartyWarning', { leaving })} ok={t('admin.endParty')} onOk={() => act('party/stop', 'POST', { kickAll: true }, t('admin.partyEnded'))} />
     </Panel>
   );
@@ -118,7 +118,7 @@ function Row({ q, i, n, fifo, firstPending, onMove }: { q: any; i: number; n: nu
         <Tip label={t('common.remove')}><Button variant="ghost" size="icon" className="max-sm:hidden" aria-label={t('admin.removeFromQueue', { name: q.name })} onClick={del}><Trash2 aria-hidden="true" /></Button></Tip>
         <DropdownMenu>
           <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className={cn(!fifo && !q.pinned && 'sm:hidden')} aria-label={t('admin.moreActions', { name: q.name })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-52 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:text-base">
+          <DropdownMenuContent align="end" className="min-w-52">
             {canTop && <DropdownMenuItem onSelect={() => act(`queue/${id}/top`)}><Pin />{t('admin.pinAsNext')}</DropdownMenuItem>}
             {q.pinned && <DropdownMenuItem onSelect={() => act(`queue/${id}/unpin`)}><PinOff />{t('admin.unpin')}</DropdownMenuItem>}
             {fifo && i > 0 && <DropdownMenuItem onSelect={() => onMove(i, i - 1)}><ArrowUp />{t('admin.moveUpOnePlace')}</DropdownMenuItem>}
@@ -200,7 +200,7 @@ function Guest({ g }: { g: any }) {
       <div className="min-w-0 flex-1"><p className="truncate text-lg leading-tight font-bold">{g.name}</p><p className="truncate text-[15px] text-soft">{g.banned ? t('admin.banned') : <>{g.active ? <span className="sr-only">{t('admin.active')}</span> : t('admin.inactive')}{plural(g.added, 'requests')} · {g.queued}{t('admin.inQueue')}</>}</p></div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={t('admin.actionsFor', { name: g.name })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-44 [&_[role=menuitem]]:min-h-11 [&_[role=menuitem]]:text-base">
+        <DropdownMenuContent align="end" className="min-w-44">
           {g.banned ? <DropdownMenuItem onSelect={() => act(`guests/${id}/unban`, 'POST', undefined, t('admin.guestUnbanned'))}><Check />{t('admin.unban')}</DropdownMenuItem>
             : <><DropdownMenuItem onSelect={() => setAsk('kick')}><LogOut />{t('admin.kickOut')}</DropdownMenuItem><DropdownMenuItem onSelect={() => setAsk('ban')}><Ban />{t('admin.ban')}</DropdownMenuItem></>}
         </DropdownMenuContent>
@@ -220,7 +220,7 @@ export function Guests({ st }: { st: any }) {
   const vis = gs.filter((g) => !many || norm(g.name).includes(norm(q.trim()))).sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, getLang()));
   return (
     <Panel id="sec-guests" title={t('admin.guests')} sub={t('admin.activeCount', { activeGuests: st.activeGuests, total: gs.filter((g) => !g.banned).length })}>
-      {many && <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('admin.findAGuest')} aria-label={t('admin.findAGuest')} className="mb-2 h-12 rounded-lg px-4 text-base md:text-base" />}
+      {many && <Input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('admin.findAGuest')} aria-label={t('admin.findAGuest')} className="mb-2" />}
       {!gs.length && <p className="text-lg text-soft">{t('admin.guestsEmpty')}</p>}
       {gs.length > 0 && !vis.length && <p className="text-soft">{t('admin.noGuestsMatchThatName')}</p>}
       <ul>{vis.map((g) => <Guest key={g.id} g={g} />)}</ul>

@@ -4,13 +4,19 @@ import { Check } from 'lucide-react';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Mark, useGlide } from '@/components/glide';
+import { Bump } from '@/components/motion';
+import { cn } from '@/lib/utils';
 import { Panel } from './Live';
 import { act } from './util';
 
 export function Seg({ label, value, onChange, options, disabled }: { label: string; value: string; onChange: (v: string) => void; options: [string, string][]; disabled?: boolean }) {
+  const glide = useGlide<HTMLDivElement>(value);
+  const item = 'flex min-h-11 min-w-0 flex-1 items-center justify-center px-2 text-center text-[15px] font-semibold whitespace-normal leading-tight';
   return (
-    <ToggleGroup type="single" value={value} onValueChange={(v) => v && onChange(v)} aria-label={label} disabled={disabled} className="w-full rounded-full bg-raised p-1">
-      {options.map(([v, t]) => <ToggleGroupItem key={v} value={v} className="h-11 flex-1 cursor-pointer rounded-full! px-2 text-[15px] font-semibold whitespace-normal leading-tight data-[state=on]:bg-foreground data-[state=on]:text-background">{t}</ToggleGroupItem>)}
+    <ToggleGroup ref={glide} type="single" value={value} onValueChange={(v) => v && onChange(v)} aria-label={label} disabled={disabled} className="glide moves w-full items-stretch rounded-full bg-raised p-1">
+      {options.map(([v, t]) => <ToggleGroupItem key={v} value={v} className={cn(item, 'option h-auto cursor-pointer rounded-full! hover:bg-transparent hover:text-song-text focus-visible:ring-ring data-[state=on]:bg-transparent data-[state=on]:text-foreground')}>{t}</ToggleGroupItem>)}
+      <Mark labels={options.map(([, t]) => t)} className={cn('p-1', disabled && 'opacity-50')} item={item} />
     </ToggleGroup>
   );
 }
@@ -58,7 +64,7 @@ const Group = ({ title, children }: { title: string; children: ReactNode }) => (
 export function rulePanels({ v, set, ios, active, flat }: { v: Record<string, any>; set: (k: string, val: any) => void; ios: boolean; active: number; flat?: boolean }) {
   const Box = flat ? Group : Panel;
   const range = (k: string, label: string, desc: string | undefined, min: number, max: number, step: number, fmt: (n: number) => string) => (
-    <Row key={k} label={label} desc={desc} out={fmt(v[k])}><Slider value={[v[k]]} min={min} max={max} step={step} onValueChange={(x) => set(k, x[0])} aria-label={label} aria-valuetext={fmt(v[k])} /></Row>
+    <Row key={k} label={label} desc={desc} out={<Bump n={v[k]}>{fmt(v[k])}</Bump>}><Slider value={[v[k]]} min={min} max={max} step={step} onValueChange={(x) => set(k, x[0])} aria-label={label} aria-valuetext={fmt(v[k])} /></Row>
   );
   const sw = (k: string, label: string, desc?: string) => (
     <label key={k} className="flex min-h-14 cursor-pointer items-center justify-between gap-4 border-b py-3 last:border-0"><span><b className="font-semibold">{label}</b>{desc && <span className="block text-soft">{desc}</span>}</span><Switch checked={!!v[k]} onCheckedChange={(x) => set(k, x)} aria-label={label} /></label>

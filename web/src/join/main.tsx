@@ -3,6 +3,7 @@ import '@/lib/song-color';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QrCode } from 'lucide-react';
+import { Reveal } from '@/components/motion';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Logo } from '@/components/bits';
@@ -36,8 +37,8 @@ function Join() {
             <label htmlFor="party-code" className="text-lg font-semibold">{t('home.code')}</label>
             <Input id="party-code" value={code} required minLength={6} maxLength={6} autoCapitalize="off" autoCorrect="off" autoComplete="off" spellCheck={false} enterKeyHint="go"
               aria-invalid={!!error || undefined} aria-describedby={error ? 'join-error' : 'join-hint'}
-              onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))} className="poster h-18 rounded-lg bg-background px-2 text-center text-4xl tracking-[.18em] text-foreground uppercase min-[380px]:text-5xl focus-visible:outline-3 focus-visible:outline-offset-3 focus-visible:outline-song-ink focus-visible:outline-solid md:text-5xl dark:bg-background" />
-            {error && <p id="join-error" role="alert" className="rounded-lg border-2 border-current p-3 font-semibold">{error}</p>}
+              onChange={(e) => setCode(e.target.value.replace(/\s/g, ''))} className="poster h-18 px-2 text-center text-4xl tracking-[.18em] uppercase min-[380px]:text-5xl" />
+            <Reveal open={!!error}><p id="join-error" role="alert" className="rounded-lg border-2 border-current p-3 font-semibold">{error}</p></Reveal>
             <Button variant="ink" size="lg" className="w-full" disabled={busy}>{t('home.join')}</Button>
           </form>
           <p id="join-hint" className="mt-4 flex items-center gap-3"><QrCode className="size-6 shrink-0" aria-hidden="true" />{t('home.scan')}</p>

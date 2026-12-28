@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { chromium, firefox, webkit } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
 import { startDemo } from '../scripts/demo.mjs';
+import { marks, travel } from './marks.mjs';
 
 const OUT = new URL('./shots/', import.meta.url); fs.mkdirSync(OUT, { recursive: true });
 const engine = { chromium, firefox, webkit }[process.env.PW || 'chromium'];
@@ -48,6 +49,8 @@ async function axe(p, name) {
   check(!r.violations.length, `axe ${name}`, r.violations.map((v) => `${v.id}(${v.nodes.length}): ${v.nodes[0].html.slice(0, 150)} ${v.nodes[0].any[0]?.message || ''}`).join('\n      '));
   const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check(over <= 0, `sin desborde horizontal ${name}`, `${over}px`);
+  const off = await marks(p);
+  check(!off.length, `marca en su sitio ${name}`, off.join(' | '));
 }
 
 try {
@@ -240,6 +243,7 @@ try {
   await axe(a, 'ajustes'); await shot(a, '13-ajustes', { fullPage: true });
   await step('flecha en altavoces: solo cambia el foco', async () => {
     await a.getByRole('button', { name: 'Perfil' }).click();
+    await a.locator('#main:focus').waitFor({ timeout: 4000 }); // al cambiar de sección el foco pasa al contenido 30 ms después
     const group = a.getByRole('radiogroup', { name: 'Altavoz de la fiesta' });
     const tab = group.locator('[role=radio][tabindex="0"]'); await tab.waitFor({ timeout: 5000 });
     const radios = group.getByRole('radio'); const n = await radios.count();
@@ -486,6 +490,18 @@ try {
     await poll(a, async () => (await presets()).map((p) => p.id).join() === 'libre,casa,grande,cena', 'No volvieron los cuatro presets');
   });
   await nav.getByRole('button', { name: 'Nueva fiesta' }).click();
+  await step('el tipo de fiesta viaja de una tarjeta a otra, también a medias y sin animar si se pide', async () => {
+    const card = (name) => a.locator('#sec-party').getByRole('radio', { name });
+    const off = async (when) => { const wrong = await marks(a); if (wrong.length) throw new Error(`${when}: ${wrong.join(' | ')}`); };
+    if (await travel(card(/^Cena/)) < 4) throw new Error('La marca salta en vez de viajar');
+    await off('al llegar');
+    // cambiar de idea a mitad de camino
+    await card(/^Libre/).click(); await a.waitForTimeout(120); await card(/^Fiesta grande/).click(); await off('a medias');
+    await a.keyboard.press('ArrowLeft'); await a.getByRole('radio', { name: /^Fiesta en casa/, checked: true }).waitFor({ timeout: 2000 }); await off('con las flechas');
+    await a.emulateMedia({ reducedMotion: 'reduce' });
+    try { if (await travel(card(/^Cena/)) > 2) throw new Error('Se mueve aunque se pida menos movimiento'); await off('sin animar'); } finally { await a.emulateMedia({ reducedMotion: null }); }
+    await card(/^Fiesta en casa/).click();
+  });
   await step('nueva fiesta: «Nuevo preset» en la rejilla y reglas sin panel dentro del panel (#82)', async () => {
     const party = a.locator('#sec-party');
     for (const size of [desktop, { width: 800, height: 900 }]) {

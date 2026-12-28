@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { config } from '../src/config.js';
 import { createPublicApp } from '../src/public.js';
 import { AxeBuilder } from '@axe-core/playwright';
+import { marks, travel } from './marks.mjs';
 
 await fs.mkdir(new URL('./shots/', import.meta.url), { recursive: true });
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'fiesta-browser-'));
@@ -57,6 +58,7 @@ try {
         await Promise.allSettled(running().map((animation) => animation.finished));
       } while (running().length);
     });
+    assert.deepEqual(await marks(target), []);
     const report = await new AxeBuilder({ page: target }).analyze();
     assert.deepEqual(
       report.violations.map((v) => v.id),
@@ -231,6 +233,12 @@ try {
   await page.waitForURL(base + '/cuenta/');
   // la misma pantalla sirve para crear cuenta (abierta desde la portada) y para iniciar sesión
   const tab = (name) => page.getByRole('button', { name, exact: true, pressed: true });
+  await tab('Crear cuenta').waitFor();
+  // mientras el ratón gira el color de fondo, la marca también viaja en vez de saltar
+  await page.evaluate(() => { document.documentElement.dataset.turning = ''; });
+  assert.ok(await travel(page.getByRole('button', { name: 'Iniciar sesión', exact: true })) >= 4, 'la marca salta');
+  await page.evaluate(() => { delete document.documentElement.dataset.turning; });
+  await click('Crear cuenta');
   await tab('Crear cuenta').waitFor();
   await click('Iniciar sesión');
   await tab('Iniciar sesión').waitFor();

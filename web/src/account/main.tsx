@@ -4,6 +4,7 @@ import { useState, useEffect, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QrCode, Smartphone, Speaker } from 'lucide-react';
 import { LanguageSwitch } from '@/components/LanguageSwitch';
+import { Tabs } from '@/components/glide';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { BASE, api, ApiError } from '@/lib/api';
@@ -133,7 +134,6 @@ function App() {
               minLength={v === 'new' ? 10 : undefined}
               maxLength={v === 'email' ? 254 : 512}
               autoComplete={v === 'email' ? 'email' : v === 'new' ? 'new-password' : 'current-password'}
-              className="h-12 px-4"
             />
           </label>
         ))}
@@ -244,22 +244,19 @@ function App() {
         ) : (
           data && (
             <>
-              <div role="group" aria-label={t('account.account')} className="flex gap-1 rounded-full bg-raised p-1">
-                {['login', 'register'].map((m) => (
-                  <Button
-                    variant={mode === m ? 'default' : 'ghost'}
-                    className="flex-auto px-2 text-[15px] sm:flex-1 sm:text-base"
-                    aria-pressed={mode === m}
-                    key={m}
-                    onClick={() => {
-                      setMode(m);
-                      setNote('');
-                      setError('');
-                    }}
-                  >
-                    {t(m === 'login' ? 'account.login' : 'account.register')}
-                  </Button>
-                ))}
+              <div className="rounded-full bg-raised p-1">
+                <Tabs
+                  group
+                  label={t('account.account')}
+                  value={mode}
+                  items={[['login', t('account.login')], ['register', t('account.register')]]}
+                  item="flex-auto px-2 text-[15px] sm:flex-1 sm:text-base"
+                  onPick={(m) => {
+                    setMode(m);
+                    setNote('');
+                    setError('');
+                  }}
+                />
               </div>
               {providers}
               {!!providers?.length && <p className="text-center text-soft">{t('account.or')}</p>}
